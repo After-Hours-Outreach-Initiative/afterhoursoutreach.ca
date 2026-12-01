@@ -8,6 +8,7 @@ import { env } from "cloudflare:workers";
 import { loadAccountNavigation } from "@/server/account-navigation";
 import { listUpcomingPublicEvents } from "@/server/db/events";
 import { formatEventDate } from "@/data/event-time";
+import { siteName } from "@/data/site";
 export const prerender = false;
 const [account, upcomingEvents] = await Promise.all([
   loadAccountNavigation(env, Astro.request, Astro.response.headers),
@@ -19,10 +20,22 @@ const [account, upcomingEvents] = await Promise.all([
 ---
 
 <Layout
-  title="After Hours Outreach Initiative"
+  title={siteName}
   description="Volunteer-based evening street outreach providing practical care and overdose response in Vancouver's Downtown Eastside."
   account={account}
 >
+  {/* Search results show this name above the address instead of the domain. */}
+  <script
+    slot="head"
+    type="application/ld+json"
+    set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: siteName,
+      alternateName: ["AHOI", "After Hours Outreach"],
+      url: new URL("/", Astro.site).href,
+    })}
+  />
   <section class="bg-black text-white" id="top">
     <div
       class="mx-auto grid min-h-[45rem] w-full max-w-site items-center gap-12 px-6 max-sm:px-4 lg:grid-cols-[minmax(0,1fr)_26.25rem]"

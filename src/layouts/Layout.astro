@@ -11,12 +11,19 @@ import { Font } from "astro:assets";
 import "@/styles/tailwind.css";
 import { devFavicon } from "@/dev/favicon";
 import { isAppRoute } from "@/data/app-routes";
+import { siteName } from "@/data/site";
 
 // Preview mode changes only the banner, never account or event availability.
 // Keep public and authentication pages on ordinary document navigation.
 const appNavigation =
   Boolean(Astro.props.account.signedIn) && isAppRoute(Astro.url.pathname);
 const showPreviewBanner = import.meta.env.MODE === "preview";
+// "/about/" also serves "/about", so both name the slashless URL the sitemap lists.
+const canonicalUrl = new URL(
+  Astro.url.pathname.replace(/(.)\/+$/, "$1"),
+  Astro.site,
+).href;
+const socialImage = new URL("/social-preview.jpg", Astro.site).href;
 
 interface Props {
   title: string;
@@ -60,11 +67,27 @@ const {
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
+    {!noindex && <link rel="canonical" href={canonicalUrl} />}
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={socialImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Volunteers standing in front of a mural in the Downtown Eastside"
+    />
+    <meta property="og:locale" content="en_CA" />
+    <meta name="twitter:card" content="summary_large_image" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" content="#050608" />
     <Font cssVariable="--font-public-sans" preload />
     {!privatePage && <link rel="preconnect" href="https://cdn.shopify.com" />}
     <title>{title}</title>
+    <slot name="head" />
   </head>
   <body
     data-app-dock={account.signedIn ? "" : undefined}

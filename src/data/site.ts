@@ -4,6 +4,15 @@ export const donationsOpen = true;
 
 export const donateHref = "/donate";
 
+export const siteName = "After Hours Outreach Initiative";
+
+// Signed-out pages that search engines should index.
+export const publicPaths = [
+  "/",
+  "/about",
+  ...(donationsOpen ? [donateHref] : []),
+];
+
 export const navLinks = [
   { label: "Volunteer", href: "/volunteer" },
   ...(donationsOpen ? [{ label: "Donate", href: donateHref }] : []),

@@ -33,6 +33,9 @@ if (
 
 // https://astro.build/config
 export default defineConfig({
+  // Canonical links and the sitemap always name the production site, so
+  // previews never compete with it in search results.
+  site: "https://afterhoursoutreach.ca",
   adapter: cloudflare({
     imageService: { build: "compile", runtime: "cloudflare-binding" },
     remoteBindings: false,
