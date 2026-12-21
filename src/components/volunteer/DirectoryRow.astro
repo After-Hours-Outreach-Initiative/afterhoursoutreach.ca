@@ -32,6 +32,7 @@ const data: DirectoryPerson = {
   name,
   searchName,
   role,
+  developerLabel: person.developerLabel,
   category,
   medicMark,
   status,
@@ -59,7 +60,9 @@ const data: DirectoryPerson = {
         data-volunteer-profile-link
       />
       {!applications && role === "organizer" && (
-        <VolunteerRoleBadge role="organizer" />
+        <VolunteerRoleBadge
+          role={person.developerLabel ? "developer" : "organizer"}
+        />
       )}
       {!applications && category === "new-volunteer" && <NewVolunteerBadge />}
       {Boolean(medicMark) && <VolunteerRoleBadge role="medic" />}

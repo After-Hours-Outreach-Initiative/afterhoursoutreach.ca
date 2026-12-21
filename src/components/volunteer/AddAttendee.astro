@@ -46,7 +46,9 @@ const roles = [
       tabindex="-1"
       inert
     >
-      <h4 id={`${id}-heading`} class="text-lg">Add volunteers</h4>
+      <h4 id={`${id}-heading`} class="text-lg">
+        Add volunteers
+      </h4>
       <input type="hidden" name="id" value={event.id} />
       <div class="volunteer-field">
         <label
@@ -82,14 +84,15 @@ const roles = [
           aria-label="Matching volunteers"
           data-attendee-suggestions
           hidden
-        >
-        </ul>
+        ></ul>
         <div class="attendee-message">
-          <WarningIcon
-            class="attendee-error-icon mt-0.5 size-5 shrink-0 text-red-400"
-          />
-          <p class="volunteer-help" role="status" data-search-message hidden>
-          </p>
+          <WarningIcon class="attendee-error-icon mt-0.5 size-5 shrink-0 text-red-400" />
+          <p
+            class="volunteer-help"
+            role="status"
+            data-search-message
+            hidden
+          ></p>
         </div>
       </div>
       <ul
@@ -101,22 +104,21 @@ const roles = [
       >
       </ul>
       <span class="sr-only" role="status" data-staged-message></span>
-      {
-        roles.map(({ medic, newVolunteer }) => (
-          <template
-            data-attendee-person-template={`${manualAttendeeCategory(medic, newVolunteer)}-${medic}`}
-          >
-            <RosterPerson
-              name="Name"
-              category={manualAttendeeCategory(medic, newVolunteer)}
-              medicMark={medic}
-              gradientId={`${id}-gradient-${medic}`}
-            />
-          </template>
-        ))
-      }
+      {roles.map(({ medic, newVolunteer }) => (
+        <template
+          data-attendee-person-template={`${manualAttendeeCategory(medic, newVolunteer)}-${medic}`}
+        >
+          <RosterPerson
+            name="Name"
+            category={manualAttendeeCategory(medic, newVolunteer)}
+            medicMark={medic}
+            gradientId={`${id}-gradient-${medic}`}
+          />
+        </template>
+      ))}
       <template data-attendee-badges>
         <VolunteerRoleBadge role="organizer" />
+        <VolunteerRoleBadge role="developer" />
         <VolunteerRoleBadge role="medic" />
       </template>
       <template data-attendee-row-template>
@@ -125,7 +127,9 @@ const roles = [
           <div class="event-roster-details">
             <div data-staged-person></div>
             <div class="attendee-manual-fields" data-manual-fields hidden>
-              <label class="sr-only" data-manual-name-label>Name</label>
+              <label class="sr-only" data-manual-name-label>
+                Name
+              </label>
               <input
                 type="text"
                 maxlength="200"
@@ -152,27 +156,29 @@ const roles = [
               class="btn btn-quiet signup-menu-trigger"
               type="button"
               aria-label="Remove from list"
-              data-attendee-remove><TrashIcon class="size-5" /></button
+              data-attendee-remove
             >
+              <TrashIcon class="size-5" />
+            </button>
           </div>
         </li>
       </template>
       <div class="attendee-message">
-        <WarningIcon
-          class="attendee-error-icon mt-0.5 size-5 shrink-0 text-red-400"
-        />
+        <WarningIcon class="attendee-error-icon mt-0.5 size-5 shrink-0 text-red-400" />
         <p data-form-message role="status" hidden></p>
       </div>
       <div class="attendee-actions">
-        <button class="btn btn-quiet" type="button" data-attendee-cancel
-          >Cancel</button
-        >
+        <button class="btn btn-quiet" type="button" data-attendee-cancel>
+          Cancel
+        </button>
         <button
           class="btn btn-green"
           type="submit"
           data-loading-label="Adding…"
-          disabled>Add</button
+          disabled
         >
+          Add
+        </button>
       </div>
     </form>
   </div>

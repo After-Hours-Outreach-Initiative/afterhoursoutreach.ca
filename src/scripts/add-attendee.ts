@@ -272,6 +272,7 @@ class AddAttendee extends HTMLElement {
   private person(
     person: Pick<SignupCandidate, "name" | "category" | "medicMark"> & {
       role?: SignupCandidate["role"];
+      developerLabel?: number;
     },
   ) {
     const medic = person.category === "medic" || Boolean(person.medicMark);
@@ -301,7 +302,9 @@ class AddAttendee extends HTMLElement {
       "[data-attendee-badges]",
     )!;
     for (const role of [
-      ...(person.role === "organizer" ? ["organizer"] : []),
+      ...(person.role === "organizer"
+        ? [person.developerLabel ? "developer" : "organizer"]
+        : []),
       ...(medic ? ["medic"] : []),
     ])
       fragment

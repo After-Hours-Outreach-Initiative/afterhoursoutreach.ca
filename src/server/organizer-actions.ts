@@ -21,7 +21,7 @@ export const organizerActionSchema = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("role"),
     userId: id,
-    role: z.enum(["volunteer", "organizer"]),
+    role: z.enum(["volunteer", "organizer", "developer"]),
     notify: z.boolean().default(false),
   }),
   z.strictObject({
