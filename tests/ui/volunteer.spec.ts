@@ -866,7 +866,7 @@ test("account navigation and profile controls are usable on desktop and mobile",
     const certificationOptions = certifications.locator(
       ".volunteer-certification-options > label",
     );
-    await expect(certificationOptions).toHaveCount(6);
+    await expect(certificationOptions).toHaveCount(7);
     for (const option of await certificationOptions.all()) {
       // Choices are selectable cards.
       await expect(option).toHaveCSS("align-items", "flex-start");
@@ -886,6 +886,11 @@ test("account navigation and profile controls are usable on desktop and mobile",
       exact: true,
     });
     await expect(practitioner).toBeChecked();
+    await certifications
+      .getByRole("radio", { name: "Other (no expiry date)", exact: true })
+      .check();
+    await expect(form.locator("[data-certification-expiry]")).toBeHidden();
+    await expect(certifications.locator("[data-other-training]")).toBeVisible();
     await certifications
       .getByRole("radio", { name: "Other", exact: true })
       .check();

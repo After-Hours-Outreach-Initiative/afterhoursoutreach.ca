@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   savedTeamOptions,
+  noExpiryCertification,
   certificationOptions,
   legacyCertificationValues,
   isValidApplicationBirthDate,
@@ -250,13 +251,17 @@ function validateTraining(
       path: ["certifications"],
       message: "Select your highest certification or licence.",
     });
-  if (answers.certifications.includes("other") && !answers.experience)
+  const permanent = answers.certifications.includes(noExpiryCertification);
+  if (
+    (permanent || answers.certifications.includes("other")) &&
+    !answers.experience
+  )
     context.addIssue({
       code: "custom",
       path: ["experience"],
       message: "Describe your other training and experience.",
     });
-  if (!answers.certificationExpiry)
+  if (!permanent && !answers.certificationExpiry)
     context.addIssue({
       code: "custom",
       path: ["certificationExpiry"],
@@ -608,6 +613,11 @@ export async function saveProfile(
       throw new RequestError(400, codeOfConductError);
     const answers: ApplicationAnswers = {
       ...submitted,
+      certificationExpiry: submitted.certifications.includes(
+        noExpiryCertification,
+      )
+        ? ""
+        : submitted.certificationExpiry,
       expiredFirstAidDetails: submitted.training.includes("expired-first-aid")
         ? submitted.expiredFirstAidDetails
         : "",

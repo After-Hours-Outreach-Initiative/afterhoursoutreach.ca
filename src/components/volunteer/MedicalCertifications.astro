@@ -1,5 +1,6 @@
 ---
 import {
+  noExpiryCertification,
   certificationOptions,
   certificationQuestion,
   applicationFields,
@@ -48,7 +49,7 @@ const otherTrainingField = applicationFields.find(
             <AccountProfileField
               field={otherTrainingField}
               values={values}
-              active={active && selected === "other"}
+              active={active && (selected === "other" || selected === noExpiryCertification)}
               hideLabel
             />
           )}

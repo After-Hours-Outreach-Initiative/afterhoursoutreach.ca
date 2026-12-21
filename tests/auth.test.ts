@@ -1426,6 +1426,23 @@ test("one highest certification is required for Medic and training details only 
       false,
     );
   }
+  const permanent = {
+    ...answers,
+    teams: ["outreach", "medic"],
+    certifications: ["other-no-expiry"],
+    certificationExpiry: "",
+    experience: "Lifetime credential",
+  };
+  assert.ok(profileSchema.safeParse(permanent).success);
+  assert.equal(
+    profileSchema.safeParse({ ...permanent, experience: "" }).success,
+    false,
+  );
+  assert.equal(
+    profileSchema.safeParse({ ...permanent, certifications: ["other"] })
+      .success,
+    false,
+  );
   for (const option of certificationOptions) {
     assert.equal(
       profileSchema.safeParse({

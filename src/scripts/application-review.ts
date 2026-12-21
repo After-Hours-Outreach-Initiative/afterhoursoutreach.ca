@@ -1,5 +1,6 @@
 import {
   savedTeamOptions,
+  noExpiryCertification,
   certificationOptions,
   heardAboutUsOptions,
   trainingOptions,
@@ -21,6 +22,8 @@ export function applicationSubmissionValues(
     values.delete("certifications");
     values.set("certificationExpiry", "");
     values.set("experience", "");
+  } else if (values.getAll("certifications").includes(noExpiryCertification)) {
+    values.set("certificationExpiry", "");
   } else if (!values.getAll("certifications").includes("other")) {
     values.set("experience", "");
   }
@@ -151,7 +154,12 @@ export function initApplicationReview(element: HTMLFormElement) {
     const conditions: Record<string, boolean> = {
       medic,
       "other-certification":
-        medic && values.getAll("certifications").includes("other"),
+        medic &&
+        (values.getAll("certifications").includes("other") ||
+          values.getAll("certifications").includes(noExpiryCertification)),
+      expiry:
+        medic &&
+        !values.getAll("certifications").includes(noExpiryCertification),
       "other-training": values.getAll("training").includes("other"),
       "other-experience": values.getAll("relevantExperience").includes("other"),
       "other-referral": values.getAll("heardAboutUsSources").includes("other"),

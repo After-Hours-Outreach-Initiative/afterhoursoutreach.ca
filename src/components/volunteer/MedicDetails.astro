@@ -1,5 +1,5 @@
 ---
-import { applicationFields, type ApplicationAnswers } from "@/data/application";
+import { noExpiryCertification, applicationFields, type ApplicationAnswers } from "@/data/application";
 import AccountProfileField from "./AccountProfileField.astro";
 import MedicalCertifications from "./MedicalCertifications.astro";
 
@@ -35,7 +35,7 @@ const { values, active, application = false } = Astro.props;
         (field) => field.name === "certificationExpiry",
       )!}
       values={values}
-      active={active}
+      active={active && !values?.certifications.includes(noExpiryCertification)}
     />
   </div>
 </div>
