@@ -803,3 +803,18 @@ export const applicationSubmissionNotification = sqliteTable(
     ),
   ],
 );
+
+export const patrolActivity = sqliteTable(
+  "patrol_activity",
+  {
+    organizer_id: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    audit_id: text()
+      .notNull()
+      .references(() => eventAudit.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("patrol_activity_inbox").on(table.organizer_id, table.audit_id),
+  ],
+);

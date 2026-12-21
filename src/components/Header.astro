@@ -9,6 +9,7 @@ import ArrowUpRightIcon from "@/components/icons/ArrowUpRightIcon.astro";
 import MenuIcon from "@/components/icons/MenuIcon.svg";
 import CloseIcon from "@/components/icons/CloseIcon.svg";
 import HeaderAccountCard from "@/components/HeaderAccountCard.astro";
+import PatrolActivity from "./PatrolActivity.astro";
 import HeaderApplicationBadge from "@/components/HeaderApplicationBadge.astro";
 import { siteNavigation, social } from "@/data/site";
 import { accountGreeting } from "@/data/account-navigation";
@@ -78,26 +79,29 @@ const auditLogPage = current === "/audit-log";
       aria-label="Primary navigation"
     >
       {links.map((link) => (
-        <a
-          class="header-link"
-          href={link.href}
-          data-header-applications={
-            link.href === "/applications" ? "" : undefined
-          }
-          data-volunteer-nav={
-            link.href === "/volunteer" || link.href === "/events"
-              ? ""
-              : undefined
-          }
-          aria-current={isCurrent(link.href) ? "page" : undefined}
-        >
-          <span class="header-link-label" data-volunteer-nav-label>
-            {link.label}
-            {link.href === "/applications" && (
-              <HeaderApplicationBadge count={applicationCount} />
-            )}
-          </span>
-        </a>
+        <>
+          <a
+            class="header-link"
+            href={link.href}
+            data-header-applications={
+              link.href === "/applications" ? "" : undefined
+            }
+            data-volunteer-nav={
+              link.href === "/volunteer" || link.href === "/events"
+                ? ""
+                : undefined
+            }
+            aria-current={isCurrent(link.href) ? "page" : undefined}
+          >
+            <span class="header-link-label" data-volunteer-nav-label>
+              {link.label}
+              {link.href === "/applications" && (
+                <HeaderApplicationBadge count={applicationCount} />
+              )}
+            </span>
+          </a>
+          {organizer && link.href === "/events" && <PatrolActivity />}
+        </>
       ))}
     </nav>
 
@@ -174,7 +178,7 @@ const auditLogPage = current === "/audit-log";
       >
         <ul class="header-mobile-links" aria-label="Site pages">
           {links.map((link) => (
-            <li>
+            <li class="relative">
               <a
                 class="header-mobile-link"
                 href={link.href}
@@ -196,6 +200,9 @@ const auditLogPage = current === "/audit-log";
                 </span>
                 <ArrowRightIcon class="header-mobile-arrow" />
               </a>
+              {organizer && link.href === "/events" && (
+                <PatrolActivity position="menu" />
+              )}
             </li>
           ))}
         </ul>

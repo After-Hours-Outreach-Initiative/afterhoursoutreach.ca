@@ -1,0 +1,102 @@
+---
+interface Props {
+  position?: "dock" | "menu" | "header";
+}
+const { position = "header" } = Astro.props;
+---
+
+<a
+  hidden
+  data-patrol-activity
+  class:list={["patrol-activity", position]}
+  href="/audit-log"
+></a>
+<style>
+  .patrol-activity:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.55rem;
+    height: 1.55rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: #34d399;
+    color: #06281e;
+    font-weight: 700;
+    font-size: 0.81rem;
+    line-height: 1;
+    text-decoration: none;
+  }
+  .patrol-activity:hover,
+  .patrol-activity:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+  }
+  .header {
+    margin-left: -1.15rem;
+  }
+  .menu {
+    position: absolute;
+    left: 4.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .dock {
+    position: absolute;
+    left: calc(12.5% + 0.55rem);
+    top: 0.15rem;
+    z-index: 1;
+    box-shadow: 0 0 0 2px black;
+  }
+</style>
+<script>
+  let seen = document.querySelector<HTMLElement>("[data-patrol-change]")
+    ?.dataset.patrolChange;
+  let loading = false;
+  async function refresh() {
+    const badges = document.querySelectorAll<HTMLAnchorElement>(
+      "[data-patrol-activity]",
+    );
+    if (loading || document.hidden || !badges.length) return;
+    loading = true;
+    try {
+      const response = await fetch(
+        "/api/v1/events/activity" +
+          (seen ? "?seen=" + encodeURIComponent(seen) : ""),
+        { method: seen ? "POST" : "GET", cache: "no-store" },
+      );
+      if (!response.ok) return;
+      const { activity } = (await response.json()) as {
+        activity: { id: string; action: string; total: number } | null;
+      };
+      seen = undefined;
+      for (const badge of badges) {
+        badge.hidden = !activity;
+        if (!activity) continue;
+        const change =
+          activity.action === "signup_joined" ? "registration" : "withdrawal";
+        const label =
+          activity.total === 1
+            ? "Next patrol " + change
+            : activity.total + " next patrol changes. Latest " + change;
+        badge.title = label + ". View in audit log";
+        badge.setAttribute("aria-label", badge.title);
+        badge.textContent = String(activity.total);
+        badge.href =
+          "/audit-log?activity=" +
+          encodeURIComponent(activity.id) +
+          "#patrol-change";
+      }
+    } catch {
+      // Retry when the page returns to the foreground or on the next poll.
+    } finally {
+      loading = false;
+    }
+  }
+  void refresh();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) void refresh();
+  });
+  document.addEventListener("visibilitychange", refresh);
+  window.setInterval(refresh, 30000);
+</script>

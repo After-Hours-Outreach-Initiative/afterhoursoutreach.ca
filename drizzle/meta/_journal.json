@@ -323,6 +323,13 @@
       "when": 1797812320112,
       "tag": "0045_patrol_end_times",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1797812623769,
+      "tag": "0046_patrol_activity",
+      "breakpoints": true
     }
   ]
 }

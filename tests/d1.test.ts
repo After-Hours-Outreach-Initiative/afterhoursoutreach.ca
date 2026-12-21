@@ -12,6 +12,7 @@ import { createDatabase } from "../src/server/db";
 import { event } from "../src/server/db/schema";
 import {
   changeSignup,
+  patrolActivity,
   addManualSignup,
   addEventVolunteers,
   searchSignupCandidates,
@@ -4452,4 +4453,49 @@ test("patrol stays current through its last minute, then moves to history", asyn
   } finally {
     clock.mockRestore();
   }
+});
+
+test("only next patrol self-service changes appear and each organizer reads one at a time", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const other = await manualRosterActor("second-organizer", "organizer");
+  const volunteer = await manualRosterActor("roster-volunteer", "volunteer");
+  for (const [id, days] of [
+    ["next", 1],
+    ["later", 2],
+  ] as const) {
+    await env.DB.prepare(
+      `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
+    VALUES (?,'patrol',?,'Point',8,?,0,0)`,
+    )
+      .bind(id, Date.now() + days * 86400000, organizer.id)
+      .run();
+  }
+  await changeSignup(env.DB, volunteer, "later", "join");
+  assert.equal(await patrolActivity(env.DB, organizer), null);
+  await assert.rejects(patrolActivity(env.DB, volunteer), { status: 403 });
+  const join = await changeSignup(env.DB, volunteer, "next", "join");
+  const cancel = await changeSignup(env.DB, volunteer, "next", "cancel");
+  assert.deepEqual(await patrolActivity(env.DB, organizer), {
+    id: cancel.operation,
+    action: "signup_cancelled",
+    total: 2,
+  });
+  const log = await listAuditLog(
+    env.DB,
+    organizer,
+    undefined,
+    undefined,
+    cancel.operation,
+  );
+  assert.deepEqual(
+    log.entries.map((row) => row.id),
+    [cancel.operation],
+  );
+  assert.equal(
+    (await patrolActivity(env.DB, organizer, cancel.operation))?.id,
+    join.operation,
+  );
+  assert.equal((await patrolActivity(env.DB, other))?.total, 2);
+  await env.DB.prepare("UPDATE event SET starts_at=0 WHERE id='next'").run();
+  assert.equal(await patrolActivity(env.DB, organizer), null);
 });

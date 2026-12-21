@@ -31,6 +31,7 @@ import {
 } from "@/data/event-time";
 
 export const prerender = false;
+const activity = Astro.url.searchParams.get("activity")?.slice(0, 64);
 const before = auditCursor(Astro.url.searchParams.get("before"));
 const filters = auditFilters(Astro.url.searchParams);
 const pageUrl = auditLogUrl(filters, before);
@@ -62,7 +63,7 @@ try {
   }
   if (!lock)
     [history, users] = await Promise.all([
-      listAuditLog(env.DB, actor, before, filters),
+      listAuditLog(env.DB, actor, before, filters, activity),
       listAuditUsers(env.DB, actor),
     ]);
 } catch {
@@ -173,6 +174,11 @@ const filterMenus = [
           class="audit-history filter-layout-results"
           aria-label="Audit history"
         >
+          {activity && (
+            <a class="inline-block mb-4 underline" href="/audit-log">
+              View full audit log
+            </a>
+          )}
           {history.entries.length ? (
             <ol class="audit-entries">
               {history.entries.map((entry) => {
@@ -250,9 +256,13 @@ const filterMenus = [
                   </>
                 );
                 return (
-                  <li class="audit-entry">
+                  <li
+                    class="audit-entry"
+                    id={activity ? "patrol-change" : undefined}
+                    data-patrol-change={activity || undefined}
+                  >
                     {expandable ? (
-                      <details>
+                      <details open={!!activity}>
                         <summary class="audit-row">
                           {summary}
                           <ChevronDownIcon class="audit-chevron" />
@@ -366,6 +376,12 @@ const filterMenus = [
     list-style: none;
     overflow: hidden;
     overflow-wrap: anywhere;
+  }
+  #patrol-change {
+    scroll-margin-top: 8rem;
+    background: #163d36;
+    border-radius: 0.75rem;
+    box-shadow: 0 0 0 2px #34d399;
   }
   .audit-entry + .audit-entry {
     border-top: var(--volunteer-border);

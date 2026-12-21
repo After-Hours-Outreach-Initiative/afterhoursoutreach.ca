@@ -175,7 +175,7 @@ beforeEach(async () => {
   const tables = (
     await db
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name='patrol_activity' DESC",
       )
       .all<{ name: string }>()
   ).results;
@@ -1651,7 +1651,9 @@ test("patrols allow past creation dates and standalone rescheduling without reop
     ...data,
     startsAt: new Date(Date.now() + 86_400_000).toISOString(),
   });
-  const future = (await listEvents(db, organizer)).find(event => event.startsAt > Date.now());
+  const future = (await listEvents(db, organizer)).find(
+    (event) => event.startsAt > Date.now(),
+  );
   assert.ok(future);
   await saveEvent(db, organizer, data, future.id, future.updatedAt);
   assert.equal(
