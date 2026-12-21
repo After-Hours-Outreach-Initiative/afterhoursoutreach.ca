@@ -1651,7 +1651,8 @@ test("patrols allow past creation dates and standalone rescheduling without reop
     ...data,
     startsAt: new Date(Date.now() + 86_400_000).toISOString(),
   });
-  const [future] = await listEvents(db, organizer);
+  const future = (await listEvents(db, organizer)).find(event => event.startsAt > Date.now());
+  assert.ok(future);
   await saveEvent(db, organizer, data, future.id, future.updatedAt);
   assert.equal(
     (await findEvent(db, future.id)).startsAt,
