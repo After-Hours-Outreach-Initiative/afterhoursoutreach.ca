@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
+  patrolEnd,
   formatEventDate,
   formatTimeInput,
   vancouverInput,
@@ -70,4 +71,17 @@ test("event starts allow past Vancouver dates while rejecting invalid wall times
   // Historical DST boundaries are stable across different timezone DB versions.
   for (const input of ["2025-03-09T02:30", "2025-11-02T01:30"])
     assert.throws(() => vancouverInstant(input), /skipped or ambiguous/);
+});
+
+test("patrol ends use Vancouver calendar dates, with midnight for legacy events", () => {
+  const startsAt = Date.parse(vancouverInstant("2026-12-31T20:30"));
+  assert.equal(vancouverInput(patrolEnd({ startsAt })), "2027-01-01T00:00");
+  assert.equal(
+    vancouverInput(patrolEnd({ startsAt, endTime: "23:15" })),
+    "2026-12-31T23:15",
+  );
+  assert.equal(
+    vancouverInput(patrolEnd({ startsAt, endTime: "01:15" })),
+    "2027-01-01T01:15",
+  );
 });

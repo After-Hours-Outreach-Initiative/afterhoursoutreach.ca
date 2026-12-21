@@ -96,6 +96,20 @@ const publicVisibility = settings
       warnPast
     />
   </div>
+  <div class="volunteer-field volunteer-wide">
+    <label for={`${id}-endTime`}>End time</label>
+    <input
+      id={`${id}-endTime`}
+      name="endTime"
+      type="time"
+      required
+      value={event?.endTime ?? "00:00"}
+      aria-describedby={`${id}-end-time-help`}
+    />
+    <p class="volunteer-help" id={`${id}-end-time-help`}>
+      Vancouver time. An end time at or before the start means the next day.
+    </p>
+  </div>
   {(!event || recurring) && (
     <div class="volunteer-field volunteer-wide" data-recurrence-controls>
       {!recurring && (

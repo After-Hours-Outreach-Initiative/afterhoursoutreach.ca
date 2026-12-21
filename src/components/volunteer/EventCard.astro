@@ -8,6 +8,7 @@ import type {
 } from "@/server/db/events";
 import { eventSignupBlockReason } from "@/server/db/policy";
 import {
+  patrolEnd,
   formatEventDate,
   formatEventDay,
   formatEventTime,
@@ -45,7 +46,9 @@ const {
   publicRoster = [],
   preview = false,
 } = Astro.props;
-const future = event.startsAt > Date.now();
+const now = Date.now();
+const future = event.startsAt > now;
+const endsAt = patrolEnd(event);
 const cadence = seriesCadence(event);
 const unregisterOpen =
   Boolean(event.signedUp) &&
@@ -138,8 +141,16 @@ const blocked =
             {formatEventDate(event.startsAt)} ·{" "}
           </time>
         )}
-        {!future && "Past event · "}
+        {!future && (endsAt > now ? "In progress · " : "Past event · ")}
         {event.includesOrientation ? "Orientation + Patrol" : "Patrol"}
+      </p>
+      <p>
+        Ends{" "}
+        <time datetime={new Date(endsAt).toISOString()}>
+          {formatEventTime(endsAt)}
+          {vancouverInput(endsAt).slice(0, 10) !==
+            vancouverInput(event.startsAt).slice(0, 10) && " the next day"}
+        </time>
       </p>
       {cadence && (
         <p class="volunteer-event-cadence">
@@ -267,7 +278,7 @@ const blocked =
       ) : null}
     </div>
   </div>
-  {!organizer && future && publicRoster.length > 0 && (
+  {!organizer && endsAt > now && publicRoster.length > 0 && (
     <PublicEventRoster event={event} roster={publicRoster} />
   )}
   {organizer && roster.length > 0 && (

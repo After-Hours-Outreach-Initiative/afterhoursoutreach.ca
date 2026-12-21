@@ -109,3 +109,19 @@ export function addCalendarMonths(date: string, months: number) {
   target.setUTCDate(Math.min(day, last));
   return target.toISOString().slice(0, 10);
 }
+
+/** An end at or before the start clock time falls on the following Vancouver day. */
+export function patrolEnd({
+  startsAt,
+  endTime = "00:00",
+}: {
+  startsAt: number;
+  endTime?: string;
+}) {
+  const start = vancouverInput(startsAt);
+  const date = start.slice(0, 10);
+  return vancouverOccurrenceInstant(
+    endTime <= start.slice(11) ? addCalendarDays(date, 1) : date,
+    endTime,
+  );
+}

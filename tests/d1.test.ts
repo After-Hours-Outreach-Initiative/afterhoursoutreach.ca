@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
+import { vancouverInput, patrolEnd } from "../src/data/event-time";
 import { env } from "cloudflare:workers";
 import { localEventFixtures } from "../scripts/local-event-fixtures";
 import { localAccountFixtures } from "../scripts/local-account-fixtures";
@@ -16,6 +17,7 @@ import {
   searchSignupCandidates,
   cancelEvent,
   saveEvent,
+  listUpcomingPublicEvents,
   savePatrolSeries,
   findEvent,
   listEvents,
@@ -4404,4 +4406,49 @@ test("organizers can name a patrol or series and reset a single title", async ()
   );
   assert.equal((await findEvent(env.DB, first.id))?.title, "One night only");
   assert.equal((await findEvent(env.DB, series[1].id))?.title, "Weekly patrol");
+});
+
+test("patrol stays current through its last minute, then moves to history", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("patrol-tester", "volunteer");
+  const startsAt = Date.now() + 86400000;
+  const endTime = vancouverInput(startsAt + 7200000).slice(11);
+  const input = {
+    includesOrientation: false,
+    startsAt: new Date(startsAt).toISOString(),
+    meetingPoint: "Hall",
+    meetingPointUrl: "",
+    open: true,
+    hidden: false,
+    spots: 12,
+    endTime,
+  };
+  await assert.rejects(
+    saveEvent(env.DB, organizer, { ...input, endTime: "25:00" }),
+  );
+  await saveEvent(env.DB, organizer, input);
+  const endsAt = patrolEnd({ startsAt, endTime });
+  const clock = vi.spyOn(Date, "now");
+  try {
+    for (const now of [startsAt - 1, startsAt, endsAt - 1, endsAt]) {
+      clock.mockReturnValue(now);
+      const current = Number(now < endsAt);
+      for (const [actor, upcoming, past] of [
+        [organizer, "manage-upcoming", "manage-past"],
+        [volunteer, "volunteer", "past"],
+      ] as const) {
+        assert.equal(
+          (await listEvents(env.DB, actor, undefined, upcoming)).length,
+          current,
+        );
+        assert.equal(
+          (await listEvents(env.DB, actor, undefined, past)).length,
+          1 - current,
+        );
+      }
+      assert.equal((await listUpcomingPublicEvents(env.DB)).length, current);
+    }
+  } finally {
+    clock.mockRestore();
+  }
 });

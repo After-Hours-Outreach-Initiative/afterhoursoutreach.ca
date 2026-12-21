@@ -277,6 +277,7 @@ const fieldLabels: Record<string, string> = {
   startsAt: "Start time",
   includesOrientation: "Event type",
   title: "Event title",
+  endTime: "End time",
   meetingPoint: "Meeting point",
   meetingPointUrl: "Map link",
   spots: "Capacity",

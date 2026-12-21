@@ -7,7 +7,7 @@ import CalendarIcon from "@/components/icons/CalendarIcon.astro";
 import { env } from "cloudflare:workers";
 import { loadAccountNavigation } from "@/server/account-navigation";
 import { listUpcomingPublicEvents } from "@/server/db/events";
-import { formatEventDate } from "@/data/event-time";
+import { formatEventDate, formatTimeInput } from "@/data/event-time";
 import { siteName } from "@/data/site";
 export const prerender = false;
 const [account, upcomingEvents] = await Promise.all([
@@ -37,12 +37,8 @@ const [account, upcomingEvents] = await Promise.all([
     })}
   />
   <section class="bg-black text-white" id="top">
-    <div
-      class="mx-auto grid min-h-[45rem] w-full max-w-site items-center gap-12 px-6 max-sm:px-4 lg:grid-cols-[minmax(0,1fr)_26.25rem]"
-    >
-      <div
-        class="flex w-full max-w-[47.5rem] flex-col justify-center py-20 max-lg:pt-0"
-      >
+    <div class="mx-auto grid min-h-[45rem] w-full max-w-site items-center gap-12 px-6 max-sm:px-4 lg:grid-cols-[minmax(0,1fr)_26.25rem]">
+      <div class="flex w-full max-w-[47.5rem] flex-col justify-center py-20 max-lg:pt-0">
         <h1>
           <span class="block text-blue">After Hours</span>
           <span class="block">Outreach Initiative</span>
@@ -62,9 +58,7 @@ const [account, upcomingEvents] = await Promise.all([
         </div>
       </div>
 
-      <div
-        class="relative flex items-center justify-center max-lg:order-first max-lg:pt-14"
-      >
+      <div class="relative flex items-center justify-center max-lg:order-first max-lg:pt-14">
         <Image
           class="w-full max-w-[26.25rem] rounded-2xl object-cover"
           src={outreachTeam}
@@ -82,9 +76,7 @@ const [account, upcomingEvents] = await Promise.all([
     id="upcoming-events"
     aria-labelledby="upcoming-events-heading"
   >
-    <div
-      class="mx-auto grid w-full max-w-site items-center gap-10 px-6 py-24 max-sm:px-4 max-sm:py-18 lg:grid-cols-2 lg:gap-16"
-    >
+    <div class="mx-auto grid w-full max-w-site items-center gap-10 px-6 py-24 max-sm:px-4 max-sm:py-18 lg:grid-cols-2 lg:gap-16">
       <Image
         class="aspect-4/3 w-full rounded-2xl border border-zinc-800 object-cover"
         src={upcomingEventsPhoto}
@@ -98,42 +90,45 @@ const [account, upcomingEvents] = await Promise.all([
 
       <div class="min-w-0">
         <h2 id="upcoming-events-heading">Upcoming events</h2>
-        {
-          upcomingEvents?.length ? (
-            <ul class="mt-8 grid gap-4.5">
-              {upcomingEvents.map((event) => (
-                <li class="min-w-0 rounded-lg border border-zinc-700 p-4 text-zinc-100 [overflow-wrap:anywhere]">
-                  <h3 class="flex items-start gap-3 text-xl leading-[1.4]">
-                    <CalendarIcon class="mt-[0.2em] size-[1em] shrink-0 text-blue" />
-                    <time datetime={new Date(event.startsAt).toISOString()}>
-                      {formatEventDate(event.startsAt)}
-                    </time>
-                  </h3>
-                  <p class="mt-1 text-base leading-normal text-zinc-400">
-                    {event.confirmed >= event.spots ? (
-                      <>
-                        <span class="volunteer-spots-full">Full</span> · 0 of{" "}
-                        {event.spots} spots remaining
-                      </>
-                    ) : (
-                      <>
-                        <span class="volunteer-spots-open">Open</span> ·{" "}
-                        {event.spots - event.confirmed} of {event.spots} spots
-                        remaining
-                      </>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p class="mt-8 text-zinc-300">
-              {upcomingEvents
-                ? "No upcoming events are scheduled. Check back soon."
-                : "Upcoming events are temporarily unavailable."}
-            </p>
-          )
-        }
+        {upcomingEvents?.length ? (
+          <ul class="mt-8 grid gap-4.5">
+            {upcomingEvents.map((event) => (
+              <li class="min-w-0 rounded-lg border border-zinc-700 p-4 text-zinc-100 [overflow-wrap:anywhere]">
+                <h3 class="flex items-start gap-3 text-xl leading-[1.4]">
+                  <CalendarIcon class="mt-[0.2em] size-[1em] shrink-0 text-blue" />
+                  <time datetime={new Date(event.startsAt).toISOString()}>
+                    {formatEventDate(event.startsAt)}
+                  </time>
+                </h3>
+                <p class="mt-1 text-base leading-normal text-zinc-400">
+                  {event.startsAt <= Date.now() ? (
+                    <span>
+                      In progress · Ends{" "}
+                      {formatTimeInput(event.endTime ?? "00:00")}
+                    </span>
+                  ) : event.confirmed >= event.spots ? (
+                    <>
+                      <span class="volunteer-spots-full">Full</span> · 0 of{" "}
+                      {event.spots} spots remaining
+                    </>
+                  ) : (
+                    <>
+                      <span class="volunteer-spots-open">Open</span> ·{" "}
+                      {event.spots - event.confirmed} of {event.spots} spots
+                      remaining
+                    </>
+                  )}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="mt-8 text-zinc-300">
+            {upcomingEvents
+              ? "No upcoming events are scheduled. Check back soon."
+              : "Upcoming events are temporarily unavailable."}
+          </p>
+        )}
       </div>
     </div>
   </section>

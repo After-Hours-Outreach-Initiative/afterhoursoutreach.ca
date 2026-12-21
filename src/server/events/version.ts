@@ -5,6 +5,7 @@ import type {
   PatrolSeriesRow,
   PublicRoster,
 } from "../db/events";
+import { patrolEnd } from "../../data/event-time";
 import { eventUnregisterDeadline } from "../../data/event-unregistration";
 
 // Only an opaque view version is returned by polling. The normal page rendering
@@ -21,6 +22,7 @@ export async function eventViewVersion(
     events,
     series: actor?.role === "organizer" && canViewEvents(actor) ? series : [],
     // Crossing the start time changes the controls even if no database row changes.
+    ended: events.map((e) => e.startsAt <= now && patrolEnd(e) <= now),
     started: events.map((event) => event.startsAt <= now),
     unregisterClosed: events.map(
       (event) => eventUnregisterDeadline(event) <= now,
