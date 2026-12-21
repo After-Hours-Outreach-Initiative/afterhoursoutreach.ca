@@ -12,6 +12,7 @@ import { createDatabase } from "../src/server/db";
 import { event } from "../src/server/db/schema";
 import {
   changeSignup,
+  readPatrolChanges,
   patrolActivity,
   addManualSignup,
   addEventVolunteers,
@@ -4455,7 +4456,7 @@ test("patrol stays current through its last minute, then moves to history", asyn
   }
 });
 
-test("only next patrol self-service changes appear and each organizer reads one at a time", async () => {
+test("each organizer reads only the displayed changes for the selected patrol", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const other = await manualRosterActor("second-organizer", "organizer");
   const volunteer = await manualRosterActor("roster-volunteer", "volunteer");
@@ -4470,16 +4471,36 @@ test("only next patrol self-service changes appear and each organizer reads one 
       .bind(id, Date.now() + days * 86400000, organizer.id)
       .run();
   }
-  await changeSignup(env.DB, volunteer, "later", "join");
-  assert.equal(await patrolActivity(env.DB, organizer), null);
-  await assert.rejects(patrolActivity(env.DB, volunteer), { status: 403 });
-  const join = await changeSignup(env.DB, volunteer, "next", "join");
-  const cancel = await changeSignup(env.DB, volunteer, "next", "cancel");
-  assert.deepEqual(await patrolActivity(env.DB, organizer), {
-    id: cancel.operation,
-    action: "signup_cancelled",
-    total: 2,
+  const later = await changeSignup(env.DB, volunteer, "later", "join");
+  const get = (id: string) => patrolActivity(env.DB, organizer, [id]);
+  assert.deepEqual(await get("next"), []);
+  await assert.rejects(patrolActivity(env.DB, volunteer, ["later"]), {
+    status: 403,
   });
+  await assert.rejects(
+    readPatrolChanges(env.DB, volunteer, "later", [later.operation]),
+    { status: 403 },
+  );
+  const join = await changeSignup(env.DB, volunteer, "next", "join");
+  const displayed = await get("next");
+  assert.deepEqual(
+    displayed.map((c) => c.action),
+    ["signup_joined"],
+  );
+  const cancel = await changeSignup(env.DB, volunteer, "next", "cancel");
+  await readPatrolChanges(env.DB, organizer, "next", [
+    join.operation,
+    later.operation,
+  ]);
+  assert.deepEqual(
+    (await get("next")).map((c) => c.id),
+    [cancel.operation],
+  );
+  assert.deepEqual(
+    (await get("later")).map((c) => c.id),
+    [later.operation],
+  );
+  assert.equal((await patrolActivity(env.DB, other, ["next"])).length, 2);
   const log = await listAuditLog(
     env.DB,
     organizer,
@@ -4491,11 +4512,6 @@ test("only next patrol self-service changes appear and each organizer reads one 
     log.entries.map((row) => row.id),
     [cancel.operation],
   );
-  assert.equal(
-    (await patrolActivity(env.DB, organizer, cancel.operation))?.id,
-    join.operation,
-  );
-  assert.equal((await patrolActivity(env.DB, other))?.total, 2);
-  await env.DB.prepare("UPDATE event SET starts_at=0 WHERE id='next'").run();
-  assert.equal(await patrolActivity(env.DB, organizer), null);
+  await readPatrolChanges(env.DB, organizer, "next", [cancel.operation]);
+  assert.deepEqual(await get("next"), []);
 });

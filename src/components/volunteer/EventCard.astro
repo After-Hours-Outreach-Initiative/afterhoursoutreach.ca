@@ -1,6 +1,7 @@
 ---
 import type { Actor } from "@/server/db/access";
 import type {
+  PatrolChange,
   EventRow,
   RosterRow,
   PublicRosterRow,
@@ -15,6 +16,7 @@ import {
   vancouverInput,
 } from "@/data/event-time";
 import { eventUnregisterDeadline } from "@/data/event-unregistration";
+import PatrolActivity from "../PatrolActivity.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 import RestoreIcon from "@/components/icons/RestoreIcon.astro";
@@ -26,6 +28,7 @@ import AddAttendee from "./AddAttendee.astro";
 
 interface Props {
   event: EventRow;
+  changes?: PatrolChange[];
   // The caller must gate access with canViewEvents.
   actor: Actor;
   organizer: boolean;
@@ -38,6 +41,7 @@ interface Props {
 }
 const {
   event,
+  changes = [],
   actor,
   organizer,
   roster,
@@ -152,6 +156,9 @@ const blocked =
             vancouverInput(event.startsAt).slice(0, 10) && " the next day"}
         </time>
       </p>
+      {organizer && !preview && changes.length > 0 && (
+        <PatrolActivity changes={changes} eventId={event.id} />
+      )}
       {cadence && (
         <p class="volunteer-event-cadence">
           <RecurringIcon class="volunteer-event-cadence-icon" />

@@ -528,6 +528,12 @@ export async function listEvents(
       AND ${signupMedicSql()}) AS medicConfirmed,
     ${approvedMedicSql("?")} AS medicEligible,
     ${organizer ? `(${futureSignups(true)})` : "0"} AS futureConfirmed,
+    ${
+      organizer
+        ? `(SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
+          WHERE a.event_id=e.id AND inbox.organizer_id=?) AS unreadChanges,`
+        : ""
+    }
     ${organizer ? editableSignups : "0"} AS futureEditableConfirmed,
     ${organizer ? `(${futureSignups(false)})` : "0"} AS seriesConfirmed,
     ${intervalSql} AS intervalWeeks,
@@ -559,6 +565,7 @@ export async function listEvents(
         .bind(
           now,
           running,
+          actor?.id ?? "",
           actor?.id ?? "",
           actor?.id ?? "",
           selectedOccurrence ?? "",
@@ -1106,49 +1113,63 @@ export async function deleteEvent(
   return cancelEvent(db, actor, id, version, "", notify);
 }
 
-// Check at signup time and again at display time. A booking made for a later
-// patrol must never resurface when that patrol becomes the next one.
-const nextPatrolSql = `SELECT e.id FROM event e
-  WHERE e.starts_at > ${nowMsSql} AND e.hidden=0 AND e.cancelled_at IS NULL
-  AND NOT EXISTS(SELECT 1 FROM event_audit d WHERE d.event_id=e.id AND d.action='deleted')
-  AND NOT EXISTS(SELECT 1 FROM patrol_series_audit d WHERE d.series_id=e.series_id AND d.action='deleted')
-  ORDER BY e.starts_at, e.id LIMIT 1`;
-
 function queuePatrolActivity(db: Env["DB"], operation: string) {
   return db
     .prepare(
       `INSERT INTO patrol_activity (organizer_id,audit_id)
     SELECT u.id,a.id FROM event_audit a CROSS JOIN user u
     JOIN volunteer_status v ON v.user_id=u.id
-    WHERE a.id=? AND a.event_id=(${nextPatrolSql})
+    WHERE a.id=?
     AND u.role='organizer' AND v.active=1 AND u.deleted_at IS NULL AND u.id<>a.actor_id`,
     )
     .bind(operation);
 }
 
+export interface PatrolChange {
+  id: string;
+  eventId: string;
+  name: string;
+  action: "signup_joined" | "signup_cancelled";
+  createdAt: number;
+}
+
 export async function patrolActivity(
   db: Env["DB"],
   actor: Actor,
-  seen?: string,
+  eventIds: string[],
 ) {
   requireOrganizer(actor);
-  if (seen) {
-    await db
-      .prepare(
-        `DELETE FROM patrol_activity WHERE organizer_id=? AND audit_id=? AND ${writePermission(true)}`,
-      )
-      .bind(actor.id, seen, ...permissionValues(actor))
-      .run();
-  }
-  return db
+  const rows = await db
     .prepare(
-      `SELECT a.id, a.action, count(*) OVER () AS total
-    FROM patrol_activity p JOIN event_audit a ON a.id=p.audit_id
-    WHERE p.organizer_id=? AND a.event_id=(${nextPatrolSql}) AND ${writePermission(true)}
-    ORDER BY a.created_at DESC, p.rowid DESC LIMIT 1`,
+      `SELECT a.id, a.event_id AS eventId, a.action, a.created_at AS createdAt,
+      ${profileDisplayNameSql} AS name
+    FROM patrol_activity inbox JOIN event_audit a ON a.id=inbox.audit_id
+    JOIN user u ON u.id=a.actor_id LEFT JOIN profile p ON p.user_id=u.id
+    WHERE inbox.organizer_id=? AND a.event_id IN (SELECT value FROM json_each(?))
+      AND ${writePermission(true)}
+    ORDER BY a.created_at DESC, inbox.rowid DESC`,
     )
-    .bind(actor.id, ...permissionValues(actor))
-    .first<{ id: string; action: string; total: number }>();
+    .bind(actor.id, JSON.stringify(eventIds), ...permissionValues(actor))
+    .all<PatrolChange>();
+  return rows.results;
+}
+
+// A signup arriving after this card was rendered must remain unread.
+export async function readPatrolChanges(
+  db: Env["DB"],
+  actor: Actor,
+  eventId: string,
+  ids: string[],
+) {
+  requireOrganizer(actor);
+  await db
+    .prepare(
+      `DELETE FROM patrol_activity WHERE organizer_id=? AND audit_id IN (
+      SELECT id FROM event_audit WHERE event_id=? AND id IN (SELECT value FROM json_each(?))
+    ) AND ${writePermission(true)}`,
+    )
+    .bind(actor.id, eventId, JSON.stringify(ids), ...permissionValues(actor))
+    .run();
 }
 
 export async function changeSignup(

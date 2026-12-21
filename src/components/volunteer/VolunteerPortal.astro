@@ -7,6 +7,7 @@ import {
 } from "@/server/db/access";
 import {
   listEvents,
+  patrolActivity,
   listRosters,
   listPublicRosters,
   listPatrolSeries,
@@ -114,6 +115,13 @@ const title =
   incompleteApplication && actor.role !== "organizer" && !actor.patrolApproved
     ? "Welcome"
     : "Events";
+const changes = manage
+  ? await patrolActivity(
+      env.DB,
+      actor,
+      [...events, ...pastEvents].map((e) => e.id),
+    )
+  : [];
 const rosters = manage
   ? await listRosters(
       env.DB,
@@ -337,6 +345,9 @@ const destinations = events.filter(
                   event={event}
                   actor={subject}
                   organizer={manage}
+                  changes={changes.filter(
+                    (change) => change.eventId === event.id,
+                  )}
                   preview={Boolean(viewer)}
                   publicRoster={publicRoster?.people.filter(
                     (person) => person.eventId === event.id,
@@ -379,6 +390,7 @@ const destinations = events.filter(
               event={event}
               actor={subject}
               organizer={manage}
+              changes={changes.filter((change) => change.eventId === event.id)}
               preview={Boolean(viewer)}
               roster={rosters.filter((person) => person.eventId === event.id)}
               destinations={[]}

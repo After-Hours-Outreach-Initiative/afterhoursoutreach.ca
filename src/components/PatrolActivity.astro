@@ -1,102 +1,134 @@
 ---
+import type { PatrolChange } from "@/server/db/events";
+import { formatEventDate } from "@/data/event-time";
 interface Props {
-  position?: "dock" | "menu" | "header";
+  changes: PatrolChange[];
+  eventId: string;
 }
-const { position = "header" } = Astro.props;
+const { changes, eventId } = Astro.props;
+const joined = changes.filter(
+  (change) => change.action === "signup_joined",
+).length;
+const left = changes.length - joined;
+const label = [
+  joined && (joined === 1 ? "1 registration" : joined + " registrations"),
+  left && (left === 1 ? "1 withdrawal" : left + " withdrawals"),
+]
+  .filter(Boolean)
+  .join(" · ");
 ---
 
-<a
-  hidden
-  data-patrol-activity
-  class:list={["patrol-activity", position]}
-  href="/audit-log"
-></a>
+<patrol-activity>
+  <details data-patrol-changes={eventId}>
+    <summary>
+      <span>New</span> {label}
+    </summary>
+    <ul>
+      {changes.map((change) => (
+        <li data-change-id={change.id}>
+          <strong>{change.name}</strong>{" "}
+          {change.action === "signup_joined" ? "registered" : "unregistered"}
+          <time datetime={new Date(change.createdAt).toISOString()}>
+            {formatEventDate(change.createdAt)}
+          </time>
+          <a
+            href={`/audit-log?activity=${encodeURIComponent(change.id)}#patrol-change`}
+          >
+            View audit entry
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p role="status" hidden>
+      Couldn’t mark these changes as read. Reopen to retry.
+    </p>
+  </details>
+</patrol-activity>
 <style>
-  .patrol-activity:not([hidden]) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.55rem;
-    height: 1.55rem;
-    padding: 0 0.35rem;
-    border-radius: 999px;
-    background: #34d399;
-    color: #06281e;
-    font-weight: 700;
-    font-size: 0.81rem;
-    line-height: 1;
-    text-decoration: none;
+  patrol-activity {
+    display: block;
+    margin-block: 0.55rem;
+    min-width: 0;
   }
-  .patrol-activity:hover,
-  .patrol-activity:focus-visible {
-    outline: 2px solid white;
-    outline-offset: 2px;
+  details {
+    background: #102922;
+    border-radius: 0.7rem;
+    border: 1px solid #235647;
+    overflow-wrap: anywhere;
   }
-  .header {
-    margin-left: -1.15rem;
+  summary {
+    cursor: pointer;
+    padding: 0.6rem 0.75rem;
+    color: #a7f3d0;
+    font-size: 0.93rem;
+    font-weight: 600;
   }
-  .menu {
-    position: absolute;
-    left: 4.5rem;
-    top: 50%;
-    transform: translateY(-50%);
+  summary span {
+    background: #6ee7b7;
+    color: #052e22;
+    border-radius: 1rem;
+    padding: 0.1rem 0.45rem;
+    font-size: 0.8rem;
+    margin-right: 0.25rem;
   }
-  .dock {
-    position: absolute;
-    left: calc(12.5% + 0.55rem);
-    top: 0.15rem;
-    z-index: 1;
-    box-shadow: 0 0 0 2px black;
+  ul {
+    list-style: none;
+    padding: 0 0.75rem;
+    margin: 0;
+  }
+  li {
+    border-top: 1px solid #235647;
+    padding: 0.65rem 0;
+    font-size: 0.9rem;
+  }
+  time {
+    display: block;
+    color: #cbd5e1;
+    font-size: 0.85rem;
+  }
+  a {
+    color: #a7f3d0;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
   }
 </style>
 <script>
-  let seen = document.querySelector<HTMLElement>("[data-patrol-change]")
-    ?.dataset.patrolChange;
-  let loading = false;
-  async function refresh() {
-    const badges = document.querySelectorAll<HTMLAnchorElement>(
-      "[data-patrol-activity]",
-    );
-    if (loading || document.hidden || !badges.length) return;
-    loading = true;
-    try {
-      const response = await fetch(
-        "/api/v1/events/activity" +
-          (seen ? "?seen=" + encodeURIComponent(seen) : ""),
-        { method: seen ? "POST" : "GET", cache: "no-store" },
-      );
-      if (!response.ok) return;
-      const { activity } = (await response.json()) as {
-        activity: { id: string; action: string; total: number } | null;
+  class PatrolActivity extends HTMLElement {
+    connectedCallback() {
+      const details = this.querySelector("details")!;
+      let saving = false;
+      details.ontoggle = async () => {
+        if (!details.open || saving || details.dataset.read) return;
+        saving = true;
+        const error = details.querySelector("p")!;
+        error.hidden = true;
+        const ids = Array.from(
+          details.querySelectorAll<HTMLElement>("[data-change-id]"),
+          (row) => row.dataset.changeId,
+        );
+        try {
+          while (ids.length) {
+            const response = await fetch("/api/v1/events/activity", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                eventId: details.dataset.patrolChanges,
+                ids: ids.splice(0, 200),
+              }),
+              keepalive: true,
+            });
+            if (!response.ok) throw Error();
+          }
+          details.dataset.read = "true";
+          details.querySelector("summary span")?.remove();
+        } catch {
+          error.hidden = false;
+        } finally {
+          saving = false;
+        }
       };
-      seen = undefined;
-      for (const badge of badges) {
-        badge.hidden = !activity;
-        if (!activity) continue;
-        const change =
-          activity.action === "signup_joined" ? "registration" : "withdrawal";
-        const label =
-          activity.total === 1
-            ? "Next patrol " + change
-            : activity.total + " next patrol changes. Latest " + change;
-        badge.title = label + ". View in audit log";
-        badge.setAttribute("aria-label", badge.title);
-        badge.textContent = String(activity.total);
-        badge.href =
-          "/audit-log?activity=" +
-          encodeURIComponent(activity.id) +
-          "#patrol-change";
-      }
-    } catch {
-      // Retry when the page returns to the foreground or on the next poll.
-    } finally {
-      loading = false;
     }
   }
-  void refresh();
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) void refresh();
-  });
-  document.addEventListener("visibilitychange", refresh);
-  window.setInterval(refresh, 30000);
+  if (!customElements.get("patrol-activity"))
+    customElements.define("patrol-activity", PatrolActivity);
 </script>

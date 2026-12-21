@@ -265,7 +265,9 @@ onPageLoad((page) => {
     let added: HTMLElement | undefined;
     const protectedEvent = (card: HTMLElement) =>
       Boolean(
-        card.querySelector("dialog[open], [data-signup-menu]:popover-open") ||
+        card.querySelector(
+          "dialog[open], [data-signup-menu]:popover-open, [data-patrol-changes][open]",
+        ) ||
         [
           ...card.querySelectorAll<HTMLFormElement>(
             'form[data-submitting="true"], add-attendee[data-expanded] form',
@@ -634,7 +636,9 @@ onPageLoad((page) => {
         if (
           deferredEventRefresh &&
           event.target instanceof HTMLElement &&
-          event.target.matches("[data-signup-menu]:not(:popover-open)")
+          event.target.matches(
+            "[data-signup-menu]:not(:popover-open), [data-patrol-changes]:not([open])",
+          )
         )
           refreshDeferredEvents();
       },
