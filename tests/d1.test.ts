@@ -8,6 +8,7 @@ import { personDisplayName } from "../src/data/person-name";
 import { applicationDisplayName } from "../src/data/application";
 import { applicationStatus } from "../src/data/volunteer-list";
 import { personDisplayNameSql } from "../src/server/db/sql";
+import { markApplicationViewed } from "../src/server/db/volunteers";
 import { createDatabase } from "../src/server/db";
 import { event } from "../src/server/db/schema";
 import {
@@ -4549,5 +4550,30 @@ test("kit reports distinguish missing and zero, protect corrections and require 
   assert.equal(
     (await listEvents(env.DB, volunteer, undefined, "past"))[0].naloxoneKits,
     undefined,
+  );
+});
+
+test("only an organizer can record the first full view of this pending application", async () => {
+  const actor = await manualRosterActor("manual-organizer", "organizer");
+  const subject = await manualRosterActor("read-applicant", "volunteer");
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=0,patrol_approved=0 WHERE user_id=?",
+  )
+    .bind(subject.id)
+    .run();
+  await assert.rejects(markApplicationViewed(env.DB, subject, subject.id, 0), {
+    status: 403,
+  });
+  await assert.rejects(markApplicationViewed(env.DB, actor, subject.id, 999), {
+    status: 409,
+  });
+  const first = await markApplicationViewed(env.DB, actor, subject.id, 0);
+  assert.equal(
+    await markApplicationViewed(env.DB, actor, subject.id, 0),
+    first,
+  );
+  assert.equal(
+    (await loadApplicationProgress(env.DB, subject.id)).viewedAt,
+    first,
   );
 });

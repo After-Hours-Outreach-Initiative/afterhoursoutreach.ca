@@ -40,7 +40,10 @@ test("Discord migration preserves existing volunteers and drafts without inventi
         .map((row) => ({
           ...row,
           ...(table === "volunteer_status"
-            ? { application_rejection_reason: null }
+            ? {
+                application_rejection_reason: null,
+                application_viewed_at: null,
+              }
             : {}),
           ...(table === "event"
             ? {
