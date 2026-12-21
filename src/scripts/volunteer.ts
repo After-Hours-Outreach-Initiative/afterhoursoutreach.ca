@@ -1,3 +1,4 @@
+import { readPatrolActivity } from "./patrol-activity";
 import { updateLocalUrl } from "./local-history";
 import { vancouverInstant } from "../data/event-time";
 import { savedFormValues, trackUnsavedChanges } from "./unsaved-changes";
@@ -547,7 +548,7 @@ onPageLoad((page) => {
           const needsDeferredRefresh =
             deferredEventRefresh &&
             !eventBrowser.querySelector(
-              'dialog[open], add-attendee[data-expanded], [data-signup-menu]:popover-open, form[data-submitting="true"]',
+              'dialog[open], add-attendee[data-expanded], [data-signup-menu]:popover-open, [data-patrol-changes][open], form[data-submitting="true"]',
             );
           if (
             !forceRefresh &&
@@ -633,6 +634,11 @@ onPageLoad((page) => {
     page.onDocument(
       "toggle",
       (event) => {
+        if (
+          event.target instanceof HTMLDetailsElement &&
+          event.target.matches("[data-patrol-changes]")
+        )
+          void readPatrolActivity(event.target);
         if (
           deferredEventRefresh &&
           event.target instanceof HTMLElement &&
