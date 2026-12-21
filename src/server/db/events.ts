@@ -245,6 +245,7 @@ export const addVolunteersSchema = z
   }, "Each volunteer can only be added once.");
 
 export interface SignupCandidate {
+  developerLabel?: number;
   id: string;
   name: string;
   role: "volunteer" | "organizer";
@@ -274,7 +275,7 @@ export async function searchSignupCandidates(
   if (!search.trim()) return [];
   const rows = await db
     .prepare(
-      `SELECT u.id, u.role, ${profileDisplayNameSql} AS name,
+      `SELECT u.id, u.role, u.developer_label AS developerLabel, ${profileDisplayNameSql} AS name,
     ${attendeeCategorySql("u.id")} AS category, ${medicMarkSql("u.id")} AS medicMark
     FROM user u JOIN profile p ON p.user_id = u.id
     JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?

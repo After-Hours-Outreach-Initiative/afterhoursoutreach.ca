@@ -30,8 +30,8 @@ const category =
     applicant={applicant}
     decorative
   />
-  {role === "organizer" ? (
-    <VolunteerRoleBadge role="organizer" />
+  {role === "developer" || role === "organizer" ? (
+    <VolunteerRoleBadge {role} />
   ) : role === "medic" ? (
     <VolunteerRoleBadge role="medic" />
   ) : role === "new" ? (

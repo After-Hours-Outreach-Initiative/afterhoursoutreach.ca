@@ -627,7 +627,7 @@ async function describe(
       };
     if (organizer.action === "role")
       return {
-        summary: `Making ${name} ${organizer.role === "organizer" ? "an organizer" : "a volunteer"}`,
+        summary: `Making ${name} ${organizer.role === "developer" ? "a developer" : organizer.role === "organizer" ? "an organizer" : "a volunteer"}`,
         area: "access",
         verb: "Make",
         targets,

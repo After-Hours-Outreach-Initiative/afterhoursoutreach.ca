@@ -1,11 +1,17 @@
 ---
 interface Props {
-  role: "new-volunteer" | "medic" | "organizer";
+  role: "new-volunteer" | "medic" | "organizer" | "developer";
 }
 
 const { role } = Astro.props;
 const label =
-  role === "organizer" ? "Organizer" : role === "medic" ? "Medic" : "New";
+  role === "developer"
+    ? "Developer"
+    : role === "organizer"
+      ? "Organizer"
+      : role === "medic"
+        ? "Medic"
+        : "New";
 ---
 
 <span
@@ -13,8 +19,11 @@ const label =
     "volunteer-role-badge text-sm",
     { "event-roster-new-badge": role === "new-volunteer" },
   ]}
-  data-volunteer-role={role}><slot />{label}</span
+  data-volunteer-role={role}
 >
+  <slot />
+  {label}
+</span>
 
 <style>
   .volunteer-role-badge {
@@ -38,5 +47,10 @@ const label =
     border-color: #6b21a8;
     background: #24102e;
     color: #d8b4fe;
+  }
+  .volunteer-role-badge[data-volunteer-role="developer"] {
+    border-color: #155e75;
+    background: #083344;
+    color: #a5f3fc;
   }
 </style>

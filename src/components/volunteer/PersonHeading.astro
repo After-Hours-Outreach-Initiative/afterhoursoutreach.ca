@@ -47,7 +47,11 @@ const newVolunteer = !applications && category === "new-volunteer";
   </Heading>
   {(organizer || newVolunteer || medicMark) && (
     <div class="person-heading-badges">
-      {organizer && <VolunteerRoleBadge role="organizer" />}
+      {organizer && (
+        <VolunteerRoleBadge
+          role={person.developerLabel ? "developer" : "organizer"}
+        />
+      )}
       {newVolunteer && <NewVolunteerBadge />}
       {medicMark && <VolunteerRoleBadge role="medic" />}
     </div>
