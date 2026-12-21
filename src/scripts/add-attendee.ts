@@ -253,7 +253,7 @@ class AddAttendee extends HTMLElement {
     option.dataset.candidateIndex = String(this.candidates.length);
     option.id = `${this.search.id}-option-manual`;
     option.textContent = `Manually add “${this.search.value.trim()}”`;
-    this.suggestions.append(option);
+    this.suggestions.appendChild(option);
     this.suggestions.hidden = false;
     this.search.setAttribute("aria-expanded", "true");
     this.selected = 0;
