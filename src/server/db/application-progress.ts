@@ -40,7 +40,7 @@ export async function loadApplicationProgress(
 ): Promise<ApplicationProgress> {
   const row = await db
     .prepare(
-      `SELECT p.registered_at AS submittedAt,
+      `SELECT coalesce(unixepoch(json_extract(p.revised_application, '$.submittedAt'))*1000,p.registered_at) AS submittedAt,
         p.naloxone_completed_at AS naloxoneCompletedAt,
         v.application_viewed_at AS viewedAt,
         v.registration_approved AS applicationApproved,

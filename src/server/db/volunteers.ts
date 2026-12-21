@@ -155,7 +155,7 @@ async function listPeople(
   // Completion dates the last applicant prerequisite, not account creation,
   // organizer approval, or patrol signup. SQLite max keeps missing steps null.
   const applicationCompletedAtSql =
-    "max(p.registered_at, p.naloxone_completed_at)";
+    "max(coalesce(unixepoch(json_extract(p.revised_application, '$.submittedAt')) * 1000,p.registered_at), p.naloxone_completed_at)";
   const { results: allRows } = await db
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name,
@@ -279,7 +279,7 @@ export async function viewVolunteerProfile(
           p.code_of_conduct_version AS codeOfConductVersion,
           p.code_of_conduct_accepted_at AS codeOfConductAcceptedAt,
           p.naloxone_completed_at AS naloxoneCompletedAt,
-          p.submitted_application AS submission
+          coalesce(p.revised_application,p.submitted_application) AS submission
         FROM profile p JOIN user u ON u.id = p.user_id
         WHERE p.user_id = ? AND u.deleted_at IS NULL AND EXISTS(SELECT 1 FROM audit_log WHERE id = ?)`,
       )

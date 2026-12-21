@@ -29,7 +29,13 @@ export const POST: APIRoute = async ({ request }) => {
     const parsed = z
       .object({
         applicationUserId: z.string(),
-        intent: z.enum(["submit", "edit"]),
+        intent: z.enum(["submit", "edit", "resubmit"]),
+        revision: z
+          .strictObject({
+            profile: z.int().nonnegative(),
+            decision: z.int().nonnegative(),
+          })
+          .optional(),
         baseline: z
           .record(z.string(), z.union([z.string(), z.array(z.string())]))
           .optional(),
@@ -52,18 +58,30 @@ export const POST: APIRoute = async ({ request }) => {
     if (intent === "submit" && !draft)
       throw new RequestError(428, "Reload before submitting your application.");
     const answers = { ...(input as Record<string, unknown>) };
-    for (const key of ["applicationUserId", "intent", "baseline", "draft"])
+    for (const key of [
+      "applicationUserId",
+      "intent",
+      "baseline",
+      "draft",
+      "revision",
+    ])
       delete answers[key];
     const saved = await saveProfile(env.DB, actor.id, answers, {
       actor,
       intent,
+      revision: parsed.data.revision,
       baseline: baseline as ApplicationAnswers | undefined,
       draft,
     });
     const response = Response.json(
       {
         ...saved,
-        next: intent === "submit" ? "/events" : "/volunteer/account",
+        next:
+          intent === "resubmit"
+            ? "/volunteer"
+            : intent === "submit"
+              ? "/events"
+              : "/volunteer/account",
         message: saved.alreadySubmitted
           ? "Your application was already submitted. The submitted answers have not been replaced."
           : "Profile saved.",

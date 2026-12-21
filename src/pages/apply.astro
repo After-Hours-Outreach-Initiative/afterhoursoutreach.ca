@@ -13,6 +13,8 @@ import { loadProfile } from "@/server/db/profiles";
 import { loadApplicationDraftState } from "@/server/db/application-drafts";
 import type { ApplicationDraft } from "@/data/application-draft";
 export const prerender = false;
+let revision: {profile:number;decision:number;reason:string}|null=null;
+let previous: Awaited<ReturnType<typeof loadProfile>>=null;
 let email = "";
 let userId = "";
 let draft: ApplicationDraft | null = null;
@@ -30,11 +32,13 @@ try {
     (current.user.twoFactorEnabled && !current.session.twoFactorVerified)
   )
     return Astro.redirect("/volunteer/sign-in?returnTo=/apply");
-  if (await loadProfile(env.DB, current.user.id))
-    return Astro.redirect("/volunteer/account");
-  email = current.user.email;
-  userId = current.user.id;
-  ({ draft, generation } = await loadApplicationDraftState(env.DB, userId));
+  email=current.user.email;
+  userId=current.user.id;
+  revision=await env.DB.prepare(`SELECT p.updated_at AS profile,v.updated_at AS decision, v.application_rejection_reason AS reason
+    FROM profile p JOIN volunteer_status v ON v.user_id=p.user_id WHERE p.user_id=? AND v.active=1 AND v.registration_approved=0 AND v.application_rejection_reason IS NOT NULL`).bind(userId).first<{profile:number;decision:number;reason:string}>();
+  previous=await loadProfile(env.DB,userId);
+  if(previous && !revision)return Astro.redirect("/volunteer/account");
+  if(!revision)({draft,generation}=await loadApplicationDraftState(env.DB,userId));
 } catch {
   return new Response("Your account is temporarily unavailable.", {
     status: 503,
@@ -57,14 +61,18 @@ try {
       <h2 id="application-overview" data-application-section>
         Volunteer Application
       </h2>
+      {revision ? <div class="mt-6"><p>Reason for the previous decision</p><p class="whitespace-pre-wrap">{revision.reason}</p>
+      <p class="mt-4">Update your answers and submit for another review. Changes are saved only when you resubmit.</p></div> :
       <p class="mt-6 text-base text-zinc-400">
         Your answers are saved to your account and this browser as you fill them
         in. See our <a href="/privacy" class="underline underline-offset-4"
           >privacy policy</a
         >.
-      </p>
+      </p>}
     </div>
     <AccountProfileForm
+      revision={revision ? {profile:revision.profile,decision:revision.decision}:undefined}
+      values={previous}
       userId={userId}
       draft={draft}
       draftGeneration={generation}

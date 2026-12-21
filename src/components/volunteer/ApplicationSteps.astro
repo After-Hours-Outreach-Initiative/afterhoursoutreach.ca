@@ -10,6 +10,7 @@ import {
 import CodeOfConduct from "./CodeOfConduct.astro";
 
 interface Props {
+  revision?:boolean;
   application: boolean;
   sections: {
     key: string;
@@ -17,7 +18,7 @@ interface Props {
     fields: (typeof applicationFields)[number][];
   }[];
 }
-const { application, sections } = Astro.props;
+const { application, sections,revision } = Astro.props;
 interface ReviewRow {
   name: string;
   label: string;
@@ -109,8 +110,7 @@ const reviewSections = sections.map((section) => {
         <h2 data-application-step-heading>Review your application</h2>
         <p>
           Review your answers, edit if needed, then accept the Code of Conduct
-          and submit. After submission, complete Naloxone 101, then wait for
-          organizer review.
+          and submit. {revision?"An organizer will review your revised application.":"After submission, complete Naloxone 101, then wait for organizer review."}
           {/* Discord connection is temporarily disabled: connect Discord with consent to join our server. */}
         </p>
         <button type="button" data-application-edit class="btn btn-quiet">
@@ -153,7 +153,7 @@ const reviewSections = sections.map((section) => {
           class="btn btn-primary"
           data-loading-label="Submitting application…"
         >
-          Submit application
+          {revision?"Resubmit application":"Submit application"}
         </button>
       </fieldset>
     </>

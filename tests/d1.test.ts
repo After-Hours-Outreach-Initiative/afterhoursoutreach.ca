@@ -4577,3 +4577,79 @@ test("only an organizer can record the first full view of this pending applicati
     first,
   );
 });
+
+test("a rejected applicant can resubmit once, retaining the original and returning to review", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const actor = await draftActor("revise-me");
+  const answers = { ...completeAnswers(), codeOfConductAccepted: true };
+  await saveProfile(env.DB, actor.id, answers, { actor, intent: "submit" });
+  const original = await loadSubmittedApplication(env.DB, actor.id);
+  const profile = await env.DB.prepare(
+    "SELECT updated_at FROM profile WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .first<number>("updated_at");
+  const decision = await env.DB.prepare(
+    "SELECT updated_at FROM volunteer_status WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .first<number>("updated_at");
+  const revision = { decision: decision!, profile: profile! };
+  const options = { actor, intent: "resubmit" as const, revision };
+  const updated = {
+    ...answers,
+    preferredName: "Updated applicant",
+    motivation: "I would love to bring my experience to the team.",
+  };
+  await assert.rejects(saveProfile(env.DB, actor.id, updated, options), {
+    status: 409,
+  });
+  await env.DB.prepare(
+    "UPDATE profile SET naloxone_completed_at=1 WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .run();
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET application_rejection_reason='Please revise',application_viewed_at=1 WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .run();
+  await assert.rejects(
+    saveProfile(
+      env.DB,
+      actor.id,
+      { ...updated, codeOfConductAccepted: false },
+      options,
+    ),
+    { status: 400 },
+  );
+  const saved = await saveProfile(env.DB, actor.id, updated, options);
+  assert.equal(saved.firstSubmitted, false);
+  const progress = await loadApplicationProgress(env.DB, actor.id);
+  assert.equal(progress.applicationRejectionReason, null);
+  assert.equal(progress.viewedAt, undefined);
+  assert.equal(progress.naloxoneCompletedAt, 1);
+  assert.equal(progress.applicationApproved, false);
+  assert.equal(
+    (await loadSubmittedApplication(env.DB, actor.id))?.answers.motivation,
+    updated.motivation,
+  );
+  assert.equal(
+    (await viewVolunteerProfile(env.DB, organizer, actor.id))?.submission
+      ?.answers.preferredName,
+    updated.preferredName,
+  );
+  assert.deepEqual(
+    JSON.parse(
+      (await env.DB.prepare(
+        "SELECT submitted_application FROM profile WHERE user_id=?",
+      )
+        .bind(actor.id)
+        .first<string>("submitted_application"))!,
+    ),
+    original,
+  );
+  await assert.rejects(saveProfile(env.DB, actor.id, updated, options), {
+    status: 409,
+  });
+});

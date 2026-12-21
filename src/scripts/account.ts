@@ -84,7 +84,9 @@ onPageLoad((page) => {
     const initialize = (element: HTMLFormElement) => {
       if (!initialized.has(element)) {
         // Restore before conditional-field initialization can clear hidden answers.
-        const draft = initApplicationDraft(element);
+        const draft = element.dataset.revision
+          ? undefined
+          : initApplicationDraft(element);
         if (draft) applicationDrafts.set(element, draft);
         else if (element.dataset.profileUserId)
           clearApplicationDraft(element.dataset.profileUserId);
@@ -231,12 +233,18 @@ onPageLoad((page) => {
         training: values.getAll("training"),
         relevantExperience: values.getAll("relevantExperience"),
         applicationUserId: element.dataset.profileUserId,
-        intent: draft ? "submit" : "edit",
-        ...(draft
-          ? { draft: draftState }
-          : {
-              baseline: JSON.parse(element.dataset.profileBaseline ?? "null"),
-            }),
+        intent: element.dataset.revision
+          ? "resubmit"
+          : draft
+            ? "submit"
+            : "edit",
+        ...(element.dataset.revision
+          ? { revision: JSON.parse(element.dataset.revision) }
+          : draft
+            ? { draft: draftState }
+            : {
+                baseline: JSON.parse(element.dataset.profileBaseline ?? "null"),
+              }),
         ...(element.hasAttribute("data-application") && {
           heardAboutUsSources: values.getAll("heardAboutUsSources"),
           heardAboutUsOther: values
@@ -250,11 +258,12 @@ onPageLoad((page) => {
       // Submitted answers become immutable. Freeze application controls only for
       // the final request so typing cannot be discarded by its success redirect.
       // Profile editors remain editable and rebase newer input on acknowledgement.
-      const frozen = draft
-        ? [...element.querySelectorAll<HTMLFieldSetElement>("fieldset")].map(
-            (field) => ({ field, disabled: field.disabled }),
-          )
-        : [];
+      const frozen =
+        draft || element.dataset.revision
+          ? [...element.querySelectorAll<HTMLFieldSetElement>("fieldset")].map(
+              (field) => ({ field, disabled: field.disabled }),
+            )
+          : [];
       for (const { field } of frozen) field.disabled = true;
       try {
         result = await post("/api/v1/account/profile", payload);

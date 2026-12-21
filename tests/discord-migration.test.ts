@@ -76,6 +76,7 @@ test("Discord migration preserves existing volunteers and drafts without inventi
       { ...db.prepare("SELECT * FROM profile").get() },
       {
         ...profile,
+        revised_application: null,
         expired_first_aid_details: "",
         crisis_intervention_details: "",
       },

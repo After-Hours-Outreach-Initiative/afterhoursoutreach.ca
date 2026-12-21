@@ -100,6 +100,14 @@ export const auditActions: AuditAction[] = [
   ),
   entry(
     "person",
+    "application_resubmitted",
+    "Resubmitted application",
+    "update",
+    "resubmitted the application of",
+    "resubmitted their application",
+  ),
+  entry(
+    "person",
     "profile_updated",
     "Updated profile",
     "update",

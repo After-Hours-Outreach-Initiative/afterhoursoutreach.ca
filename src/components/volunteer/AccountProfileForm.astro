@@ -25,6 +25,7 @@ interface Props {
   userId?: string;
   values?: ApplicationAnswers | null;
   application?: boolean;
+  revision?:{profile:number;decision:number};
   draft?: ApplicationDraft | null;
   draftGeneration?: string | null;
 }
@@ -32,6 +33,7 @@ const {
   userId,
   values: profileValues,
   application = false,
+  revision,
   draft,
   draftGeneration,
 } = Astro.props;
@@ -47,6 +49,7 @@ const nameFieldNames = ["firstName", "middleNames", "lastName"];
   id={application ? "volunteer-application" : undefined}
   data-account-profile
   data-application={application || undefined}
+  data-revision={revision?JSON.stringify(revision):undefined}
   data-profile-user-id={userId}
   data-profile-baseline={!application ? JSON.stringify(values) : undefined}
   data-profile-certifications={!application
@@ -67,7 +70,7 @@ const nameFieldNames = ["firstName", "middleNames", "lastName"];
   action="/api/v1/account/profile"
   method="post"
 >
-  {application && <ApplicationDraftStatus />}
+  {application && !revision && <ApplicationDraftStatus />}
   <fieldset
     data-profile-editor={!application || undefined}
     id={!application ? "account-profile-editor" : undefined}
@@ -76,7 +79,7 @@ const nameFieldNames = ["firstName", "middleNames", "lastName"];
     <legend class="sr-only">
       {application ? "Application answers" : "Profile details"}
     </legend>
-    <ApplicationSteps application={application} sections={sections}>
+    <ApplicationSteps revision={Boolean(revision)} application={application} sections={sections}>
       {
         sections.map((section) => (
           <AccountProfileSection
@@ -241,7 +244,7 @@ const nameFieldNames = ["firstName", "middleNames", "lastName"];
                       field.name === "heardAboutUs" ? (
                         <ReferralSources values={values} />
                       ) : (
-                        <AccountProfileField field={field} values={values} />
+                        <AccountProfileField field={field} values={values} readOnly={!!revision && field.name==="birthDate"} />
                       ),
                     )}
                   {section.key === "training-and-safety" && (
@@ -297,4 +300,4 @@ const nameFieldNames = ["firstName", "middleNames", "lastName"];
     </p></noscript
   >
 </form>
-{application && <ApplicationDraftDiscard />}
+{revision ? <div data-application-draft-actions id="application-review-and-discard" class="mt-4 flex flex-wrap gap-4"><button type="submit" form="volunteer-application" data-application-review class="btn btn-primary" disabled>Review application</button><a class="btn btn-quiet" href="/volunteer">Discard changes</a></div> : application && <ApplicationDraftDiscard />}
