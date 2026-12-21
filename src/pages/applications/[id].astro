@@ -77,3 +77,28 @@ const returnUrl = volunteerListReturnUrl(
 <script>
   import "@/scripts/volunteer";
 </script>
+
+<script>
+  const end=document.querySelector<HTMLElement>("[data-view-application]");
+  if(end && !end.textContent?.trim()){
+    let visible=false;
+    let saving=false;
+    const record=async()=>{
+      if(!visible||document.hidden||saving||!end.isConnected)return;
+      saving=true;
+      try{
+        const response=await fetch("/api/v1/organizer/application-view",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:end.dataset.viewApplication,version:Number(end.dataset.version)}),keepalive:true});
+        if(!response.ok)return;
+        const {viewedAt}=await response.json() as {viewedAt:number};
+        end.textContent="Viewed by an organizer · "+new Date(viewedAt).toLocaleDateString("en-CA",{timeZone:"America/Vancouver",dateStyle:"medium"});
+        observer.disconnect();
+        document.removeEventListener("visibilitychange",record);
+      }catch{
+        // A later scroll or visit retries a missed view.
+      }finally{saving=false;}
+    };
+    const observer=new IntersectionObserver(entries=>{visible=entries[entries.length-1].isIntersecting; void record();});
+    observer.observe(end);
+    document.addEventListener("visibilitychange",record);
+  }
+</script>

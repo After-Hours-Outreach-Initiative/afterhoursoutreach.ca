@@ -281,6 +281,7 @@ export const volunteerStatus = sqliteTable(
       .notNull()
       .default(false),
     application_rejection_reason: text(),
+    application_viewed_at: timestamp(),
     patrol_approved: integer({ mode: "boolean" }).notNull().default(false),
     approved_by: text().references(() => user.id),
     approved_at: timestamp(),

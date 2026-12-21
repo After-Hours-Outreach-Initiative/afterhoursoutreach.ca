@@ -3,6 +3,7 @@ export interface ApplicationProgress {
   naloxoneCompletedAt: number | null;
   applicationApproved: boolean;
   applicationApprovedAt: number | null;
+  viewedAt?: number;
   applicationRejectionReason?: string | null;
   discordRequired?: boolean;
   discordCompletedAt?: number | null;
@@ -41,6 +42,7 @@ export async function loadApplicationProgress(
     .prepare(
       `SELECT p.registered_at AS submittedAt,
         p.naloxone_completed_at AS naloxoneCompletedAt,
+        v.application_viewed_at AS viewedAt,
         v.registration_approved AS applicationApproved,
         v.application_rejection_reason AS applicationRejectionReason,
         (p.user_id IS NULL OR EXISTS(SELECT 1 FROM discord_requirement WHERE user_id=u.id)) AS discordRequired,
@@ -64,6 +66,7 @@ export async function loadApplicationProgress(
     submittedAt: row?.submittedAt ?? null,
     naloxoneCompletedAt: row?.naloxoneCompletedAt ?? null,
     applicationApproved: Boolean(row?.applicationApproved),
+    ...(row?.viewedAt != null ? { viewedAt: row.viewedAt } : {}),
     applicationRejectionReason: row?.applicationRejectionReason ?? null,
     discordRequired: Boolean(row?.discordRequired),
     discordCompletedAt: row?.discordCompletedAt ?? null,

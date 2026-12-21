@@ -1001,3 +1001,28 @@ export async function approveForPatrols(
     return databaseWriteError(error);
   }
 }
+
+/** Keep the first completed view. Do not change the decision version. */
+export async function markApplicationViewed(
+  db: Env["DB"],
+  actor: Actor,
+  userId: string,
+  version: number,
+) {
+  requireOrganizer(actor);
+  const row = await db
+    .prepare(
+      `UPDATE volunteer_status SET application_viewed_at=coalesce(application_viewed_at,?)
+ WHERE user_id=? AND user_id<>? AND updated_at=? AND active=1 AND registration_approved=0
+ AND application_rejection_reason IS NULL AND EXISTS (SELECT 1 FROM profile p WHERE p.user_id=volunteer_status.user_id AND p.naloxone_completed_at IS NOT NULL)
+ AND ${writePermission(true)} RETURNING application_viewed_at AS viewedAt`,
+    )
+    .bind(Date.now(), userId, actor.id, version, ...permissionValues(actor))
+    .first<{ viewedAt: number }>();
+  if (!row)
+    throw new RequestError(
+      409,
+      "This application changed. Refresh to review it.",
+    );
+  return row.viewedAt;
+}

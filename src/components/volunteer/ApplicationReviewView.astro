@@ -74,6 +74,11 @@ const contents = [
           </div>
         </div>
       )}
+    {ready && !person.applicationApproved && !person.applicationRejectionReason && (
+      <p slot="view" class="mt-4 min-h-1 text-sm text-zinc-400" data-view-application={person.id} data-version={person.updatedAt}>
+        {progress.viewedAt != null && "Viewed by an organizer · " + new Date(progress.viewedAt).toLocaleDateString("en-CA",{timeZone:"America/Vancouver",dateStyle:"medium"})}
+      </p>
+    )}
     </OrganizerApplicationSteps>
     {Boolean(person.applicationApproved) && (
       <a

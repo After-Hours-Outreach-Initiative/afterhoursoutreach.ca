@@ -32,6 +32,7 @@ const { profile, progress, idPrefix, showReview = false } = Astro.props;
       {idPrefix}
       hideEmptyMiddleNames
     />
+    <slot name="view" />
   </section>
   <div slot="review" class="organizer-application-review-details">
     {

@@ -108,6 +108,9 @@ async function actorFor(
     naloxoneCompleted: Boolean(application?.naloxone_completed_at),
     active: status?.active ?? false,
     applicationApproved: status?.registration_approved ?? false,
+    ...(status?.application_viewed_at
+      ? { applicationViewedAt: status.application_viewed_at.getTime() }
+      : {}),
     ...(status?.application_rejection_reason
       ? { applicationRejected: true as const }
       : {}),
