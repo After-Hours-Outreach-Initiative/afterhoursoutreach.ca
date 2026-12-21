@@ -306,6 +306,7 @@ export const patrolSeries = sqliteTable(
     // Exclusive, permanent stop boundary (also represents stopping before first).
     stopped_from: text(),
     time_zone: text().notNull().default("America/Vancouver"),
+    title: text().notNull().default(""),
     meeting_point: text().notNull(),
     meeting_point_url: text(),
     spots: integer().notNull(),
@@ -376,6 +377,7 @@ export const patrolSeriesTemplate = sqliteTable(
     day_offset: integer().notNull().default(0),
     // Null keeps the earlier cadence; a value restarts it from effective_date.
     interval_weeks: integer(),
+    title: text().notNull().default(""),
     meeting_point: text().notNull(),
     meeting_point_url: text(),
     spots: integer().notNull(),
@@ -419,6 +421,7 @@ export const event = sqliteTable(
     occurrence_date: text(),
     // Store an absolute instant; show times in America/Vancouver in the UI.
     starts_at: timestamp().notNull(),
+    title: text().notNull().default(""),
     meeting_point: text().notNull(),
     meeting_point_url: text(),
     spots: integer().notNull(),

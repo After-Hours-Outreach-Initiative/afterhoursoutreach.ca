@@ -82,6 +82,7 @@ interface EventSummary {
   startsAt: number;
   updatedAt: number;
   cancelledAt: number | null;
+  title?: string;
   meetingPoint: string;
   meetingPointUrl: string | null;
   open: number;
@@ -336,7 +337,7 @@ async function findEvents(db: Env["DB"], ids: string[]) {
     .prepare(
       `SELECT id, type, includes_orientation AS includesOrientation, starts_at AS startsAt,
         updated_at AS updatedAt, cancelled_at AS cancelledAt, spots,
-        meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl, open, hidden,
+        title AS title, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl, open, hidden,
         unregister_minutes AS unregisterMinutes,
         min_medic_spots AS minMedicSpots, min_new_volunteer_spots AS minNewVolunteerSpots,
         max_new_volunteers AS maxNewVolunteers
@@ -364,6 +365,7 @@ const earliest = (times: (number | undefined)[]) => {
 const fieldNames: Record<string, string> = {
   startsAt: "start time",
   startTime: "start time",
+  title: "event title",
   meetingPoint: "meeting point",
   meetingPointUrl: "map link",
   spots: "spots",
@@ -395,6 +397,7 @@ function savedFields(
     startsAt:
       Math.floor(Date.parse(next.startsAt) / 60_000) !==
       Math.floor(old.startsAt / 60_000),
+    title: next.title !== undefined && next.title !== old.title,
     meetingPoint: next.meetingPoint !== old.meetingPoint,
     meetingPointUrl: next.meetingPointUrl !== (old.meetingPointUrl ?? ""),
     spots: next.spots !== old.spots,

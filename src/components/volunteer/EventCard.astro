@@ -84,7 +84,10 @@ const blocked =
   data-pending-target={`event:${event.id}`}
   data-event-series={event.seriesId ?? undefined}
   data-event-start={event.startsAt}
-  data-event-label={`${event.includesOrientation ? "Orientation + Patrol" : "Patrol"} at ${event.meetingPoint}`}
+  data-event-label={
+    event.title ||
+    `${event.includesOrientation ? "Orientation + Patrol" : "Patrol"} at ${event.meetingPoint}`
+  }
   data-event-type="patrol"
   data-event-cancelled={event.cancelledAt && event.seriesId ? "" : undefined}
   data-includes-orientation={String(Boolean(event.includesOrientation))}
@@ -127,9 +130,14 @@ const blocked =
             </span>
           </label>
         )}
-        <h3>{formatEventDate(event.startsAt)}</h3>
+        <h3>{event.title || formatEventDate(event.startsAt)}</h3>
       </div>
       <p>
+        {event.title && (
+          <time datetime={new Date(event.startsAt).toISOString()}>
+            {formatEventDate(event.startsAt)} ·{" "}
+          </time>
+        )}
         {!future && "Past event · "}
         {event.includesOrientation ? "Orientation + Patrol" : "Patrol"}
       </p>

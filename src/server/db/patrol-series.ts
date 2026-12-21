@@ -38,6 +38,7 @@ export const patrolSeriesSchema = z
     localTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     intervalWeeks: z.number().int().min(1).max(maxIntervalWeeks),
     endDate: z.iso.date().nullable().default(null),
+    title: z.string().trim().max(100).optional(),
     meetingPoint: z.string().trim().min(1).max(500),
     meetingPointUrl: z.union([
       z.literal(""),
@@ -70,6 +71,7 @@ export interface PatrolSeriesRow extends EventLimits {
   endDate: string | null;
   stoppedFrom: string | null;
   timeZone: "America/Vancouver";
+  title?: string;
   meetingPoint: string;
   meetingPointUrl: string | null;
   spots: number;
@@ -84,7 +86,7 @@ export interface PatrolSeriesRow extends EventLimits {
 }
 const seriesColumns = `id, first_date AS firstDate, local_time AS localTime,
   interval_weeks AS intervalWeeks, end_date AS endDate, stopped_from AS stoppedFrom, time_zone AS timeZone,
-  meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl,
+  title AS title, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl,
    spots, min_medic_spots AS minMedicSpots, min_new_volunteer_spots AS minNewVolunteerSpots,
    max_new_volunteers AS maxNewVolunteers, unregister_minutes AS unregisterMinutes,
    open, hidden, includes_orientation AS includesOrientation, generation_until AS generationUntil,
@@ -94,6 +96,7 @@ export const patrolTemplateSchema = z
   .strictObject(patrolSeriesSchema.shape)
   .pick({
     localTime: true,
+    title: true,
     meetingPoint: true,
     meetingPointUrl: true,
     spots: true,
@@ -146,7 +149,7 @@ async function readTemplates(db: Env["DB"], seriesId: string) {
     await db
       .prepare(
         `SELECT effective_date AS effectiveDate, local_time AS localTime,
-    day_offset AS dayOffset, interval_weeks AS intervalWeeks, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl,
+    day_offset AS dayOffset, interval_weeks AS intervalWeeks, title AS title, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl,
      spots, min_medic_spots AS minMedicSpots, min_new_volunteer_spots AS minNewVolunteerSpots,
      max_new_volunteers AS maxNewVolunteers, unregister_minutes AS unregisterMinutes,
      open, hidden, includes_orientation AS includesOrientation FROM patrol_series_template WHERE series_id = ? ORDER BY effective_date`,
@@ -355,12 +358,12 @@ function insertOccurrences(
   return db
     .prepare(
       `INSERT INTO event (
-      id, type, series_id, occurrence_date, starts_at, meeting_point, meeting_point_url,
+      id, type, series_id, occurrence_date, starts_at, title, meeting_point, meeting_point_url,
        spots, min_medic_spots, min_new_volunteer_spots, max_new_volunteers, unregister_minutes,
        open, hidden, includes_orientation, created_by, created_at, updated_at)
     SELECT 'patrol:' || ps.id || ':' || json_extract(j.value, '$.date'), 'patrol', ps.id,
       json_extract(j.value, '$.date'), json_extract(j.value, '$.startsAt'),
-       json_extract(j.value, '$.meetingPoint'), json_extract(j.value, '$.meetingPointUrl'),
+       coalesce(json_extract(j.value, '$.title'), ''), json_extract(j.value, '$.meetingPoint'), json_extract(j.value, '$.meetingPointUrl'),
         json_extract(j.value, '$.spots'), json_extract(j.value, '$.minMedicSpots'),
         json_extract(j.value, '$.minNewVolunteerSpots'), json_extract(j.value, '$.maxNewVolunteers'), json_extract(j.value, '$.unregisterMinutes'),
         json_extract(j.value, '$.open'), json_extract(j.value, '$.hidden'), json_extract(j.value, '$.includesOrientation'), ps.created_by, ?, ?
@@ -497,6 +500,7 @@ export async function savePatrolSeries(
     );
   id ??= crypto.randomUUID();
   const values = [
+    data.title ?? "",
     data.meetingPoint,
     data.meetingPointUrl || null,
     data.spots,
@@ -512,7 +516,7 @@ export async function savePatrolSeries(
     const write = old
       ? db
           .prepare(
-            `UPDATE patrol_series SET meeting_point = ?, meeting_point_url = ?, spots = ?,
+            `UPDATE patrol_series SET title = ?, meeting_point = ?, meeting_point_url = ?, spots = ?,
            min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?,
            open = ?, hidden = ?, includes_orientation = ?,
           local_time = ?, interval_weeks = ?, end_date = ?,
@@ -535,9 +539,9 @@ export async function savePatrolSeries(
       : db
           .prepare(
             `INSERT INTO patrol_series (id, first_date, local_time, interval_weeks, end_date,
-          meeting_point, meeting_point_url, spots, min_medic_spots, min_new_volunteer_spots, max_new_volunteers, unregister_minutes,
+          title, meeting_point, meeting_point_url, spots, min_medic_spots, min_new_volunteer_spots, max_new_volunteers, unregister_minutes,
           open, hidden, includes_orientation, created_by, created_at, updated_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${writePermission(true)}`,
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${writePermission(true)}`,
           )
           .bind(
             id,
@@ -762,6 +766,7 @@ export async function updatePatrolSeriesFrom(
   const parsed = patrolTemplateSchema.safeParse({
     localTime: base.localTime,
     dayOffset: base.dayOffset,
+    title: base.title ?? "",
     meetingPoint: base.meetingPoint,
     meetingPointUrl: base.meetingPointUrl ?? "",
     spots: base.spots,
@@ -893,6 +898,7 @@ export async function updatePatrolSeriesFrom(
   const values = [
     data.localTime,
     data.dayOffset,
+    data.title ?? "",
     data.meetingPoint,
     data.meetingPointUrl || null,
     data.spots,
@@ -952,8 +958,8 @@ export async function updatePatrolSeriesFrom(
       db
         .prepare(
           `INSERT INTO patrol_series_template (id,series_id,effective_date,interval_weeks,local_time,day_offset,
-         meeting_point,meeting_point_url,spots,min_medic_spots,min_new_volunteer_spots,max_new_volunteers,unregister_minutes,open,hidden,includes_orientation)
-         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM patrol_series_audit WHERE id = ?)`,
+         title,meeting_point,meeting_point_url,spots,min_medic_spots,min_new_volunteer_spots,max_new_volunteers,unregister_minutes,open,hidden,includes_orientation)
+         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM patrol_series_audit WHERE id = ?)`,
         )
         .bind(
           operation,
@@ -983,7 +989,7 @@ export async function updatePatrolSeriesFrom(
         SELECT ? || ':' || e.id,e.id,?,'series_updated',?,? FROM event e JOIN json_each(?) j ON e.id = json_extract(j.value,'$.id')
         WHERE e.cancelled_at IS NULL AND e.starts_at > ${nowMsSql}
           -- Following events skip separate edits; all events replace them.
-          AND (${scope === "all" ? `${separateEditSql()} OR` : `NOT ${separateEditSql()} AND (`} e.starts_at != json_extract(j.value,'$.startsAt') OR e.meeting_point != ? OR e.meeting_point_url IS NOT ? OR e.spots != ?
+          AND (${scope === "all" ? `${separateEditSql()} OR` : `NOT ${separateEditSql()} AND (`} e.starts_at != json_extract(j.value,'$.startsAt') OR e.title != ? OR e.meeting_point != ? OR e.meeting_point_url IS NOT ? OR e.spots != ?
              OR e.min_medic_spots != ? OR e.min_new_volunteer_spots != ? OR e.max_new_volunteers != ? OR e.unregister_minutes != ?
              OR e.open != ? OR e.hidden != ? OR coalesce(e.includes_orientation, e.type = 'orientation') != ?)${scope === "all" ? "" : ")"}
           AND EXISTS(SELECT 1 FROM patrol_series_audit WHERE id = ?)`,
@@ -1000,7 +1006,7 @@ export async function updatePatrolSeriesFrom(
       db
         .prepare(
           `UPDATE event SET starts_at = (SELECT json_extract(j.value,'$.startsAt') FROM json_each(?) j WHERE json_extract(j.value,'$.id') = event.id),
-         meeting_point = ?, meeting_point_url = ?, spots = ?, min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?,
+         title = ?, meeting_point = ?, meeting_point_url = ?, spots = ?, min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?,
          open = ?, hidden = ?, includes_orientation = ?, updated_at = max(updated_at + 1, ?)
         WHERE EXISTS(SELECT 1 FROM event_audit a WHERE a.id = ? || ':' || event.id)
           AND id NOT IN (SELECT value FROM json_each(?))`,
@@ -1388,6 +1394,7 @@ export async function restorePatrolOccurrence(
   const details = event.edited
     ? []
     : [
+        template.title ?? "",
         template.meetingPoint,
         template.meetingPointUrl,
         template.spots,
@@ -1402,7 +1409,7 @@ export async function restorePatrolOccurrence(
     db
       .prepare(
         `UPDATE event SET cancelled_at = NULL, open = ?, hidden = ?, starts_at = ?,
-        ${event.edited ? "" : "meeting_point = ?, meeting_point_url = ?, spots = ?, min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?, includes_orientation = ?,"}
+        ${event.edited ? "" : "title = ?, meeting_point = ?, meeting_point_url = ?, spots = ?, min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?, includes_orientation = ?,"}
         updated_at = max(updated_at + 1, ?)
       WHERE id = ? AND updated_at = ? AND cancelled_at IS NOT NULL AND starts_at > ${nowMsSql}
         AND ${writePermission(true)}`,
