@@ -36,6 +36,16 @@ const event: EmailEvent = {
 
 const seriesEvent = { startsAt: event.startsAt, includesOrientation: false };
 
+test("sign-in and notification emails use a left-aligned reading column", () => {
+  for (const message of [
+    signInEmailContent({ code: "123456", url: origin }),
+    eventNotificationEmail(eventChangedEmail(event), origin),
+  ]) {
+    assert.match(message.html!, /align="left"/);
+    assert.doesNotMatch(message.html!, /align="center"|text-align:center/);
+  }
+});
+
 test("subjects omit the organization name already shown by the sender", () => {
   const messages = [
     signInEmailContent({ code: "123456", url: "", purpose: "change-email" }),
@@ -448,14 +458,4 @@ test("medic certification emails carry the expiry date in the subject and bold i
   assert.ok(
     expired.html?.includes("Your medic certification has expired</h1>"),
   );
-});
-
-test("sign-in and notification emails use a left-aligned reading column", () => {
-  for (const message of [
-    signInEmailContent({ code: "123456", url: origin }),
-    eventNotificationEmail(eventChangedEmail(event), origin),
-  ]) {
-    assert.match(message.html!, /align="left"/);
-    assert.doesNotMatch(message.html!, /align="center"|text-align:center/);
-  }
 });
