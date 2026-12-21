@@ -758,6 +758,11 @@ onPageLoad((page) => {
           return;
         const notify =
           element.matches("[data-organizer-rejection], [data-notify]") ||
+          (element.matches("[data-add-attendee]") &&
+            Boolean(element.querySelector("[data-email-added]:checked")) &&
+            Boolean(
+              element.querySelector("[data-staged-row][data-user-id]"),
+            )) ||
           (Boolean(
             eventEmailPrompt(
               values,

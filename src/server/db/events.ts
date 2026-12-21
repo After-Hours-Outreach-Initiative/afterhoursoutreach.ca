@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   eventCancelledEmail,
   eventChangedEmail,
+  registrationAddedEmail,
   registrationChangedEmail,
   type EmailContent,
 } from "../../data/email-templates";
@@ -304,6 +305,7 @@ export async function addEventVolunteers(
   actor: Actor,
   eventId: string,
   input: unknown,
+  notify = false,
 ) {
   requireOrganizer(actor);
   const parsed = addVolunteersSchema.safeParse(input);
@@ -324,6 +326,7 @@ export async function addEventVolunteers(
       "New volunteers need an event with orientation.",
     );
   const rows = parsed.data.map((row) => ({ id: crypto.randomUUID(), ...row }));
+  const email = notify ? registrationAddedEmail(event) : null;
   const registered = rows.flatMap((row) =>
     "userId" in row ? [row.userId] : [],
   );
@@ -363,6 +366,30 @@ export async function addEventVolunteers(
         SELECT ?, ?, ?, 'signup_manually_added', '["volunteers"]', ? WHERE changes() = ?`,
         )
         .bind(operation, eventId, actor.id, now, rows.length),
+      // The operation and new signup IDs scope this to the committed additions.
+      ...(email && registered.length
+        ? [
+            db
+              .prepare(
+                `INSERT INTO event_notification (id, operation_id, user_id, subject, body, created_at, delivery_to)
+          SELECT lower(hex(randomblob(16))), ?, s.user_id, ?, ?, ?, u.email
+          FROM signup s JOIN user u ON u.id=s.user_id AND u.email_verified=1
+          JOIN event e ON e.id=s.event_id
+          WHERE s.id IN (SELECT value FROM json_each(?)) AND s.status='confirmed'
+            AND e.id=? AND e.starts_at > ${nowMsSql} AND e.cancelled_at IS NULL
+            AND EXISTS(SELECT 1 FROM event_audit WHERE id=?)`,
+              )
+              .bind(
+                operation,
+                email.subject,
+                email.text,
+                now,
+                JSON.stringify(rows.map((row) => row.id)),
+                eventId,
+                operation,
+              ),
+          ]
+        : []),
     ]);
     if (!(results[0].results[0] as { allowed: number })?.allowed)
       throw new RequestError(403, "Your sign-in changed. Sign in again.");

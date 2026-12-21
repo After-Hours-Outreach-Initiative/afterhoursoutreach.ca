@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import type { AuthBindings } from "../src/server/auth";
 import type { Actor } from "../src/server/db/access";
 import {
+  addEventVolunteers,
   addManualSignup,
   ensurePatrolOccurrences,
   savePatrolSeries,
@@ -556,4 +557,53 @@ test("edits volunteers are not emailed about are made straight away", async () =
     ),
     null,
   );
+});
+
+test("organizer additions wait for undo and email only newly booked accounts", async () => {
+  const actor = await organizer();
+  const volunteer = await organizer("new-account");
+  await patrol(actor, "roster", 6, 1);
+  const manual = { name: "Walk-in", medic: false, newVolunteer: false };
+  const data = {
+    action: "add-volunteers",
+    id: "roster",
+    volunteers: [manual, { userId: volunteer.id }],
+    notify: true,
+  };
+  const schedule = (input: unknown) =>
+    schedulePendingAction(
+      bindings,
+      actor,
+      "events",
+      eventActionSchema.parse(input),
+    );
+  assert.equal(await schedule({ ...data, notify: false }), null);
+  assert.equal(await schedule({ ...data, volunteers: [manual] }), null);
+  const first = await schedule(data);
+  assert.ok(first);
+  await undoPendingAction(env.DB, actor, first.action.id);
+  assert.equal(await count("SELECT count(*) n FROM signup"), 1);
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 0);
+  const second = await schedule(data);
+  assert.ok(second);
+  const result = await runPendingAction(bindings, second.action.id, actor);
+  assert.equal(result?.status, "done");
+  assert.equal(await count("SELECT count(*) n FROM signup"), 3);
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 1);
+  const notice = await env.DB.prepare(
+    "SELECT user_id,body FROM event_notification",
+  ).first<{ user_id: string; body: string }>();
+  assert.equal(notice?.user_id, volunteer.id);
+  assert.match(notice!.body, /An organizer registered you/);
+  assert.match(notice!.body, /Meeting point: Point/);
+  await assert.rejects(
+    addEventVolunteers(env.DB, actor, "roster", data.volunteers, true),
+    statusError(409),
+  );
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 1);
+  await patrol(actor, "history", 4, 0);
+  await env.DB.prepare("UPDATE event SET starts_at=0 WHERE id='history'").run();
+  assert.equal(await schedule({ ...data, id: "history" }), null);
+  await addEventVolunteers(env.DB, actor, "history", data.volunteers, true);
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 1);
 });
