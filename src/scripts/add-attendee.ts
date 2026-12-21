@@ -41,7 +41,6 @@ class AddAttendee extends HTMLElement {
         if (button?.matches("[data-attendee-open], [data-attendee-cancel]"))
           this.expand(button.hasAttribute("data-attendee-open"));
         if (button?.type === "submit") this.closeSuggestions();
-        if (button?.matches("[data-attendee-manual]")) this.addManual();
         if (button?.matches("[data-attendee-remove]")) {
           const row = button.closest("[data-staged-row]")!;
           const nextFocus =
@@ -51,7 +50,7 @@ class AddAttendee extends HTMLElement {
             row.previousElementSibling?.querySelector<HTMLButtonElement>(
               "[data-attendee-remove]",
             ) ??
-            this.querySelector<HTMLButtonElement>("[data-attendee-manual]")!;
+            this.search;
           row.remove();
           this.staged.hidden = !this.staged.children.length;
           syncUnsavedChanges(this.form);
@@ -126,8 +125,8 @@ class AddAttendee extends HTMLElement {
                 ? -1
                 : 1;
             this.selected =
-              (this.selected + direction + this.candidates.length) %
-              this.candidates.length;
+              (this.selected + direction + this.suggestions.children.length) %
+              this.suggestions.children.length;
             this.selectOption();
             return;
           }
@@ -224,18 +223,15 @@ class AddAttendee extends HTMLElement {
           return option;
         }),
       );
-      this.selected = 0;
-      this.suggestions.hidden = !this.candidates.length;
-      this.search.setAttribute(
-        "aria-expanded",
-        String(this.candidates.length > 0),
-      );
+      this.offerManualEntry();
       message.textContent = this.candidates.length
         ? `${this.candidates.length} matching volunteers.`
         : "No matching eligible volunteers. You can add a volunteer manually.";
-      if (this.candidates.length) this.selectOption();
     } catch (error) {
       if (!controller.signal.aborted) {
+        this.candidates = [];
+        this.suggestions.replaceChildren();
+        this.offerManualEntry();
         message.setAttribute("role", "alert");
         message.textContent =
           error instanceof Error &&
@@ -247,6 +243,21 @@ class AddAttendee extends HTMLElement {
     } finally {
       if (!controller.signal.aborted) this.search.removeAttribute("aria-busy");
     }
+  }
+
+  private offerManualEntry() {
+    const option = document.createElement("li");
+    option.className = "event-roster-row";
+    option.setAttribute("role", "option");
+    option.dataset.manualOption = "";
+    option.dataset.candidateIndex = String(this.candidates.length);
+    option.id = `${this.search.id}-option-manual`;
+    option.textContent = `Manually add “${this.search.value.trim()}”`;
+    this.suggestions.append(option);
+    this.suggestions.hidden = false;
+    this.search.setAttribute("aria-expanded", "true");
+    this.selected = 0;
+    this.selectOption();
   }
 
   private selectOption() {
@@ -320,6 +331,7 @@ class AddAttendee extends HTMLElement {
   }
 
   private addCandidate(index: number) {
+    if (index === this.candidates.length) return this.addManual();
     const person = this.candidates[index];
     if (
       !person ||
@@ -350,6 +362,8 @@ class AddAttendee extends HTMLElement {
     if (!row) return;
     row.querySelector<HTMLElement>("[data-manual-fields]")!.hidden = false;
     const name = row.querySelector<HTMLInputElement>("[data-manual-name]")!;
+    name.value = this.search.value.trim();
+    this.search.value = "";
     name.id = `manual-name-${crypto.randomUUID()}`;
     row.querySelector("[data-manual-name-label]")!.setAttribute("for", name.id);
     for (const checkbox of row.querySelectorAll<HTMLInputElement>(

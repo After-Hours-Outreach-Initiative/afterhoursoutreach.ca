@@ -71,8 +71,9 @@ const roles = [
           <SearchClearButton />
         </label>
         <span id={`${id}-search-help`} class="sr-only"
-          >Use arrow keys or Tab to choose a result, Enter to add it to the
-          list, and Escape to close suggestions.</span
+          >Search for a volunteer or type a name to add manually. Use arrow
+          keys or Tab to choose a result, Enter to add it to the list, and
+          Escape to close suggestions.</span
         >
         <ul
           id={`${id}-suggestions`}
@@ -99,13 +100,6 @@ const roles = [
         hidden
       >
       </ul>
-      <button
-        class="btn btn-outline attendee-manual"
-        type="button"
-        data-attendee-manual
-      >
-        <PlusIcon class="btn-icon" /> Add volunteer manually
-      </button>
       <span class="sr-only" role="status" data-staged-message></span>
       {
         roles.map(({ medic, newVolunteer }) => (
@@ -297,10 +291,9 @@ const roles = [
     background: #213653;
     box-shadow: inset 3px 0 var(--color-blue);
   }
-  .attendee-manual.btn {
-    justify-self: start;
-    text-align: left;
-    white-space: normal;
+  .attendee-suggestions :global([data-manual-option]) {
+    overflow-wrap: anywhere;
+    color: #bfdbfe;
   }
   .attendee-form :global(.attendee-manual-fields) {
     display: grid;
@@ -325,11 +318,6 @@ const roles = [
     cursor: pointer;
   }
   @media (width < 40rem) {
-    .attendee-form > .attendee-manual.btn {
-      align-self: stretch;
-      justify-content: center;
-      text-align: center;
-    }
     .attendee-actions {
       flex-direction: column;
     }
