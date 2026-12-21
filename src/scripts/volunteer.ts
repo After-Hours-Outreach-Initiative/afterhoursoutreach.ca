@@ -936,6 +936,13 @@ onPageLoad((page) => {
     },
   );
 
+  form("[data-record-kits]", "/api/v1/events/action", (v) => ({
+    action: "record-kits",
+    id: str(v, "id"),
+    count: Number(str(v, "count")),
+    previous: str(v, "previous") === "" ? null : Number(str(v, "previous")),
+  }));
+
   form("[data-live-signup]", "/api/v1/events/action", (v) => ({
     action: str(v, "action"),
     id: str(v, "id"),

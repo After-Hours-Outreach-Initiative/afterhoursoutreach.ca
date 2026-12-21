@@ -330,6 +330,13 @@
       "when": 1797812623769,
       "tag": "0046_patrol_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1797815143697,
+      "tag": "0047_patrol_naloxone_kits",
+      "breakpoints": true
     }
   ]
 }

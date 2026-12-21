@@ -17,6 +17,7 @@ import {
 } from "@/data/event-time";
 import { eventUnregisterDeadline } from "@/data/event-unregistration";
 import PatrolActivity from "../PatrolActivity.astro";
+import KitCount from "./KitCount.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 import RestoreIcon from "@/components/icons/RestoreIcon.astro";
@@ -288,6 +289,7 @@ const blocked =
   {!organizer && endsAt > now && publicRoster.length > 0 && (
     <PublicEventRoster event={event} roster={publicRoster} />
   )}
+  {organizer && !preview && !event.cancelledAt && endsAt <= now && <KitCount event={event} />}
   {organizer && roster.length > 0 && (
     <EventRoster
       event={event}

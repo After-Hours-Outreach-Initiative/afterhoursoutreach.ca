@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireOrganizer, type Actor } from "@/server/db/access";
 import { RequestError } from "@/server/http";
 import {
+  recordKits,
   saveEvent,
   bulkSaveEvents,
   bulkEventSchema,
@@ -27,6 +28,12 @@ const id = z.string().min(1).max(200);
 const reason = z.string().trim().max(1000).default("");
 const seriesScope = z.enum(["future", "all"]).default("future");
 export const eventActionSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("record-kits"),
+    id,
+    count: z.int().nonnegative(),
+    previous: z.int().nonnegative().nullable(),
+  }),
   bulkEventSchema.extend({
     action: z.literal("bulk-save"),
     notify: z.boolean().default(false),
@@ -110,6 +117,15 @@ export async function runEventAction(
 ) {
   let result: { operation?: string; message: string; id?: string };
   switch (input.action) {
+    case "record-kits":
+      result = await recordKits(
+        db,
+        actor,
+        input.id,
+        input.count,
+        input.previous,
+      );
+      break;
     case "bulk-save":
       result = await bulkSaveEvents(
         db,

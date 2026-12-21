@@ -12,6 +12,7 @@ import { createDatabase } from "../src/server/db";
 import { event } from "../src/server/db/schema";
 import {
   changeSignup,
+  recordKits,
   readPatrolChanges,
   patrolActivity,
   addManualSignup,
@@ -4514,4 +4515,39 @@ test("each organizer reads only the displayed changes for the selected patrol", 
   );
   await readPatrolChanges(env.DB, organizer, "next", [cancel.operation]);
   assert.deepEqual(await get("next"), []);
+});
+
+test("kit reports distinguish missing and zero, protect corrections and require a completed patrol", async () => {
+  const actor = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("kit-volunteer", "volunteer");
+  const id = "kit-patrol";
+  await env.DB.prepare(
+    "INSERT INTO event(id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at) VALUES(?,'patrol',?,'Point',8,?,0,0)",
+  )
+    .bind(id, Date.now() + 86400000, actor.id)
+    .run();
+  await assert.rejects(recordKits(env.DB, actor, id, 3, null), { status: 409 });
+  await env.DB.prepare("UPDATE event SET starts_at=0 WHERE id=?")
+    .bind(id)
+    .run();
+  const read = async () =>
+    (await listEvents(env.DB, actor, undefined, "manage-past")).find(
+      (row) => row.id === id,
+    )?.naloxoneKits;
+  assert.equal(await read(), null);
+  await assert.rejects(recordKits(env.DB, volunteer, id, 3, null), {
+    status: 403,
+  });
+  await assert.rejects(recordKits(env.DB, actor, id, -1, null), {
+    status: 400,
+  });
+  await recordKits(env.DB, actor, id, 0, null);
+  assert.equal(await read(), 0);
+  await assert.rejects(recordKits(env.DB, actor, id, 7, null), { status: 409 });
+  await recordKits(env.DB, actor, id, 8, 0);
+  assert.equal(await read(), 8);
+  assert.equal(
+    (await listEvents(env.DB, volunteer, undefined, "past"))[0].naloxoneKits,
+    undefined,
+  );
 });

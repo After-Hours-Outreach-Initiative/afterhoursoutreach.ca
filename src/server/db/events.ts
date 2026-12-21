@@ -154,6 +154,7 @@ export const bulkEventSchema = z.strictObject({
     ),
 });
 export interface EventRow extends EventLimits {
+  naloxoneKits?: number | null;
   endTime?: string;
   title?: string;
   id: string;
@@ -530,7 +531,7 @@ export async function listEvents(
     ${organizer ? `(${futureSignups(true)})` : "0"} AS futureConfirmed,
     ${
       organizer
-        ? `(SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
+        ? `e.naloxone_kits AS naloxoneKits, (SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
           WHERE a.event_id=e.id AND inbox.organizer_id=?) AS unreadChanges,`
         : ""
     }
@@ -639,6 +640,50 @@ function eventAudit(
       Date.now(),
     );
 }
+export async function recordKits(
+  db: Env["DB"],
+  actor: Actor,
+  id: string,
+  count: number,
+  previous: number | null,
+) {
+  requireOrganizer(actor);
+  if (!Number.isSafeInteger(count) || count < 0)
+    throw new RequestError(
+      400,
+      "Enter a whole number of kits, including zero.",
+    );
+  const event = await findEvent(db, id);
+  if (event.cancelledAt !== null || patrolEnd(event) > Date.now())
+    throw new RequestError(409, "Record kits after the patrol ends.");
+  const operation = crypto.randomUUID();
+  const [saved] = await db.batch([
+    db
+      .prepare(
+        `UPDATE event SET naloxone_kits=? WHERE id=? AND naloxone_kits IS ?
+ AND starts_at=? AND end_time=? AND cancelled_at IS NULL AND ${writePermission(true)}
+ AND NOT EXISTS(SELECT 1 FROM event_audit WHERE event_id=? AND action='deleted')
+ AND NOT EXISTS(SELECT 1 FROM patrol_series_audit WHERE series_id=event.series_id AND action='deleted')`,
+      )
+      .bind(
+        count,
+        id,
+        previous,
+        event.startsAt,
+        event.endTime,
+        ...permissionValues(actor),
+        id,
+      ),
+    eventAudit(db, operation, id, actor.id, "kits_recorded"),
+  ]);
+  if (!saved.meta.changes)
+    throw new RequestError(
+      409,
+      "This patrol changed. Refresh and check the count.",
+    );
+  return { operation, message: "Naloxone kit count saved." };
+}
+
 function notifyRoster(
   db: Env["DB"],
   operation: string,

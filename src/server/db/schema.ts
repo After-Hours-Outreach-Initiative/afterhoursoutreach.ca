@@ -423,6 +423,7 @@ export const event = sqliteTable(
     occurrence_date: text(),
     // Store an absolute instant; show times in America/Vancouver in the UI.
     starts_at: timestamp().notNull(),
+    naloxone_kits: integer(),
     title: text().notNull().default(""),
     end_time: text().notNull().default("00:00"),
     meeting_point: text().notNull(),
