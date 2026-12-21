@@ -54,9 +54,9 @@ function emailLayout(title: string, body: string) {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
 <body style="margin:0;padding:0;background-color:#ffffff;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-    <tr><td align="center">
+    <tr><td align="left">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;table-layout:fixed;">
-        <tr><td style="padding:28px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#202020;overflow-wrap:anywhere;">
+        <tr><td align="left" style="text-align:left;padding:28px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#202020;overflow-wrap:anywhere;">
           <h1 style="margin:0 0 20px;font-size:22px;line-height:30px;font-weight:600;">${escapeHtml(title)}</h1>
           ${body}
         </td></tr>
@@ -95,7 +95,7 @@ function emailContent(
 }
 
 function verificationCode(code: string) {
-  return `<p style="margin:0 0 20px;padding:12px 16px;border:1px solid #e7e7e7;border-radius:6px;background-color:#f7f7f7;font-family:monospace;font-size:24px;line-height:32px;text-align:center;">${escapeHtml(code)}</p>`;
+  return `<p style="margin:0 0 20px;padding:12px 16px;border:1px solid #e7e7e7;border-radius:6px;background-color:#f7f7f7;font-family:monospace;font-size:24px;line-height:32px;text-align:left;">${escapeHtml(code)}</p>`;
 }
 
 export function signInEmailContent(email: SignInEmailInput): EmailContent {
