@@ -729,7 +729,7 @@ onPageLoad((page) => {
             ? "Event saved"
             : element.matches("[data-event-cancel]")
               ? "Event cancelled"
-              : element.matches("[data-manage-signup]")
+              : element.matches("[data-manage-signup], [data-edit-manual]")
                 ? "Registration changed"
                 : element.matches("[data-add-attendee]")
                   ? "Volunteers added"
@@ -971,6 +971,15 @@ onPageLoad((page) => {
     action: "restore-occurrence",
     id: str(v, "id"),
     version: Number(v.get("version")),
+  }));
+
+  form("[data-edit-manual]", "/api/v1/events/action", (v) => ({
+    action: "edit-attendee",
+    id: str(v, "id"),
+    version: Number(v.get("version")),
+    name: str(v, "name"),
+    medic: v.has("medic"),
+    newVolunteer: v.has("newVolunteer"),
   }));
 
   form("[data-manage-signup]", "/api/v1/events/action", (v) => ({

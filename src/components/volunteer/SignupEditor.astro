@@ -5,6 +5,7 @@ import FieldError from "@/components/FieldError.astro";
 import DialogHeader from "@/components/DialogHeader.astro";
 import EllipsisIcon from "@/components/icons/EllipsisIcon.astro";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon.astro";
+import PencilIcon from "@/components/icons/PencilIcon.astro";
 import TrashIcon from "@/components/icons/TrashIcon.astro";
 import SignupMoveCalendar from "./SignupMoveCalendar.astro";
 
@@ -53,6 +54,20 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
     )
   }
   {
+    signup.userId === null && (
+      <button
+        type="button"
+        role="menuitem"
+        tabindex="-1"
+        data-show-dialog={`signup-edit-${signup.id}`}
+        data-signup-change="edit"
+      >
+        <PencilIcon class="size-5" />
+        Edit volunteer
+      </button>
+    )
+  }
+  {
     movable && (
       <button
         type="button"
@@ -78,6 +93,56 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
     Remove volunteer
   </button>
 </div>
+{
+  signup.userId === null && (
+    <dialog
+      class="dialog-pop dialog-frame volunteer-dialog"
+      id={`signup-edit-${signup.id}`}
+      aria-labelledby={`signup-edit-heading-${signup.id}`}
+    >
+      <DialogHeader id={`signup-edit-heading-${signup.id}`} title="Edit volunteer" />
+      <div class="dialog-body">
+        <form
+          id={`signup-edit-form-${signup.id}`}
+          class="volunteer-form"
+          data-edit-manual
+          action="/api/v1/events/action"
+          method="post"
+        >
+          <input type="hidden" name="id" value={signup.id} />
+          <input type="hidden" name="version" value={signup.signupVersion} />
+          <label class="volunteer-field">
+            Name
+            <input type="text" name="name" required maxlength="200" value={signup.fullName} />
+          </label>
+          {movable && event.open ? (
+            <>
+              <label class="volunteer-check">
+                <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} disabled={!event.includesOrientation} />
+                New volunteer
+              </label>
+              <label class="volunteer-check">
+                <input type="checkbox" name="medic" checked={Boolean(signup.medicMark)} />
+                Medic
+              </label>
+            </>
+          ) : (
+            <>
+              {signup.category === "new-volunteer" && <input type="hidden" name="newVolunteer" />}
+              {Boolean(signup.medicMark) && <input type="hidden" name="medic" />}
+              <p class="volunteer-help">Badges can only change while registration is open.</p>
+            </>
+          )}
+          <p data-form-message role="status" hidden />
+        </form>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn btn-quiet" type="button" data-dismiss-dialog>Cancel</button>
+        <button class="btn btn-outline" type="submit" form={`signup-edit-form-${signup.id}`} data-loading-label="Saving…">Save changes</button>
+      </div>
+    </dialog>
+  )
+}
 {
   actions.map((action) => (
     <dialog

@@ -10,6 +10,7 @@ import {
   deletePatrolSeries,
   changeSignup,
   addManualSignup,
+  editManualSignup,
   addEventVolunteers,
   addVolunteersSchema,
   manualSignupSchema,
@@ -83,6 +84,11 @@ export const eventActionSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.enum(["join", "cancel"]), id }),
   manualSignupSchema.extend({ action: z.literal("add-attendee"), id }),
+  manualSignupSchema.extend({
+    action: z.literal("edit-attendee"),
+    id,
+    version: z.number().int().nonnegative(),
+  }),
   z.strictObject({
     action: z.literal("add-volunteers"),
     id,
@@ -210,6 +216,13 @@ export async function runEventAction(
         input.reason,
         input.notify,
       );
+      break;
+    case "edit-attendee":
+      result = await editManualSignup(db, actor, input.id, input.version, {
+        name: input.name,
+        medic: input.medic,
+        newVolunteer: input.newVolunteer,
+      });
       break;
     case "add-attendee":
       result = await addManualSignup(db, actor, input.id, {

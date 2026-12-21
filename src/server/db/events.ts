@@ -179,6 +179,7 @@ export interface EventRow extends EventLimits {
   signedUp: number;
 }
 export interface RosterRow {
+  signupVersion: number;
   id: string;
   eventId: string;
   userId: string | null;
@@ -1124,6 +1125,79 @@ export async function changeSignup(
   }
 }
 
+export async function editManualSignup(
+  db: Env["DB"],
+  actor: Actor,
+  id: string,
+  version: number,
+  input: unknown,
+) {
+  requireOrganizer(actor);
+  const parsed = manualSignupSchema.safeParse(input);
+  if (!parsed.success)
+    throw new RequestError(
+      400,
+      "Enter a name of 1–200 characters and valid roles.",
+    );
+  const row = await db
+    .prepare(
+      `SELECT event_id AS eventId, manual_name AS name, manual_medic AS medic, manual_new AS newVolunteer
+     FROM signup WHERE id=? AND updated_at=? AND status='confirmed' AND user_id IS NULL`,
+    )
+    .bind(id, version)
+    .first<{
+      eventId: string;
+      name: string;
+      medic: number;
+      newVolunteer: number;
+    }>();
+  const stale =
+    "This registration changed or is unavailable. Refresh and try again.";
+  if (!row) throw new RequestError(409, stale);
+  const { name, medic, newVolunteer } = parsed.data;
+  const fields = [];
+  if (name !== row.name) fields.push("name");
+  if (medic !== Boolean(row.medic)) fields.push("medic");
+  if (newVolunteer !== Boolean(row.newVolunteer)) fields.push("newVolunteer");
+  if (!fields.length) return { message: "No changes to save." };
+  // Only badge edits trigger the database's open-patrol and capacity checks.
+  const badges = fields.includes("medic") || fields.includes("newVolunteer");
+  const operation = crypto.randomUUID();
+  try {
+    const results = await db.batch([
+      db
+        .prepare(
+          `UPDATE signup SET manual_name=?, updated_at=max(updated_at+1,?)
+          ${badges ? ", manual_medic=?, manual_new=?" : ""}
+          WHERE id=? AND event_id=? AND updated_at=? AND status='confirmed' AND user_id IS NULL
+          AND EXISTS (SELECT 1 FROM event e WHERE e.id=signup.event_id AND e.cancelled_at IS NULL)
+          AND ${writePermission(true)}`,
+        )
+        .bind(
+          name,
+          Date.now(),
+          ...(badges ? [Number(medic), Number(newVolunteer)] : []),
+          id,
+          row.eventId,
+          version,
+          ...permissionValues(actor),
+        ),
+      eventAudit(
+        db,
+        operation,
+        row.eventId,
+        actor.id,
+        "signup_manually_edited",
+        fields,
+      ),
+    ]);
+    if (!results[0].meta.changes) throw new RequestError(409, stale);
+    return { operation, message: "Volunteer updated." };
+  } catch (error) {
+    return databaseWriteError(error);
+  }
+}
+
 export async function addManualSignup(
   db: Env["DB"],
   actor: Actor,
@@ -1252,7 +1326,7 @@ export async function listRosters(
   const ids = eventIds.slice(0, 200);
   const rows = await db
     .prepare(
-      `SELECT s.id, s.event_id AS eventId, s.user_id AS userId, s.created_at AS registeredAt,
+      `SELECT s.id, s.event_id AS eventId, s.user_id AS userId, s.created_at AS registeredAt, s.updated_at AS signupVersion,
         ${rosterNameSql} AS name,
         CASE WHEN s.user_id IS NULL THEN trim(s.manual_name)
           ELSE coalesce(nullif(${profileFullNameSql}, ''), nullif(trim(u.name), ''), 'Outreach Volunteer')

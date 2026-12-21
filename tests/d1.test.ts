@@ -12,6 +12,7 @@ import { event } from "../src/server/db/schema";
 import {
   changeSignup,
   addManualSignup,
+  editManualSignup,
   addEventVolunteers,
   searchSignupCandidates,
   cancelEvent,
@@ -373,6 +374,84 @@ test("organizer audit history combines all sources, paginates tied timestamps, a
     .bind(organizer.sessionId)
     .run();
   assert.deepEqual((await listAuditLog(env.DB, organizer)).entries, []);
+});
+
+test("manual edits preserve registration identity and enforce permissions, versions and orientation limits", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("edit-viewer", "volunteer");
+  const event = "editable";
+  await env.DB.prepare(
+    `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
+      min_medic_spots,min_new_volunteer_spots,max_new_volunteers,created_by,created_at,updated_at)
+      VALUES (?,'patrol',1,?,'Point',4,0,0,1,?,0,0)`,
+  )
+    .bind(event, Date.now() + 86400000, organizer.id)
+    .run();
+  const input = { name: "Original Name", medic: false, newVolunteer: false };
+  await addManualSignup(env.DB, organizer, event, input);
+  const [before] = await listRosters(env.DB, organizer, [event]);
+  const change = { name: " Corrected Name ", medic: true, newVolunteer: true };
+  await assert.rejects(
+    editManualSignup(
+      env.DB,
+      volunteer,
+      before.id,
+      before.signupVersion,
+      change,
+    ),
+    statusError(403),
+  );
+  await assert.rejects(
+    editManualSignup(env.DB, organizer, before.id, before.signupVersion, {
+      ...change,
+      name: " ",
+    }),
+    statusError(400),
+  );
+  await editManualSignup(
+    env.DB,
+    organizer,
+    before.id,
+    before.signupVersion,
+    change,
+  );
+  await assert.rejects(
+    editManualSignup(env.DB, organizer, before.id, before.signupVersion, input),
+    statusError(409),
+  );
+  const [after] = await listRosters(env.DB, organizer, [event]);
+  assert.deepEqual(
+    [
+      after.id,
+      after.registeredAt,
+      after.fullName,
+      after.category,
+      after.medicMark,
+    ],
+    [before.id, before.registeredAt, "Corrected Name", "new-volunteer", 1],
+  );
+  await addManualSignup(env.DB, organizer, event, input);
+  const second = (await listRosters(env.DB, organizer, [event])).find(
+    (r) => r.id !== after.id,
+  )!;
+  await assert.rejects(
+    editManualSignup(
+      env.DB,
+      organizer,
+      second.id,
+      second.signupVersion,
+      change,
+    ),
+    statusError(409),
+  );
+  assert.equal(
+    await env.DB.prepare(
+      "SELECT count(*) FROM event_audit WHERE event_id=? AND action='signup_manually_edited'",
+    )
+      .bind(event)
+      .first("count(*)"),
+    1,
+  );
 });
 
 test("organizers add, move and remove name-only attendees with shared rosters, limits, audits and no mail", async () => {
