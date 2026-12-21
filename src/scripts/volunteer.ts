@@ -997,6 +997,9 @@ onPageLoad((page) => {
             active: v.has("active"),
             applicationApproved: v.has("applicationApproved"),
             patrolApproved: v.has("patrolApproved"),
+            ...(v.has("approvalMessage")
+              ? { approvalMessage: str(v, "approvalMessage") }
+              : {}),
             ...(v.has("reason") ? { reason: str(v, "reason") } : {}),
           },
     refreshVolunteer,
