@@ -305,6 +305,7 @@ export function profileSimulationState(
     active: Boolean(fixture.person.active),
     role: fixture.person.role,
     rejection: fixture.person.applicationRejectionReason,
+    revisionRequested: fixture.progress.reviewDecision === "revise",
   };
 }
 

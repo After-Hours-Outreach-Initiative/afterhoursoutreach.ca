@@ -318,7 +318,10 @@ function initializeProfileSimulator() {
         next.approved = values.has("applicationApproved");
         next.patrol = next.approved && values.has("patrolApproved");
         next.active = values.has("active");
-        if (next.approved) next.rejection = null;
+        if (next.approved) {
+          next.rejection = null;
+          next.revisionRequested = false;
+        }
         if (form.dataset.accessKind === "active")
           selector =
             '[data-organizer-status][data-access-kind="active"] input[name="active"]';

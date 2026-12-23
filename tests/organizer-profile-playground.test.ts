@@ -111,6 +111,18 @@ describe("organizer profile playground fixtures", () => {
     };
     const parsed = readProfileState(profileStateQuery(options, state));
     expect(parsed).toEqual(state);
+    const revising = {
+      ...state,
+      approved: false,
+      patrol: false,
+      rejection: "Please update your answer.",
+      revisionRequested: true,
+    };
+    const roundTrip = readProfileState(profileStateQuery(options, revising));
+    expect(roundTrip).toEqual(revising);
+    expect(
+      createProfileFixture(options, roundTrip).progress.reviewDecision,
+    ).toBe("revise");
     const updated = createProfileFixture(options, parsed);
     expect(updated.person).toMatchObject({
       applicationApproved: 1,
