@@ -1,3 +1,6 @@
+import { contactEmail } from "../../data/site";
+import type { ProfileSaveOptions } from "./profiles";
+import { resubmissionEmail } from "../../data/email-templates";
 import type { AuthBindings } from "../auth";
 import {
   applicationSubmittedTemplate,
@@ -59,7 +62,7 @@ export function submissionNotificationStatements(
         AND u.application_review_emails=1 AND organizer_status.active=1
         AND EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id=p.user_id
           AND v.registration_approved=0 AND v.application_rejection_reason IS NULL)
-      ON CONFLICT(user_id,recipient) DO NOTHING`,
+      ON CONFLICT(user_id,revision_key,recipient) DO NOTHING`,
     ).bind(
       operationId,
       mode,
@@ -74,6 +77,48 @@ export function submissionNotificationStatements(
   ];
 }
 
+// Each winning revision queues one shared-inbox alert, independently of
+// the first submission's opt-in organizer notifications.
+export function resubmissionNotificationStatements(
+  bindings: AuthBindings,
+): NonNullable<ProfileSaveOptions["resubmissionStatements"]> {
+  const mode = submissionNotificationMode(bindings);
+  return ({ userId, operationId, writeGuard }) => {
+    const payload =
+      mode === "preview"
+        ? null
+        : JSON.stringify({
+            from: emailSenders.notifications,
+            to: [contactEmail],
+            ...resubmissionEmail(userId),
+          });
+    const now = Date.now();
+    return [
+      bindings.DB.prepare(
+        `INSERT INTO application_submission_notification
+ (id,operation_id,user_id,recipient,revision_key,mode,payload,status,next_attempt_at,created_at)
+ SELECT ?,?,?,?,?,?,?,?,?,? FROM profile p JOIN volunteer_status v ON v.user_id=p.user_id
+ WHERE p.user_id=? AND p.naloxone_completed_at IS NOT NULL AND v.active=1
+ AND v.registration_approved=0 AND v.application_rejection_reason IS NULL AND ${writeGuard}
+ ON CONFLICT(user_id,revision_key,recipient) DO NOTHING`,
+      ).bind(
+        crypto.randomUUID(),
+        operationId,
+        userId,
+        contactEmail,
+        operationId,
+        mode,
+        payload,
+        mode === "preview" ? "suppressed" : "pending",
+        now,
+        now,
+        userId,
+        operationId,
+      ),
+    ];
+  };
+}
+
 export interface SubmissionNotification {
   id: string;
   payload: string;
@@ -81,11 +126,13 @@ export interface SubmissionNotification {
   first_attempt_at: number | null;
 }
 
-const subscribedRecipientGuard = `EXISTS (SELECT 1 FROM user u
+const subscribedRecipientGuard = `(CASE WHEN revision_key<>'' THEN
+  recipient='${contactEmail}' AND revision_key=operation_id
+  ELSE EXISTS (SELECT 1 FROM user u
   JOIN volunteer_status v ON v.user_id=u.id
   WHERE u.email=application_submission_notification.recipient
     AND u.role='organizer' AND u.email_verified=1 AND u.deleted_at IS NULL
-    AND u.application_review_emails=1 AND v.active=1)`;
+    AND u.application_review_emails=1 AND v.active=1) END)`;
 
 // Provenance distinguishes review intents from the old initial-form outbox,
 // including legacy applicants already ready for review. Never sweep/backfill
@@ -94,7 +141,10 @@ const reviewIntentGuard = `EXISTS (SELECT 1 FROM audit_log a
   JOIN profile p ON p.user_id=a.subject_id
   WHERE a.id=application_submission_notification.operation_id
     AND a.subject_id=application_submission_notification.user_id
-    AND a.action='profile_updated' AND a.changed_fields='["naloxoneCompletedAt"]'
+    AND ((application_submission_notification.revision_key='' AND a.action='profile_updated' AND a.changed_fields='["naloxoneCompletedAt"]')
+      OR (application_submission_notification.revision_key=a.id AND a.action='application_resubmitted'
+        AND EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id=p.user_id AND v.registration_approved=0 AND v.application_rejection_reason IS NULL AND v.active=1)
+        AND NOT EXISTS (SELECT 1 FROM application_review r WHERE r.user_id=p.user_id AND r.reviewed_at>a.created_at)))
     AND p.naloxone_completed_at IS NOT NULL)`;
 
 export async function pendingSubmissionNotifications(

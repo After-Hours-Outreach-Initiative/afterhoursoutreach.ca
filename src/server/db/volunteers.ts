@@ -1,3 +1,4 @@
+import { reapplicationWaitDays } from "../../data/application";
 import { z } from "zod";
 import {
   accessRegistrationCancelledEmail,
@@ -26,6 +27,7 @@ import { RequestError } from "../http";
 import { databaseWriteError } from "./errors";
 import {
   applicationReadyForReviewSql,
+  revisionsRequestedSql,
   applicationStatusSql,
   attendeeCategorySql,
   includesOrientationSql,
@@ -160,7 +162,7 @@ async function listPeople(
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
-         ${applicationStatusSql} AS status, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+         ${applicationStatusSql} AS status, ${revisionsRequestedSql} AS revisionRequested, p.revised_application IS NOT NULL AS resubmitted, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview,
         ${applicationCompletedAtSql} AS applicationCompletedAt,
@@ -340,6 +342,13 @@ export async function viewVolunteerProfile(
         ORDER BY change.changedAt DESC, change.sequence DESC LIMIT 1`,
       )
       .bind(userId, userId, accessId),
+    db
+      .prepare(
+        `SELECT decision, feedback, reviewed_at AS reviewedAt, reapply_at AS reapplyAt, submission
+      FROM application_review WHERE user_id=? AND EXISTS (SELECT 1 FROM audit_log WHERE id=?)
+      ORDER BY reviewed_at DESC`,
+      )
+      .bind(userId, accessId),
   ]);
   if (!results[0].meta.changes)
     throw new RequestError(
@@ -387,6 +396,20 @@ export async function viewVolunteerProfile(
     ? (JSON.parse(row.heardAboutUsSources) as string[])
     : [];
   return {
+    reviews: (
+      results[4].results as unknown as {
+        decision: "revise" | "reject";
+        feedback: string;
+        reviewedAt: number;
+        reapplyAt: number | null;
+        submission: string | null;
+      }[]
+    ).map((review) => ({
+      ...review,
+      submission: review.submission
+        ? (JSON.parse(review.submission) as SubmittedApplication)
+        : null,
+    })),
     // Read the original only through the same audited, authorized disclosure.
     submission: submission
       ? (JSON.parse(submission) as SubmittedApplication)
@@ -714,7 +737,10 @@ export async function setVolunteerStatus(
   }
 }
 
+const reapplicationWaitMs = reapplicationWaitDays * 24 * 60 * 60 * 1000;
+
 export const rejectionSchema = z.strictObject({
+  requestRevision: z.boolean().optional(),
   userId: z.string().min(1).max(200),
   version: z.number().int().nonnegative(),
   reason: z.string().trim().min(1).max(2000),
@@ -729,14 +755,13 @@ export async function rejectApplication(
   requireOrganizer(actor);
   const parsed = rejectionSchema.safeParse(input);
   if (!parsed.success)
-    throw new RequestError(
-      400,
-      "Provide a rejection reason of up to 2,000 characters.",
-    );
+    throw new RequestError(400, "Provide feedback of up to 2,000 characters.");
   const { userId, version, reason } = parsed.data;
   const operation = crypto.randomUUID();
   const now = Math.max(Date.now(), version + 1);
-  const email = applicationRejectedEmail(reason);
+  const revision = parsed.data.requestRevision === true;
+  const reapplyAt = revision ? null : now + reapplicationWaitMs;
+  const email = applicationRejectedEmail(reason, revision);
   try {
     const results = await db.batch([
       db
@@ -753,10 +778,31 @@ export async function rejectApplication(
       db
         .prepare(
           `INSERT INTO audit_log (id, actor_id, subject_id, action, changed_fields, created_at)
-        SELECT ?, ?, ?, 'application_rejected', '["applicationRejectionReason"]', ?
+        SELECT ?, ?, ?, ?, '["applicationRejectionReason"]', ?
         WHERE changes()=1`,
         )
-        .bind(operation, actor.id, userId, now),
+        .bind(
+          operation,
+          actor.id,
+          userId,
+          revision ? "application_revision_requested" : "application_rejected",
+          now,
+        ),
+      db
+        .prepare(
+          `INSERT INTO application_review (id,user_id,decision,feedback,reviewed_at,reapply_at,submission)
+        SELECT ?,user_id,?,?,?,?,coalesce(revised_application,submitted_application)
+        FROM profile WHERE user_id=? AND EXISTS(SELECT 1 FROM audit_log WHERE id=?)`,
+        )
+        .bind(
+          operation,
+          revision ? "revise" : "reject",
+          reason,
+          now,
+          reapplyAt,
+          userId,
+          operation,
+        ),
       db
         .prepare(
           `INSERT INTO event_notification (id, operation_id, user_id, subject, body, action, created_at, delivery_to)
@@ -779,7 +825,10 @@ export async function rejectApplication(
         409,
         "The application or organizer access changed. Reload before reviewing.",
       );
-    return { operation, message: "Application rejected." };
+    return {
+      operation,
+      message: revision ? "Revisions requested." : "Application rejected.",
+    };
   } catch (error) {
     return databaseWriteError(error);
   }

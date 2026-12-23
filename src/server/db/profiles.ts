@@ -1,3 +1,4 @@
+import { latestReviewSql, nowMsSql } from "./sql";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -45,6 +46,7 @@ export interface ProfileSaveOptions {
   baseline?: ApplicationAnswers;
   draft?: { revision: string | null; generation: string | null };
   actor?: Actor;
+  resubmissionStatements?: ProfileSaveOptions["firstSubmissionStatements"];
   /** Append durable first-submission intents to this transaction, gated by writeGuard.
    * The guard is true only for the winning first insert, never for retries.
    * writeGuard has one SQL placeholder: bind operationId at that position.
@@ -735,10 +737,12 @@ export async function saveProfile(
           .prepare(
             `UPDATE profile SET ${entries.map(([key]) => `${key}=?`).join(",")},
           heard_about_us=?,heard_about_us_sources=?,heard_about_us_other=?,motivation=?,
+          code_of_conduct_version=?,code_of_conduct_accepted_at=?,
           revised_application=json_set(?, '$.email', (SELECT email FROM user WHERE id=?))
           WHERE user_id=? AND updated_at=? AND birth_date=? AND ${permission}
           AND EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id=? AND v.updated_at=?
             AND v.active=1 AND v.registration_approved=0 AND v.application_rejection_reason IS NOT NULL)
+          AND coalesce(${latestReviewSql("reapply_at", "profile.user_id")},0)<=${nowMsSql}
           AND NOT EXISTS (SELECT 1 FROM pending_action_target WHERE target=? AND locked=1)
           RETURNING user_id`,
           )
@@ -748,6 +752,8 @@ export async function saveProfile(
             JSON.stringify(answers.heardAboutUsSources),
             answers.heardAboutUsOther || null,
             answers.motivation,
+            codeOfConductVersion,
+            now.getTime(),
             JSON.stringify(submission),
             userId,
             userId,
@@ -838,6 +844,14 @@ export async function saveProfile(
               )
               .bind(now.getTime(), userId, operationId),
           ]
+        : []),
+      ...(revision
+        ? (options.resubmissionStatements?.({
+            userId,
+            operationId,
+            writeGuard,
+            submission,
+          }) ?? [])
         : []),
       ...(!existing
         ? (options.firstSubmissionStatements?.({

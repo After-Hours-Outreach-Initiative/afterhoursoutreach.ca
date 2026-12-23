@@ -123,6 +123,13 @@ export const auditActions: AuditAction[] = [
   ),
   entry(
     "person",
+    "application_revision_requested",
+    "Requested revisions",
+    "update",
+    "requested revisions from",
+  ),
+  entry(
+    "person",
     "application_rejected",
     "Rejected application",
     "remove",

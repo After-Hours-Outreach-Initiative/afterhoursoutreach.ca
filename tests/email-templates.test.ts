@@ -416,6 +416,17 @@ test("the approval notice names the applicant and links to their profile", () =>
   assert.ok(!content.html?.includes("/events"));
 });
 
+test("a revision request invites an immediate edit", () => {
+  const content = eventNotificationEmail(
+    applicationRejectedEmail("Please clarify your experience.", true),
+    origin,
+  );
+  assert.ok(content.text.includes("Please clarify your experience."));
+  assert.ok(content.text.includes("resubmit now"));
+  assert.ok(content.html?.includes(`href="${origin}/apply"`));
+  assert.ok(!content.text.includes("14 days"));
+});
+
 test("the rejection shows the reason and links to the application", () => {
   const content = eventNotificationEmail(
     applicationRejectedEmail("Sample reason"),
@@ -423,7 +434,7 @@ test("the rejection shows the reason and links to the application", () => {
   );
   assert.equal(
     content.text,
-    `Reason: Sample reason\n\nIf you have questions, contact ${contactEmail}.\n\nView application: ${origin}/volunteer`,
+    `Reason: Sample reason\n\nYou can start a new application with the same account after 14 days. Check your application status for the exact time.\n\nIf you have questions, contact ${contactEmail}.\n\nView application: ${origin}/volunteer`,
   );
   assert.ok(content.html?.includes(`href="${origin}/volunteer"`));
 });

@@ -746,7 +746,9 @@ onPageLoad((page) => {
                   : element.matches("[data-organizer-role]")
                     ? "Account role saved"
                     : element.matches("[data-organizer-rejection]")
-                      ? "Application rejected"
+                      ? values.has("requestRevision")
+                        ? "Revisions requested"
+                        : "Application rejected"
                       : "Volunteer access saved";
       const message = element.querySelector<HTMLElement>("[data-form-message]");
       if (message) {
@@ -1024,6 +1026,7 @@ onPageLoad((page) => {
     "/api/v1/organizer/action",
     (v) => ({
       action: "reject-application",
+      ...(v.has("requestRevision") ? { requestRevision: true } : {}),
       userId: str(v, "userId"),
       version: Number(v.get("version")),
       reason: str(v, "reason"),

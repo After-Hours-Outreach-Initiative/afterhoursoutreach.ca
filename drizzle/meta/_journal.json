@@ -351,6 +351,13 @@
       "when": 1797815459100,
       "tag": "0049_revised_application",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1798069200315,
+      "tag": "0050_application_review_history",
+      "breakpoints": true
     }
   ]
 }

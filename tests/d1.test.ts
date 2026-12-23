@@ -1,3 +1,7 @@
+import {
+  resubmissionNotificationStatements,
+  pendingSubmissionNotifications,
+} from "../src/server/db/submission-notifications";
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { vancouverInput, patrolEnd } from "../src/data/event-time";
@@ -4575,6 +4579,132 @@ test("only an organizer can record the first full view of this pending applicati
   assert.equal(
     (await loadApplicationProgress(env.DB, subject.id)).viewedAt,
     first,
+  );
+});
+
+test("review decisions separate immediate revisions from a fourteen-day wait and alert only the shared inbox", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const actor = await draftActor("review-cycle");
+  const answers = { ...completeAnswers(), codeOfConductAccepted: true };
+  await saveProfile(env.DB, actor.id, answers, { actor, intent: "submit" });
+  await env.DB.prepare(
+    "UPDATE profile SET naloxone_completed_at=1 WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .run();
+  const versions = async () =>
+    (await env.DB.prepare(
+      "SELECT p.updated_at AS profile,v.updated_at AS decision FROM profile p JOIN volunteer_status v ON v.user_id=p.user_id WHERE p.user_id=?",
+    )
+      .bind(actor.id)
+      .first<{ profile: number; decision: number }>())!;
+  const review = async (requestRevision: boolean, reason: string) =>
+    rejectApplication(env.DB, organizer, {
+      userId: actor.id,
+      version: (await versions()).decision,
+      requestRevision,
+      reason,
+    });
+  await assert.rejects(review(true, " "), statusError(400));
+  await review(true, "Tell us about your interests.");
+  const progress = await loadApplicationProgress(env.DB, actor.id);
+  assert.equal(progress.reviewDecision, "revise");
+  assert.equal(progress.reapplyAt, undefined);
+  assert.equal(
+    (await listApplications(env.DB, organizer, "")).rows.find(
+      (r) => r.id === actor.id,
+    )?.status,
+    "in-progress",
+  );
+  const bindings = { ...env, APP_ENV: "local" as const };
+  const options = {
+    actor,
+    intent: "resubmit" as const,
+    revision: await versions(),
+    resubmissionStatements: resubmissionNotificationStatements(bindings),
+  };
+  const updated = {
+    ...answers,
+    motivation: "I would love to bring my experience to the team.",
+  };
+  const saved = await saveProfile(env.DB, actor.id, updated, options);
+  await assert.rejects(
+    saveProfile(env.DB, actor.id, updated, options),
+    statusError(409),
+  );
+  const row = (await listApplications(env.DB, organizer, "")).rows.find(
+    (r) => r.id === actor.id,
+  )!;
+  assert.equal(row.resubmitted, 1);
+  assert.equal(row.status, "awaiting");
+  const alert = await env.DB.prepare(
+    "SELECT recipient,payload FROM application_submission_notification WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .first<{ recipient: string; payload: string }>();
+  assert.equal(alert?.recipient, "info@afterhoursoutreach.ca");
+  assert.deepEqual(JSON.parse(alert!.payload).to, [alert!.recipient]);
+  assert.ok(
+    JSON.parse(alert!.payload).text.includes("/applications/review-cycle"),
+  );
+  assert.equal(
+    (
+      await pendingSubmissionNotifications(
+        env.DB,
+        "local",
+        Date.now() + 5000,
+        10,
+        saved.operationId,
+      )
+    ).notifications.length,
+    1,
+  );
+  await review(false, "We cannot offer a place at this time.");
+  const decision = await versions();
+  const denied = await loadApplicationProgress(env.DB, actor.id);
+  assert.equal(denied.reviewDecision, "reject");
+  assert.equal(denied.reapplyAt, decision.decision + 14 * 86400000);
+  const history = (await viewVolunteerProfile(env.DB, organizer, actor.id))!
+    .reviews;
+  assert.equal(history.length, 2);
+  assert.equal(history[0].submission?.answers.motivation, updated.motivation);
+  assert.equal(history[1].submission?.answers.motivation, answers.motivation);
+  assert.equal(history[1].feedback, "Tell us about your interests.");
+  const reapply = { ...options, revision: decision };
+  await assert.rejects(
+    saveProfile(env.DB, actor.id, answers, reapply),
+    statusError(409),
+  );
+  assert.equal(
+    (
+      await pendingSubmissionNotifications(
+        env.DB,
+        "local",
+        Date.now() + 5000,
+        10,
+        saved.operationId,
+      )
+    ).notifications.length,
+    0,
+  );
+  // Move only the test decision's deadline to the SQLite clock boundary.
+  await env.DB.prepare(
+    "UPDATE application_review SET reapply_at=CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER) WHERE user_id=? AND decision='reject'",
+  )
+    .bind(actor.id)
+    .run();
+  await saveProfile(env.DB, actor.id, answers, reapply);
+  assert.equal(
+    (await loadApplicationProgress(env.DB, actor.id)).reviewDecision,
+    undefined,
+  );
+  assert.equal(
+    await env.DB.prepare(
+      "SELECT count(*) n FROM application_submission_notification WHERE user_id=?",
+    )
+      .bind(actor.id)
+      .first("n"),
+    2,
   );
 });
 

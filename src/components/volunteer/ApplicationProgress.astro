@@ -20,6 +20,8 @@ const {
   idPrefix,
   headingId = `${idPrefix}-application-heading`,
 } = Astro.props;
+const revise = progress.reviewDecision === "revise";
+const waiting = progress.reapplyAt != null && Date.now() < progress.reapplyAt;
 const dateFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Vancouver",
   month: "short",
@@ -56,11 +58,15 @@ const steps = [
   {
     key: "review",
     title: progress.applicationRejectionReason
-      ? "Application rejected"
+      ? revise
+        ? "Revisions requested"
+        : "Application rejected"
       : "Application review",
     completed: progress.applicationApproved,
     completedAt: progress.applicationApprovedAt,
     rejectionReason: progress.applicationRejectionReason ?? null,
+    reapplyAt: progress.reapplyAt,
+    waiting,
     viewedAt: progress.viewedAt,
   },
 ];
@@ -73,119 +79,151 @@ const currentStep = steps.findIndex((step) => !step.completed);
   data-application-tracker
   data-progress-version={JSON.stringify(steps)}
 >
-  <h2 id={headingId} data-contents-section>Volunteer Application</h2>
+  <h2 id={headingId} data-contents-section>
+    Volunteer Application
+  </h2>
   <ol
     class="application-progress-list"
     role="list"
     aria-label="Application progress"
   >
-    {
-      steps.map((step, index) => (
-        <li aria-current={index === currentStep ? "step" : undefined}>
-          <details
-            data-application-progress-step={step.key}
-            data-state={
-              step.completed
-                ? "complete"
-                : index === currentStep
-                  ? "current"
-                  : "upcoming"
-            }
-            open={index === currentStep}
-          >
-            <summary>
-              <span
-                class:list={[
-                  "application-progress-marker",
-                  { "application-progress-number": !step.completed },
-                ]}
-                aria-hidden="true"
-              >
-                {step.completed ? <CheckIcon class="size-6" /> : index + 1}
+    {steps.map((step, index) => (
+      <li aria-current={index === currentStep ? "step" : undefined}>
+        <details
+          data-application-progress-step={step.key}
+          data-state={
+            step.completed
+              ? "complete"
+              : index === currentStep
+                ? "current"
+                : "upcoming"
+          }
+          open={index === currentStep}
+        >
+          <summary>
+            <span
+              class:list={[
+                "application-progress-marker",
+                { "application-progress-number": !step.completed },
+              ]}
+              aria-hidden="true"
+            >
+              {step.completed ? <CheckIcon class="size-6" /> : index + 1}
+            </span>
+            <span class="application-progress-label">
+              <span class="application-progress-title text-lg">
+                <span class="sr-only">Step {index + 1}: </span>
+                {step.title}
               </span>
-              <span class="application-progress-label">
-                <span class="application-progress-title text-lg">
-                  <span class="sr-only">Step {index + 1}: </span>
-                  {step.title}
+              {step.completed ? (
+                <span class="application-progress-status text-sm">
+                  {step.key === "discord" &&
+                  !progress.discordRequired &&
+                  progress.discordCompletedAt == null ? (
+                    "Not required for existing volunteers"
+                  ) : (
+                    <>
+                      Completed:{" "}
+                      {step.completedAt !== null ? (
+                        <time
+                          datetime={new Date(step.completedAt).toISOString()}
+                        >
+                          {dateFormat.format(step.completedAt)}
+                        </time>
+                      ) : (
+                        "Date not recorded"
+                      )}
+                    </>
+                  )}
                 </span>
-                {step.completed ? (
-                  <span class="application-progress-status text-sm">
-                    {step.key === "discord" &&
-                    !progress.discordRequired &&
-                    progress.discordCompletedAt == null ? (
-                      "Not required for existing volunteers"
-                    ) : (
-                      <>
-                        Completed:{" "}
-                        {step.completedAt !== null ? (
-                          <time
-                            datetime={new Date(step.completedAt).toISOString()}
-                          >
-                            {dateFormat.format(step.completedAt)}
-                          </time>
-                        ) : (
-                          "Date not recorded"
-                        )}
-                      </>
-                    )}
-                  </span>
-                ) : step.key === "review" && index === currentStep ? (
-                  <span class="application-progress-status text-sm">
-                    {progress.applicationRejectionReason
-                      ? "Not approved"
-                      : progress.viewedAt != null ? "Viewed by an organizer" : "Ready for review"}
-                  </span>
-                ) : null}
-              </span>
-              <ChevronDownIcon class="application-progress-toggle size-5 shrink-0" />
-            </summary>
-            <div class="application-progress-content">
-              {step.key === "form" &&
-                (progress.submittedAt !== null ? (
-                  <slot name="application">
-                    <p class="text-base">
-                      Your application form has been submitted.
-                    </p>
-                  </slot>
-                ) : (
-                  <>
-                    <p class="text-base">
-                      Complete the application form, accept the Code of Conduct,
-                      and submit.
-                    </p>
-                    <a class="btn btn-primary mt-4" href="/apply">
-                      Complete form
-                      <ArrowRightIcon class="btn-icon" />
-                    </a>
-                  </>
-                ))}
-              {step.key === "naloxone" && (
-                <NaloxoneCourseStep
-                  {userId}
-                  completedAt={progress.naloxoneCompletedAt}
-                  canConfirm={canConfirmNaloxone}
-                />
-              )}
-              {step.key === "review" && progress.viewedAt != null && (
-                <p class="text-sm">Viewed by an organizer · <time datetime={new Date(progress.viewedAt).toISOString()}>{dateFormat.format(progress.viewedAt)}</time></p>
-              )}
-              {step.key === "review" &&
-                (progress.applicationRejectionReason ? (
-                  <p
-                    class="text-base whitespace-pre-wrap"
-                    data-application-rejection
-                  >
-                    Reason: {progress.applicationRejectionReason}
-                    <a class="btn btn-primary mt-4 block w-fit" href="/apply">Edit and resubmit</a>
-                  </p>
-                ) : (
+              ) : step.key === "review" && index === currentStep ? (
+                <span class="application-progress-status text-sm">
+                  {progress.applicationRejectionReason
+                    ? revise
+                      ? "Your turn"
+                      : "Not approved"
+                    : progress.viewedAt != null
+                      ? "Viewed by an organizer"
+                      : "Ready for review"}
+                </span>
+              ) : null}
+            </span>
+            <ChevronDownIcon class="application-progress-toggle size-5 shrink-0" />
+          </summary>
+          <div class="application-progress-content">
+            {step.key === "form" &&
+              (progress.submittedAt !== null ? (
+                <slot name="application">
                   <p class="text-base">
-                    {progress.applicationApproved
-                      ? "Your application has been approved. You can sign up for a patrol that includes orientation when your volunteer account is active."
-                      : progress.viewedAt != null ? "We’ll email you when a decision is made." : "An organizer will review your application. We’ll email you to let you know whether it’s approved and what to do next. You can also return to this page to check its status."}
+                    Your application form has been submitted.
                   </p>
-                ))}
-              {/* Discord connection is temporarily disabled.
+                </slot>
+              ) : (
+                <>
+                  <p class="text-base">
+                    Complete the application form, accept the Code of Conduct,
+                    and submit.
+                  </p>
+                  <a class="btn btn-primary mt-4" href="/apply">
+                    Complete form
+                    <ArrowRightIcon class="btn-icon" />
+                  </a>
+                </>
+              ))}
+            {step.key === "naloxone" && (
+              <NaloxoneCourseStep
+                {userId}
+                completedAt={progress.naloxoneCompletedAt}
+                canConfirm={canConfirmNaloxone}
+              />
+            )}
+            {step.key === "review" && progress.viewedAt != null && (
+              <p class="text-sm">
+                Viewed by an organizer ·{" "}
+                <time datetime={new Date(progress.viewedAt).toISOString()}>
+                  {dateFormat.format(progress.viewedAt)}
+                </time>
+              </p>
+            )}
+            {step.key === "review" &&
+              (progress.applicationRejectionReason ? (
+                <p
+                  class="text-base whitespace-pre-wrap"
+                  data-application-rejection
+                >
+                  {progress.applicationRejectionReason}
+                  {waiting ? (
+                    <span class="mt-4 block">
+                      You can start a new application with this account on{" "}
+                      <time
+                        datetime={new Date(progress.reapplyAt!).toISOString()}
+                      >
+                        {new Date(progress.reapplyAt!).toLocaleString("en-CA", {
+                          timeZone: "America/Vancouver",
+                          dateStyle: "long",
+                          timeStyle: "medium",
+                        })}
+                      </time>{" "}
+                      Vancouver time.
+                    </span>
+                  ) : (
+                    <a class="btn btn-primary mt-4 block w-fit" href="/apply">
+                      {progress.reviewDecision === "reject"
+                        ? "Start a new application"
+                        : "Edit and resubmit"}
+                    </a>
+                  )}
+                </p>
+              ) : (
+                <p class="text-base">
+                  {progress.applicationApproved
+                    ? "Your application has been approved. You can sign up for a patrol that includes orientation when your volunteer account is active."
+                    : progress.viewedAt != null
+                      ? "We’ll email you when a decision is made."
+                      : "An organizer will review your application. We’ll email you to let you know whether it’s approved and what to do next. You can also return to this page to check its status."}
+                </p>
+              ))}
+            {/* Discord connection is temporarily disabled.
               {step.key === "discord" &&
                 (step.completed ? (
                   <p>
@@ -205,19 +243,16 @@ const currentStep = steps.findIndex((step) => !step.completed);
                   />
                 ))}
               */}
-            </div>
-          </details>
-        </li>
-      ))
-    }
+          </div>
+        </details>
+      </li>
+    ))}
   </ol>
 </section>
 
-{
-  /* Discord connection is temporarily disabled.
+{/* Discord connection is temporarily disabled.
 <script src="../../scripts/discord.ts"></script>
-*/
-}
+*/}
 
 <style>
   .application-progress-list {

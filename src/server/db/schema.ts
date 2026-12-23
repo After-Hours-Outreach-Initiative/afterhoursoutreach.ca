@@ -517,6 +517,8 @@ export const auditLog = sqliteTable(
         "profile_updated",
         "approval_changed",
         "application_rejected",
+        "application_revision_requested",
+        "application_resubmitted",
         "role_changed",
         "active_changed",
       ],
@@ -752,8 +754,33 @@ export const medicCertificationNotification = sqliteTable(
   ],
 );
 
-// One immutable request per applicant entering review and subscribed organizer.
-// Only name/time/review metadata is copied.
+// One immutable snapshot per decision, attached to the existing applicant.
+export const applicationReview = sqliteTable(
+  "application_review",
+  {
+    id: text().primaryKey(),
+    user_id: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    decision: text({ enum: ["revise", "reject"] }).notNull(),
+    feedback: text().notNull(),
+    reviewed_at: timestamp().notNull(),
+    reapply_at: timestamp(),
+    submission: text({ mode: "json" }).$type<SubmittedApplication>(),
+  },
+  (table) => [
+    index("application_review_by_applicant").on(
+      table.user_id,
+      table.reviewed_at,
+    ),
+    check(
+      "application_review_outcome",
+      sql`(${table.decision}='revise' AND ${table.reapply_at} IS NULL) OR (${table.decision}='reject' AND ${table.reapply_at} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// One durable request per review cycle and recipient.
 export const applicationSubmissionNotification = sqliteTable(
   "application_submission_notification",
   {
@@ -764,6 +791,7 @@ export const applicationSubmissionNotification = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     recipient: text().notNull(),
     mode: text({ enum: ["production", "local", "preview"] }).notNull(),
+    revision_key: text().notNull().default(""),
     // Frozen on entry to review; previews retain only a suppressed ledger entry.
     payload: text(),
     status: text({
@@ -784,6 +812,7 @@ export const applicationSubmissionNotification = sqliteTable(
   (table) => [
     uniqueIndex("application_submission_recipient").on(
       table.user_id,
+      table.revision_key,
       table.recipient,
     ),
     index("application_submission_pending").on(

@@ -1,10 +1,16 @@
 ---
+import { reapplicationWaitDays } from "@/data/application";
 import type { VolunteerRow } from "@/server/db/volunteers";
 
 interface Props {
   person: VolunteerRow;
   decision:
-    "approve" | "reject" | "revoke" | "approve-patrol" | "revoke-patrol";
+    | "approve"
+    | "revise"
+    | "reject"
+    | "revoke"
+    | "approve-patrol"
+    | "revoke-patrol";
 }
 const { person, decision } = Astro.props;
 const id = `access-${decision}-${person.id}`;
@@ -14,6 +20,12 @@ const copy = {
     heading: "Approve application?",
     reason: undefined,
     submit: "Approve and send email",
+  },
+  revise: {
+    trigger: "Request revisions",
+    heading: "Request revisions",
+    reason: "What should the applicant change?",
+    submit: "Send feedback",
   },
   reject: {
     trigger: "Reject application",
@@ -40,7 +52,7 @@ const copy = {
     submit: "Revoke and send email",
   },
 }[decision];
-const statusForm = decision !== "reject";
+const statusForm = decision !== "reject" && decision !== "revise";
 const patrol = decision.endsWith("-patrol");
 const approval = decision.startsWith("approve");
 ---
@@ -48,7 +60,14 @@ const approval = decision.startsWith("approve");
 <access-decision data-decision={decision}>
   <div class="decision-surface">
     <button
-      class:list={["btn decision-trigger", approval ? "btn-green" : "btn-red"]}
+      class:list={[
+        "btn decision-trigger",
+        approval
+          ? "btn-green"
+          : decision === "revise"
+            ? "btn-primary"
+            : "btn-red",
+      ]}
       type="button"
       aria-expanded="false"
       aria-controls={id}
@@ -61,7 +80,7 @@ const approval = decision.startsWith("approve");
     <form
       id={id}
       class="volunteer-form decision-form"
-      data-organizer-rejection={decision === "reject" ? "" : undefined}
+      data-organizer-rejection={!statusForm ? "" : undefined}
       data-organizer-status={statusForm ? "" : undefined}
       data-access-kind={
         statusForm ? (patrol ? "patrol" : "application") : undefined
@@ -112,6 +131,21 @@ const approval = decision.startsWith("approve");
       {decision === "approve-patrol" && (
         <input type="hidden" name="approvePatrols" value="true" />
       )}
+      {decision === "revise" && (
+        <>
+          <input type="hidden" name="requestRevision" value="true" />
+          <p class="volunteer-help">
+            Your feedback appears on the applicant’s status page and in their
+            email. They can revise their answers immediately.
+          </p>
+        </>
+      )}
+      {decision === "reject" && (
+        <p class="volunteer-help">
+          This closes the application. The applicant can start a new one with
+          the same account after {reapplicationWaitDays} days.
+        </p>
+      )}
       {copy.reason && (
         <label class="volunteer-field">
           {copy.reason}
@@ -137,7 +171,14 @@ const approval = decision.startsWith("approve");
           Cancel
         </button>
         <button
-          class:list={["btn", approval ? "btn-green" : "btn-red"]}
+          class:list={[
+            "btn",
+            approval
+              ? "btn-green"
+              : decision === "revise"
+                ? "btn-primary"
+                : "btn-red",
+          ]}
           type="submit"
           data-loading-label="Sending…"
           data-volunteer-control
@@ -237,6 +278,10 @@ const approval = decision.startsWith("approve");
     display: block;
     width: 100%;
     min-width: 0;
+  }
+  access-decision[data-decision="revise"] {
+    --decision-color: var(--color-blue-700);
+    --decision-hover: var(--color-blue-800);
   }
   access-decision[data-decision^="approve"] {
     --decision-color: var(--color-green-700);
