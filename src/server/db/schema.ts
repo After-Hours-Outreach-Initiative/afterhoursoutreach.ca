@@ -244,6 +244,9 @@ export const profile = sqliteTable("profile", {
     .$type<string[]>()
     .notNull()
     .default(sql`'[]'`),
+  medical_certification_issued: text(),
+  // Exclusive Vancouver midnight after the last valid day. Null for undated credentials.
+  medical_certification_until: integer(),
   medical_certification_expiry: text(),
   training_experience: text().notNull(),
   relevant_training: text({ mode: "json" })

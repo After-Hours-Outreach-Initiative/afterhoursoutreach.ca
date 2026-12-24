@@ -388,6 +388,7 @@ for (const width of [390, 1280]) {
     await expectComplete(page, "team-interests", false);
     await expectProgress(page, 3);
     await form.locator('[name="certifications"][value="other"]').check();
+    await fillApplicationField(form, "certificationIssued", "2025-01-01");
     await fillApplicationField(form, "certificationExpiry", "2030-01-01");
     await expectComplete(page, "team-interests", false);
     await form.locator('[name="experience"]').fill("Other medical training");

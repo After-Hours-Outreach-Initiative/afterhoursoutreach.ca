@@ -7,6 +7,7 @@ export const answerGroups = [
     "teams",
     "certification",
     "certifications",
+    "certificationIssued",
     "certificationExpiry",
     "experience",
   ],

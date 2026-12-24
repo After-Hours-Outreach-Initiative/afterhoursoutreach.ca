@@ -141,6 +141,7 @@ const answers = {
   teams: ["outreach"],
   certification: "None",
   certifications: [] as string[],
+  certificationIssued: "2024-01-01",
   certificationExpiry: "",
   experience: "None",
   training: ["none"],
@@ -1741,6 +1742,29 @@ test("Other requires a description and accepts only blank or valid expiry dates"
     );
 });
 
+test("Medic credentials must be issued, active and ordered", () => {
+  const medic = {
+    ...answers,
+    teams: ["outreach", "medic"],
+    certifications: ["other"],
+    experience: "Training",
+  };
+  for (const certificationIssued of ["", "2024-02-31", "2999-01-01"])
+    assert.equal(
+      profileSchema.safeParse({ ...medic, certificationIssued }).success,
+      false,
+    );
+  assert.equal(
+    profileSchema.safeParse({ ...medic, certificationExpiry: "2024-02-01" })
+      .success,
+    false,
+  );
+  assert.equal(
+    profileSchema.safeParse({ ...medic, certificationExpiry: "2024-01-01" })
+      .success,
+    false,
+  );
+});
 test("named certifications require an expiry date for Medic", () => {
   for (const teams of [
     ["outreach"],
@@ -1762,7 +1786,7 @@ test("named certifications require an expiry date for Medic", () => {
       });
       assert.equal(
         parsed.success,
-        !teams.includes("medic") || Boolean(certificationExpiry?.trim()),
+        !teams.includes("medic") || certificationExpiry === "2030-10-14",
       );
       if (!parsed.success)
         assert.deepEqual(

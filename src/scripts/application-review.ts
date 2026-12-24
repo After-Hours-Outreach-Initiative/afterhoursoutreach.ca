@@ -19,6 +19,7 @@ export function applicationSubmissionValues(
   const values = new FormData(element);
   if (!values.getAll("teams").includes("medic")) {
     values.delete("certifications");
+    values.set("certificationIssued", "");
     values.set("certificationExpiry", "");
     values.set("experience", "");
   } else if (!values.getAll("certifications").includes("other")) {
@@ -195,7 +196,10 @@ export function initApplicationReview(element: HTMLFormElement) {
       } else {
         const value = String(values.get(name) ?? "").trim();
         answer.textContent =
-          value && ["birthDate", "certificationExpiry"].includes(name)
+          value &&
+          ["birthDate", "certificationIssued", "certificationExpiry"].includes(
+            name,
+          )
             ? new Intl.DateTimeFormat("en-CA", {
                 dateStyle: "long",
                 timeZone: "UTC",

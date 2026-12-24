@@ -67,6 +67,11 @@ async function person(id = "alice", organizer = false): Promise<Actor> {
     .bind(id, id)
     .run();
   await env.DB.prepare(
+    `UPDATE profile SET medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE user_id=?`,
+  )
+    .bind(id)
+    .run();
+  await env.DB.prepare(
     "INSERT INTO volunteer_status (user_id,registration_approved,updated_at) VALUES (?,0,0)",
   )
     .bind(id)

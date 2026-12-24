@@ -1,4 +1,5 @@
 ---
+import {vancouverInput} from "@/data/event-time";
 import { env } from "cloudflare:workers";
 import AccountLayout from "@/components/volunteer/AccountLayout.astro";
 import AccountProfileForm from "@/components/volunteer/AccountProfileForm.astro";
@@ -151,6 +152,9 @@ const contents = [
       idleHeading="Sections"
     />
     <div data-account-contents-body>
+      {values?.teams.includes("medic") && (!values.certificationIssued || (values.certificationExpiry && values.certificationExpiry < vancouverInput(Date.now()).slice(0,10))) && (
+        <p class="volunteer-notice" role="status" data-medic-update>Medic status paused. Edit Team interests to enter your current credential and its issue date.</p>
+      )}
       {values && !active && (
         <p class="volunteer-notice" role="status">
           Your volunteer account is inactive. Contact an organizer at{" "}

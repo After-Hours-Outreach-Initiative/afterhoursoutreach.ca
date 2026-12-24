@@ -1167,6 +1167,7 @@ test("application shows all required errors and saves after they are corrected",
         "teams",
         "certification",
         "certifications",
+        "certificationIssued",
         "certificationExpiry",
         "experience",
         "training",
@@ -1501,6 +1502,7 @@ test("applications validate the birthday boundary and profiles keep the saved bi
         "teams",
         "certification",
         "certifications",
+        "certificationIssued",
         "certificationExpiry",
         "experience",
         "training",
@@ -1874,6 +1876,7 @@ test("all teams can select multiple relevant training answers and add Other deta
         "teams",
         "certification",
         "certifications",
+        "certificationIssued",
         "certificationExpiry",
         "experience",
         "training",
@@ -2083,6 +2086,7 @@ test("Medic selects one highest certification, expiry and conditional Other deta
         "teams",
         "certification",
         "certifications",
+        "certificationIssued",
         "certificationExpiry",
         "experience",
         "training",
@@ -2173,11 +2177,16 @@ test("Medic selects one highest certification, expiry and conditional Other deta
   await expect(firstAid).toBeChecked();
   await expectChoiceErrorRail(certificationChoices, false);
   await reviewLocalApplication(page);
+  await expect(
+    form.locator('[data-date-input="certificationIssued"] [data-native-date]'),
+  ).toBeFocused();
+  await fillApplicationField(form, "certificationIssued", "2025-01-01");
+  await reviewLocalApplication(page);
   await expect(expiry).toBeFocused();
   await expect(form.locator("[data-error=certificationExpiry]")).toBeVisible();
   expect(profileRequests).toHaveLength(0);
   await fillApplicationField(form, "certificationExpiry", "1899-10-14");
-  await expect(expiry).toHaveJSProperty("validationMessage", "");
+  await expect(expiry).not.toHaveJSProperty("validationMessage", "");
   await fillApplicationField(form, "certificationExpiry", "2030-10-14");
   await expect(form.locator("[data-error=certificationExpiry]")).toBeHidden();
   await nurse.check();
@@ -2911,6 +2920,7 @@ test("Outreach stays selected while Medic supports cards, keyboard input and res
   await expect(firstAid).toBeFocused();
   expect(requests).toHaveLength(0);
   await firstAid.check();
+  await fillApplicationField(form, "certificationIssued", "2025-01-01");
   const expiry = form.locator('[name="certificationExpiry"]');
   await fillApplicationField(form, "certificationExpiry", "2030-10-14");
   let finishSaving!: () => void;

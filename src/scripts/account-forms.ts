@@ -1,3 +1,4 @@
+import { vancouverInput } from "../data/event-time";
 import {
   countWords,
   motivationMaxWords,
@@ -99,6 +100,10 @@ export function initMedicCertifications(
   const other = section.querySelector<HTMLInputElement>('[value="other"]');
   const training = element.querySelector<HTMLElement>("[data-other-training]");
   const experience = training?.querySelector<HTMLTextAreaElement>("textarea");
+  const issued = element.querySelector<HTMLFieldSetElement>(
+    '[data-date-input="certificationIssued"]',
+  );
+  const start = issued?.querySelector<HTMLInputElement>("[data-native-date]");
   const expiry = element.querySelector<HTMLFieldSetElement>(
     "[data-certification-expiry]",
   );
@@ -152,7 +157,19 @@ export function initMedicCertifications(
   const update = () => {
     // Retain checked answers in FormData and drafts without hidden validation.
     for (const field of fields) field.required = medic.checked;
+    const today = vancouverInput(Date.now()).slice(0, 10);
+    if (issued && start) {
+      start.max = today;
+      setDateInputActive(issued, medic.checked);
+      issued.hidden = false;
+    }
     if (expiry) {
+      const end = expiry.querySelector<HTMLInputElement>("[data-native-date]");
+      if (end)
+        end.min =
+          start?.value === today
+            ? new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10)
+            : today;
       const optional = Boolean(other?.checked);
       setDateInputActive(expiry, medic.checked, !optional);
       const star = expiry.querySelector<HTMLElement>(".volunteer-required");
@@ -177,6 +194,7 @@ export function initMedicCertifications(
     reveal(medic.checked);
   };
   medic.addEventListener("change", update);
+  start?.addEventListener("input", update);
   section.addEventListener("change", update);
   experience?.addEventListener("input", update);
   element.addEventListener("reset", () => queueMicrotask(update));
@@ -608,6 +626,7 @@ export function initAccountFormChanges(element: HTMLFormElement) {
     saved = next;
     savedDates = {
       birthDate: latest.birthDate,
+      certificationIssued: latest.certificationIssued,
       certificationExpiry: latest.certificationExpiry,
     };
     restoreAnswers(current);
@@ -651,6 +670,14 @@ export function initAccountFormChanges(element: HTMLFormElement) {
     },
     markSaved(submitted: FormData, latest?: ApplicationAnswers) {
       if (!latest) return;
+      if (
+        !latest.teams.includes("medic") ||
+        (latest.certificationIssued &&
+          (!latest.certificationExpiry ||
+            latest.certificationExpiry >=
+              vancouverInput(Date.now()).slice(0, 10)))
+      )
+        document.querySelector("[data-medic-update]")?.remove();
       const merged = mergeAnswers(
         asAnswers(submitted, submittedDates.get(submitted)),
         asAnswers(values(), readDateInputs(element)),

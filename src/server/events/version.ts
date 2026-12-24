@@ -41,6 +41,7 @@ export async function eventViewVersion(
       active: actor.active,
       applicationApproved: actor.applicationApproved,
       applicationRejected: Boolean(actor.applicationRejected),
+      medicUpdateRequired: Boolean(actor.medicUpdateRequired),
       applicationViewedAt: actor.applicationViewedAt,
       patrolApproved: actor.patrolApproved,
       twoFactorEnabled: actor.twoFactorEnabled,

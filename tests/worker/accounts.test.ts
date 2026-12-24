@@ -46,6 +46,7 @@ const answers = {
   teams: ["outreach"],
   certification: "None",
   certifications: [] as string[],
+  certificationIssued: "",
   certificationExpiry: "",
   experience: "None",
   training: ["none"],
@@ -308,6 +309,7 @@ describe(
             ...answers,
             teams,
             certifications: ["advanced-first-aid"],
+            certificationIssued: "2025-01-01",
             certificationExpiry: "2030-10-14",
             codeOfConductAccepted: true,
           },
@@ -340,6 +342,7 @@ describe(
             certifications: teams.includes("medic")
               ? ["advanced-first-aid"]
               : [],
+            certificationIssued: teams.includes("medic") ? "2025-01-01" : "",
             certificationExpiry: teams.includes("medic") ? "2030-10-14" : "",
           },
           outreachCookie,
@@ -378,6 +381,7 @@ describe(
       const medicAnswers = {
         ...answers,
         teams: ["outreach", "medic"],
+        certificationIssued: "2025-01-01",
         certifications: ["advanced-first-aid"],
         codeOfConductAccepted: true,
       };
@@ -518,6 +522,7 @@ describe(
           ...withoutCertifications,
           teams: ["outreach", "medic"],
           certifications: ["other"],
+          certificationIssued: "2025-01-01",
           certificationExpiry: "2030-10-14",
           codeOfConductAccepted: true,
         },
@@ -545,6 +550,7 @@ describe(
         ...edits,
         teams: ["outreach", "medic"],
         certifications: ["other"],
+        certificationIssued: "2025-01-01",
         certificationExpiry: "2030-10-14",
         experience: "Naloxone training",
       };
@@ -613,6 +619,7 @@ describe(
           ...edits,
           teams: ["outreach", "medic"],
           certifications: ["advanced-first-aid"],
+          certificationIssued: "2025-01-01",
           certificationExpiry: "2030-10-14",
         },
         trainingCookie,
@@ -1516,6 +1523,7 @@ describe(
               "teams",
               "certification",
               "certifications",
+              "certificationIssued",
               "certificationExpiry",
               "experience",
               "training",

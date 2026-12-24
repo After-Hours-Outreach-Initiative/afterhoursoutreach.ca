@@ -28,6 +28,7 @@ import { databaseWriteError } from "./errors";
 import {
   applicationReadyForReviewSql,
   revisionsRequestedSql,
+  currentCredentialSql,
   applicationStatusSql,
   attendeeCategorySql,
   includesOrientationSql,
@@ -61,6 +62,7 @@ interface DirectoryRoleOptions {
 }
 
 export interface VolunteerRow {
+  credentialActive?: number;
   id: string;
   name: string;
   role: "volunteer" | "organizer";
@@ -152,7 +154,7 @@ async function listPeople(
   // Application badges show submitted medic-team interest, not approval or
   // patrol eligibility. Approved volunteers retain the shared roster mark.
   const directoryMedicMarkSql = applications
-    ? "EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')"
+    ? `(${currentCredentialSql("p")} AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic'))`
     : medicMarkSql("u.id");
   // Completion dates the last applicant prerequisite, not account creation,
   // organizer approval, or patrol signup. SQLite max keeps missing steps null.
@@ -160,7 +162,7 @@ async function listPeople(
     "max(coalesce(unixepoch(json_extract(p.revised_application, '$.submittedAt')) * 1000,p.registered_at), p.naloxone_completed_at)";
   const { results: allRows } = await db
     .prepare(
-      `SELECT u.id, ${profileDisplayNameSql} AS name,
+      `SELECT u.id, ${profileDisplayNameSql} AS name, ${currentCredentialSql("p")} AS credentialActive,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
          ${applicationStatusSql} AS status, ${revisionsRequestedSql} AS revisionRequested, p.revised_application IS NOT NULL AS resubmitted, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
@@ -188,7 +190,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
   requireOrganizer(actor);
   return db
     .prepare(
-      `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+      `SELECT u.id, ${profileDisplayNameSql} AS name, ${currentCredentialSql("p")} AS credentialActive, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
@@ -275,6 +277,7 @@ export async function viewVolunteerProfile(
           expired_first_aid_details AS expiredFirstAidDetails,
           crisis_intervention_details AS crisisInterventionDetails,
           relevant_experience AS relevantExperience, other_experience AS otherExperience,
+          coalesce(medical_certification_issued, '') AS certificationIssued,
           coalesce(medical_certification_expiry, '') AS certificationExpiry,
           coalesce(medical_conditions, '') AS medicalConditions,
           u.email, p.registered_at AS submittedAt,

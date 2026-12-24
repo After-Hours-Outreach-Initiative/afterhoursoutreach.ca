@@ -1,3 +1,4 @@
+import { vancouverInstant, addCalendarDays } from "../src/data/event-time";
 import type {
   ApplicationAnswers,
   SubmittedApplication,
@@ -10,6 +11,7 @@ const optionalAnswers = {
   heardAboutUsOther: "",
   certification: "",
   certifications: [],
+  certificationIssued: "",
   certificationExpiry: "",
   experience: "",
   otherTraining: "",
@@ -83,6 +85,7 @@ export function sampleProfileFixtures(
           "I want to contribute my emergency response training while offering calm, respectful support to our neighbours.",
         teams: ["outreach", "medic"],
         certifications: ["emergency-medical-responder"],
+        certificationIssued: "2025-01-01",
         certificationExpiry,
         training: ["naloxone-administration"],
         relevantExperience: ["overdose-response"],
@@ -145,6 +148,7 @@ export function sampleProfileFixtures(
           "I want to use my first-aid training to support safe outreach and help newer volunteers feel prepared.",
         teams: ["outreach", "medic"],
         certifications: ["advanced-first-aid"],
+        certificationIssued: "2025-01-01",
         certificationExpiry,
         training: ["naloxone-administration", "crisis-intervention", "other"],
         relevantExperience: ["overdose-response"],
@@ -201,7 +205,7 @@ export function sampleProfileStatement(
     user_id, first_name, middle_names, last_name, preferred_name, pronouns, phone,
     birth_date, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship,
     heard_about_us, heard_about_us_sources, heard_about_us_other, motivation, teams,
-    medical_certification, medical_certifications, medical_certification_expiry,
+    medical_certification, medical_certifications, medical_certification_expiry, medical_certification_issued, medical_certification_until,
     training_experience, relevant_training, other_training, expired_first_aid_details, crisis_intervention_details,
     relevant_experience, other_experience, medical_conditions,
     code_of_conduct_version, code_of_conduct_accepted_at, submitted_application, naloxone_completed_at, registered_at, updated_at
@@ -211,6 +215,7 @@ export function sampleProfileStatement(
     ${quote(a.heardAboutUs)}, ${quote(JSON.stringify(a.heardAboutUsSources))}, ${a.heardAboutUsOther ? quote(a.heardAboutUsOther) : "NULL"},
     ${quote(a.motivation)}, ${quote(JSON.stringify(a.teams))}, ${quote(a.certification)},
     ${quote(JSON.stringify(a.certifications))}, ${a.certificationExpiry ? quote(a.certificationExpiry) : "NULL"},
+    ${a.certificationIssued ? quote(a.certificationIssued) : "NULL"}, ${a.certificationExpiry ? Date.parse(vancouverInstant(addCalendarDays(a.certificationExpiry, 1) + "T00:00")) : "NULL"},
     ${quote(a.experience)}, ${quote(JSON.stringify(a.training))}, ${quote(a.otherTraining)},
     ${quote(a.expiredFirstAidDetails)}, ${quote(a.crisisInterventionDetails)},
     ${quote(JSON.stringify(a.relevantExperience))}, ${quote(a.otherExperience)},

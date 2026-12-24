@@ -36,32 +36,42 @@ export const newVolunteerSql = (userId: string) => `NOT EXISTS (
   SELECT 1 FROM volunteer_status nv WHERE nv.user_id = ${userId} AND nv.patrol_approved = 1
 )`;
 
+// A blank expiry is valid only for a described Other credential.
+export const currentCredentialSql = (alias: string, at = nowMsSql) => `(
+  ${alias}.medical_certification_issued IS NOT NULL
+  AND json_array_length(${alias}.medical_certifications)=1
+  AND (coalesce(${alias}.medical_certification_until,0) > ${at} OR
+    (${alias}.medical_certification_expiry IS NULL AND json_extract(${alias}.medical_certifications,'$[0]')='other' AND length(trim(${alias}.training_experience))>0))
+)`;
+export const patrolCredentialTime = `max(${nowMsSql},e.starts_at)`;
 // Use the authoritative approvals and medic team, never orientation attendance.
-export const approvedMedicSql = (userId: string) => `EXISTS (
+export const approvedMedicSql = (userId: string, at = nowMsSql) => `EXISTS (
   SELECT 1 FROM profile mp JOIN volunteer_status mv ON mv.user_id = mp.user_id
   WHERE mp.user_id = ${userId} AND mv.registration_approved = 1 AND mv.patrol_approved = 1
+    AND ${currentCredentialSql("mp", at)}
     AND EXISTS (SELECT 1 FROM json_each(mp.teams) WHERE value = 'medic')
 )`;
 
 // Presentation only: approved applicants who selected the medic team get a plus.
 // Unlike approvedMedicSql, this does not grant eligibility or satisfy reservations.
-export const medicMarkSql = (userId: string) => `EXISTS (
+export const medicMarkSql = (userId: string, at = nowMsSql) => `EXISTS (
   SELECT 1 FROM profile mp JOIN volunteer_status mv ON mv.user_id = mp.user_id
   WHERE mp.user_id = ${userId} AND mv.registration_approved = 1
+    AND ${currentCredentialSql("mp", at)}
     AND EXISTS (SELECT 1 FROM json_each(mp.teams) WHERE value = 'medic')
 )`;
 
-export const attendeeCategorySql = (userId: string) =>
+export const attendeeCategorySql = (userId: string, at = nowMsSql) =>
   `CASE WHEN ${newVolunteerSql(userId)} THEN 'new-volunteer'
-    WHEN ${approvedMedicSql(userId)} THEN 'medic' ELSE 'outreach-volunteer' END`;
+    WHEN ${approvedMedicSql(userId, at)} THEN 'medic' ELSE 'outreach-volunteer' END`;
 
 // Manual attendees have event-local roles, not accounts or account approvals.
 export const signupNewVolunteerSql = (alias = "s") =>
   `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_new ELSE ${newVolunteerSql(`${alias}.user_id`)} END)`;
 export const signupMedicSql = (alias = "s") =>
-  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_medic = 1 AND ${alias}.manual_new = 0 ELSE ${approvedMedicSql(`${alias}.user_id`)} END)`;
+  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_medic = 1 AND ${alias}.manual_new = 0 ELSE ${approvedMedicSql(`${alias}.user_id`, patrolCredentialTime)} END)`;
 export const signupMedicMarkSql = (alias = "s") =>
-  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_medic ELSE ${medicMarkSql(`${alias}.user_id`)} END)`;
+  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_medic ELSE ${medicMarkSql(`${alias}.user_id`, patrolCredentialTime)} END)`;
 export const signupCategorySql = (alias = "s") =>
   `CASE WHEN ${signupNewVolunteerSql(alias)} THEN 'new-volunteer'
     WHEN ${signupMedicSql(alias)} THEN 'medic' ELSE 'outreach-volunteer' END`;

@@ -90,7 +90,7 @@ function rowsFor(saved: ApplicationAnswers) {
       )
       .filter(
         (field) =>
-          medic || !["certificationExpiry", "experience"].includes(field.name),
+          medic || !["certificationIssued", "certificationExpiry", "experience"].includes(field.name),
       )
       .filter(
         (field) =>
