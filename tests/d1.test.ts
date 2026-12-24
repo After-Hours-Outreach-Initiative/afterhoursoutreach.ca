@@ -1,4 +1,9 @@
 import {
+  medicDetails,
+  reviewMedic,
+  pendingMedics,
+} from "../src/server/db/medic-review";
+import {
   resubmissionNotificationStatements,
   pendingSubmissionNotifications,
 } from "../src/server/db/submission-notifications";
@@ -1179,7 +1184,7 @@ test("concurrent D1 registrations preserve both reservations; cancellations and 
     people.push(actor);
   }
   await env.DB.prepare(
-    `UPDATE profile SET medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE  user_id LIKE 'medic-%'`,
+    `UPDATE profile SET medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE  user_id LIKE 'medic-%'`,
   ).run();
   const generals = await Promise.allSettled(
     people
@@ -1463,7 +1468,7 @@ test("manual approvals recolour existing signups consistently", async () => {
   }
   const [organizer, ...volunteers] = actors;
   await env.DB.prepare(
-    `UPDATE profile SET medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE  user_id='red'`,
+    `UPDATE profile SET medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE  user_id='red'`,
   ).run();
   for (const id of ["history", "november-patrol", "other-orientation"])
     await env.DB.prepare(
@@ -1572,15 +1577,15 @@ VALUES ('clinical','patrol',?,'Point',2,1,?,0,0)`,
   await changeSignup(env.DB, actor, "clinical", "join");
   const renew = async (until: number) =>
     env.DB.prepare(
-      "UPDATE profile SET medical_certification_issued='2024-01-01', medical_certification_expiry=?,medical_certification_until=? WHERE user_id=?",
+      "UPDATE profile SET medical_certification_issued='2024-01-01', medical_certification_expiry=?,medical_certification_until=?,medic_verified_until=? WHERE user_id=?",
     )
-      .bind(vancouverInput(until - 1).slice(0, 10), until, actor.id)
+      .bind(vancouverInput(until - 1).slice(0, 10), until, until, actor.id)
       .run();
   await renew(start - 1);
   assert.equal((await event()).medicEligible, 0);
   await renew(start + 86400000);
   assert.equal((await event()).medicConfirmed, 1);
-  assert.equal((await state())?.medicUpdateRequired, undefined);
+  assert.equal((await state())?.medicUpdateRequired, false);
   await renew(Date.now() - 1);
   const lapsed = await event();
   assert.equal(lapsed.confirmed, 1);
@@ -1637,7 +1642,7 @@ test("new medic marks require application approval and team selection without sa
     actors.set(id, actor);
   }
   await env.DB.prepare(
-    `UPDATE profile SET medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE user_id IN ('eligible-medic','new-medic','pending-medic')`,
+    `UPDATE profile SET medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE user_id IN ('eligible-medic','new-medic','pending-medic')`,
   ).run();
   const organizer = actors.get("organizer")!;
   const newMedic = actors.get("new-medic")!;
@@ -1820,7 +1825,7 @@ test("volunteer directory defaults to displayed roles and sorts the entire direc
     ]);
   }
   await env.DB.prepare(
-    `UPDATE profile SET medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE user_id='medic'`,
+    `UPDATE profile SET medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE user_id='medic'`,
   ).run();
   for (const [sort, direction, expected] of [
     ["name", "asc", ["outreach", "tie", "organizer", "medic", "new"]],
@@ -1966,7 +1971,7 @@ test("review queue loads every submitted entry and counts search matches indepen
       "UPDATE profile SET preferred_name='alpha' WHERE user_id='pending-03'",
     ),
     env.DB.prepare(
-      "UPDATE profile SET teams='[\"medic\"]',medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id IN ('pending-01', 'pending-52')",
+      "UPDATE profile SET teams='[\"medic\"]',medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id IN ('pending-01', 'pending-52')",
     ),
     env.DB.prepare(
       "UPDATE profile SET registered_at=2000, naloxone_completed_at=3000 WHERE user_id='pending-50'",
@@ -2529,6 +2534,166 @@ test("drafts merge independent concurrent edits, reject same-field changes, and 
       answers: { ...first.answers, phone: "different phone" },
     }),
     statusError(409),
+  );
+});
+
+test("Unverified existing Medics can request review, receive feedback and resubmit without gaining eligibility", async () => {
+  const org = await manualRosterActor("manual-organizer", "organizer");
+  const member = await manualRosterActor("legacy", "volunteer");
+  const userId = member.id;
+  await env.DB.prepare(
+    `UPDATE profile SET teams='["medic"]',medical_certifications='["other"]',medical_certification_issued='2024-01-01',training_experience='Lifetime course' WHERE user_id=?`,
+  )
+    .bind(userId)
+    .run();
+  const state = async () => (await medicDetails(env.DB, userId)).state;
+  const request = async () =>
+    reviewMedic(env.DB, member, {
+      userId,
+      ...(await state()),
+      decision: "pending",
+    });
+  assert.equal((await state()).active, 0);
+  await request();
+  await assert.rejects(request(), statusError(409));
+  await reviewMedic(env.DB, org, {
+    userId,
+    ...(await state()),
+    decision: "revise",
+    feedback: "Clarify qualification",
+  });
+  assert.equal((await state()).active, 0);
+  await request();
+  await reviewMedic(env.DB, org, {
+    userId,
+    ...(await state()),
+    decision: "verified",
+  });
+  assert.equal((await state()).active, 1);
+  assert.equal((await state()).expiry, null);
+});
+
+test("Medic approval requires an independent organizer, preserves early renewal coverage and audits decisions", async () => {
+  const org = await manualRosterActor("manual-organizer", "organizer");
+  const dev = await manualRosterActor("dev-reviewer", "organizer");
+  await env.DB.prepare("UPDATE user SET developer_label=1 WHERE id=?")
+    .bind(dev.id)
+    .run();
+  const actor = await draftActor("initial-medic");
+  const id = actor.id;
+  const baseline = {
+    ...completeAnswers(),
+    teams: ["outreach", "medic"],
+    certifications: ["nurse"],
+    certificationIssued: "2024-01-01",
+    certificationExpiry: "2035-01-01",
+  };
+  await saveProfile(env.DB, id, { ...baseline, codeOfConductAccepted: true });
+  await env.DB.prepare(
+    "UPDATE profile SET naloxone_completed_at=1 WHERE user_id=?",
+  )
+    .bind(id)
+    .run();
+  const details = () => medicDetails(env.DB, id);
+  const version = (await env.DB.prepare(
+    "SELECT updated_at FROM volunteer_status WHERE user_id=?",
+  )
+    .bind(id)
+    .first<number>("updated_at"))!;
+  const input = {
+    userId: id,
+    active: true,
+    applicationApproved: true,
+    patrolApproved: false,
+    version,
+    notify: true,
+  };
+  await assert.rejects(
+    setVolunteerStatus(env.DB, org, input),
+    statusError(400),
+  );
+  const approve = { ...input, medicVersion: (await details()).state.version };
+  await assert.rejects(
+    setVolunteerStatus(env.DB, dev, approve),
+    statusError(409),
+  );
+  await setVolunteerStatus(env.DB, org, approve);
+  const old = (await details()).state;
+  assert.equal(old.active, 1);
+  const renewal = {
+    ...baseline,
+    certificationIssued: "2025-01-01",
+    certificationExpiry: "2037-01-01",
+  };
+  await saveProfile(env.DB, id, renewal, { actor, baseline, intent: "edit" });
+  const next = (await details()).state;
+  assert.equal(next.expiry, "2035-01-01");
+  assert.equal(next.active, 1);
+  assert.deepEqual(
+    (await pendingMedics(env.DB, org)).map((x) => x.id),
+    [id],
+  );
+  assert.equal((await pendingMedics(env.DB, dev)).length, 0);
+  const decide = {
+    userId: id,
+    version: next.version,
+    previous: next.previous,
+    decision: "verified" as const,
+  };
+  await assert.rejects(reviewMedic(env.DB, dev, decide), statusError(403));
+  await reviewMedic(env.DB, org, {
+    ...decide,
+    decision: "declined",
+    feedback: "Check date",
+  });
+  assert.equal((await details()).state.expiry, "2035-01-01");
+  await assert.rejects(reviewMedic(env.DB, org, decide), statusError(409));
+  await saveProfile(
+    env.DB,
+    id,
+    { ...renewal, certificationExpiry: "2036-01-01" },
+    { actor, baseline: renewal, intent: "edit" },
+  );
+  const current = async () => {
+    const { version, previous } = (await details()).state;
+    return { version, previous, userId: id };
+  };
+  await reviewMedic(env.DB, org, {
+    ...(await current()),
+    decision: "verified",
+  });
+  assert.equal((await details()).state.expiry, "2036-01-01");
+  await assert.rejects(
+    reviewMedic(env.DB, org, { ...(await current()), decision: "revoked" }),
+    statusError(400),
+  );
+  await reviewMedic(env.DB, org, {
+    ...(await current()),
+    decision: "revoked",
+    feedback: "No longer active",
+  });
+  const after = await details();
+  assert.equal(after.state.active, 0);
+  assert.equal(after.history[0].feedback, "No longer active");
+  assert.equal(
+    (await storedActor(env, id, actor.sessionId))?.applicationApproved,
+    true,
+  );
+  assert.equal(
+    await env.DB.prepare(
+      "SELECT count(*) n FROM event_notification WHERE user_id=?",
+    )
+      .bind(id)
+      .first("n"),
+    4,
+  );
+  assert.equal(
+    await env.DB.prepare(
+      "SELECT count(*) n FROM audit_log WHERE subject_id=? AND action='medic_reviewed'",
+    )
+      .bind(id)
+      .first("n"),
+    3,
   );
 });
 

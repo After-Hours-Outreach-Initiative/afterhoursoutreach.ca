@@ -1015,6 +1015,9 @@ onPageLoad((page) => {
             version: Number(v.get("version")),
             active: v.has("active"),
             applicationApproved: v.has("applicationApproved"),
+            ...(v.has("medicVersion")
+              ? { medicVersion: Number(v.get("medicVersion")) }
+              : {}),
             patrolApproved: v.has("patrolApproved"),
             ...(v.has("reason") ? { reason: str(v, "reason") } : {}),
           },

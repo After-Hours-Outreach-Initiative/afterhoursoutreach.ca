@@ -670,14 +670,25 @@ export function initAccountFormChanges(element: HTMLFormElement) {
     },
     markSaved(submitted: FormData, latest?: ApplicationAnswers) {
       if (!latest) return;
-      if (
-        !latest.teams.includes("medic") ||
-        (latest.certificationIssued &&
-          (!latest.certificationExpiry ||
-            latest.certificationExpiry >=
-              vancouverInput(Date.now()).slice(0, 10)))
-      )
-        document.querySelector("[data-medic-update]")?.remove();
+      const notice = document.querySelector("[data-medic-update]");
+      if (!latest.teams.includes("medic")) notice?.remove();
+      else if (
+        !baseline.teams.includes("medic") ||
+        latest.certificationIssued !== baseline.certificationIssued ||
+        latest.certificationExpiry !== baseline.certificationExpiry ||
+        latest.certifications[0] !== baseline.certifications[0] ||
+        (latest.certifications.includes("other") &&
+          latest.experience !== baseline.experience)
+      ) {
+        const message = notice ?? document.createElement("p");
+        if (!notice) {
+          message.className = "volunteer-notice";
+          message.setAttribute("data-medic-update", "");
+          element.insertAdjacentElement("beforebegin", message);
+        }
+        message.textContent =
+          "Credential submitted for organizer verification. Any current approval continues until expiry or a new approval.";
+      }
       const merged = mergeAnswers(
         asAnswers(submitted, submittedDates.get(submitted)),
         asAnswers(values(), readDateInputs(element)),

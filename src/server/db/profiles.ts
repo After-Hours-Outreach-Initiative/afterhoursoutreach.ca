@@ -1,3 +1,4 @@
+import { snapshot } from "./medic-review";
 import {
   vancouverInput,
   vancouverInstant,
@@ -842,6 +843,23 @@ export async function saveProfile(
               ...permissions,
               ...draftParams,
             );
+    const wasMedic = old?.teams.includes("medic");
+    const wantsMedic = answers.teams.includes("medic");
+    const reviewChange =
+      old &&
+      !revision &&
+      (wasMedic !== wantsMedic ||
+        (wantsMedic &&
+          changedFields.some(
+            (key) =>
+              [
+                "certifications",
+                "certificationIssued",
+                "certificationExpiry",
+              ].includes(key) ||
+              (key === "experience" &&
+                answers.certifications.includes("other")),
+          )));
     const operationId = crypto.randomUUID();
     // changes() refers to the immediately preceding profile write. The audit ID
     // then gates every other effect, so losing CAS/insert attempts do nothing.
@@ -906,6 +924,23 @@ export async function saveProfile(
             writeGuard,
             submission,
           }) ?? [])
+        : []),
+      ...(reviewChange
+        ? [
+            binding
+              .prepare(
+                `${snapshot} AND ${writeGuard} AND EXISTS(SELECT 1 FROM volunteer_status WHERE user_id=p.user_id AND registration_approved=1)`,
+              )
+              .bind(
+                operationId,
+                userId,
+                wantsMedic ? "pending" : "withdrawn",
+                null,
+                now.getTime(),
+                userId,
+                operationId,
+              ),
+          ]
         : []),
       ...(!existing
         ? (options.firstSubmissionStatements?.({

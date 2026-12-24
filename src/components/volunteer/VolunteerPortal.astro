@@ -1,4 +1,5 @@
 ---
+import MedicReview from "./MedicReview.astro";
 import { env } from "cloudflare:workers";
 import {
   accountContext,
@@ -181,9 +182,7 @@ const destinations = events.filter(
       </h1>
     )}
   </Fragment>
-  {actor.medicUpdateRequired && !viewer && (
-    <p class="volunteer-notice mb-4" role="status">Your Medic status is paused. <a class="underline" href="/volunteer/account#account-profile-team-interests">Update your credential in Team interests</a> to restore it. Your outreach access is unchanged.</p>
-  )}
+  {actor.medicUpdateRequired!==undefined && !viewer && <MedicReview userId={actor.id} owner dashboard />}
   <div
     data-event-browser
     data-event-view={manage ? "manage" : "volunteer"}

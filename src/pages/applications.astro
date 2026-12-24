@@ -1,4 +1,6 @@
 ---
+import {pendingMedics} from "@/server/db/medic-review";
+let requests:Awaited<ReturnType<typeof pendingMedics>>=[];
 import AccountLayout from "@/components/volunteer/AccountLayout.astro";
 import VolunteerDirectory from "@/components/volunteer/VolunteerDirectory.astro";
 import { env } from "cloudflare:workers";
@@ -50,6 +52,7 @@ try {
     if (error instanceof RequestError) lock = error.message;
     else throw error;
   }
+  if(!lock)requests=await pendingMedics(env.DB,actor);
   if (!lock)
     applications = await listApplications(
       env.DB,
@@ -77,6 +80,8 @@ try {
   greetingName={accountGreeting}
   email={accountEmail}
 >
+  {requests.length>0 && <section class="volunteer-notice mb-6"><h2 class="text-xl font-semibold">Medic verification requests ({requests.length})</h2>
+  <ul>{requests.map(person=><li class="mt-2"><a class="underline" href={`/volunteers/${encodeURIComponent(person.id)}#medic-review`}>{person.name} · Review certification</a></li>)}</ul></section>}
   {lock ? (
     <p class="volunteer-notice">
       {lock} <a href="/volunteer/account">Your account</a>

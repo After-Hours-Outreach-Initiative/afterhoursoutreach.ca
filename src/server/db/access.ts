@@ -83,11 +83,8 @@ async function actorFor(
         preferred_name: true,
         registered_at: true,
         teams: true,
-        medical_certification_issued: true,
-        medical_certification_until: true,
-        medical_certification_expiry: true,
-        medical_certifications: true,
-        training_experience: true,
+        medic_verified_until: true,
+        medic_review_id: true,
         naloxone_completed_at: true,
       },
     }),
@@ -104,14 +101,12 @@ async function actorFor(
     role: person.role,
     twoFactorEnabled: person.twoFactorEnabled,
     twoFactorVerified: session.twoFactorVerified,
-    ...(application?.teams.includes("medic") &&
-    (!application.medical_certification_issued ||
-      !(application.medical_certification_until != null
-        ? application.medical_certification_until > Date.now()
-        : !application.medical_certification_expiry &&
-          application.medical_certifications[0] === "other" &&
-          application.training_experience.trim()))
-      ? { medicUpdateRequired: true as const }
+    ...(application?.teams.includes("medic") && status?.registration_approved
+      ? {
+          medicUpdateRequired:
+            (application.medic_verified_until ?? 0) <= Date.now(),
+          medicReviewId: application.medic_review_id,
+        }
       : {}),
     applicationSubmitted: Boolean(application),
     applicationComplete: isApplicationComplete({

@@ -294,7 +294,7 @@ test("medic and new volunteer reservations are exclusive, dynamic and freed by c
   const general = capacityPeople("general", 3, true);
   for (const id of [...medics, ...newbies])
     db.prepare(
-      "UPDATE profile SET teams='[\"medic\"]',medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
+      "UPDATE profile SET teams='[\"medic\"]',medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
     ).run(id);
   // Completed attendance does not approve these medic-team volunteers for patrols.
   for (const id of newbies.slice(0, 2)) signUp(id, "orientation", id);
@@ -343,7 +343,7 @@ test("medic team alone without patrol approval cannot fill a medic reservation",
   const medics = capacityPeople("medic", 2, true);
   for (const id of medics)
     db.prepare(
-      "UPDATE profile SET teams='[\"medic\"]',medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
+      "UPDATE profile SET teams='[\"medic\"]',medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
     ).run(id);
   signUp("alice", "orientation", "alice");
   signUp("bob", "orientation", "bob");
@@ -443,7 +443,7 @@ test("orientation patrol reserves two total-capacity places without requiring tw
   const approved = capacityPeople("approved", 7, true);
   for (const id of approved.slice(0, 2))
     db.prepare(
-      "UPDATE profile SET teams='[\"medic\"]',medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
+      "UPDATE profile SET teams='[\"medic\"]',medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
     ).run(id);
   for (const id of approved.slice(0, 6)) signUp(id, "patrol", id);
   assert.throws(
@@ -528,7 +528,7 @@ test("orientation toggles and capacity edits reject incompatible bookings", () =
   const approved = capacityPeople("approved", 7, true);
   for (const id of approved.slice(0, 2))
     db.prepare(
-      "UPDATE profile SET teams='[\"medic\"]',medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
+      "UPDATE profile SET teams='[\"medic\"]',medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
     ).run(id);
   for (const id of approved) signUp(id, "patrol", id);
   assert.throws(
@@ -615,7 +615,7 @@ test("last spot cannot be overbooked, including by reactivation or moving", () =
   const medics = capacityPeople("medic", 2, true);
   for (const id of medics) {
     db.prepare(
-      "UPDATE profile SET teams='[\"medic\"]',medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
+      "UPDATE profile SET teams='[\"medic\"]',medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='[\"other\"]',training_experience='Lifetime training' WHERE user_id=?",
     ).run(id);
     signUp(id, "orientation", id);
   }

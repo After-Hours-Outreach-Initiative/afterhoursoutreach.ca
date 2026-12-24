@@ -67,7 +67,7 @@ async function person(id = "alice", organizer = false): Promise<Actor> {
     .bind(id, id)
     .run();
   await env.DB.prepare(
-    `UPDATE profile SET medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE user_id=?`,
+    `UPDATE profile SET medic_verified_until=8640000000000000,medical_certification_issued='2024-01-01',medical_certifications='["other"]',training_experience='Lifetime training' WHERE user_id=?`,
   )
     .bind(id)
     .run();
@@ -641,6 +641,7 @@ test("approval requires Naloxone but not Discord while linking is paused; legacy
   const input = {
     userId: actor.id,
     version: 0,
+    medicVersion: 0,
     active: true,
     applicationApproved: true,
     patrolApproved: false,

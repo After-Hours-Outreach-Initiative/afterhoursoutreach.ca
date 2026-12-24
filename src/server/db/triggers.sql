@@ -56,9 +56,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND p.medical_certification_issued IS NOT NULL AND json_array_length(p.medical_certifications)=1
-          AND (p.medical_certification_until > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))
-            OR (p.medical_certification_expiry IS NULL AND json_extract(p.medical_certifications,'$[0]')='other' AND length(trim(p.training_experience))>0))) END), 0) AS medics,
+          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed'
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -176,9 +174,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND p.medical_certification_issued IS NOT NULL AND json_array_length(p.medical_certifications)=1
-          AND (p.medical_certification_until > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))
-            OR (p.medical_certification_expiry IS NULL AND json_extract(p.medical_certifications,'$[0]')='other' AND length(trim(p.training_experience))>0))) END), 0) AS medics,
+          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed' AND id != OLD.id
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -208,9 +204,7 @@ BEGIN
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_medic = 1 AND s.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = s.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND p.medical_certification_issued IS NOT NULL AND json_array_length(p.medical_certifications)=1
-          AND (p.medical_certification_until > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))
-            OR (p.medical_certification_expiry IS NULL AND json_extract(p.medical_certifications,'$[0]')='other' AND length(trim(p.training_experience))>0))) END), 0) AS medics,
+          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM signup s WHERE s.event_id = NEW.event_id AND s.status = 'confirmed'
   ) counts
@@ -229,9 +223,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND p.medical_certification_issued IS NOT NULL AND json_array_length(p.medical_certifications)=1
-          AND (p.medical_certification_until > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))
-            OR (p.medical_certification_expiry IS NULL AND json_extract(p.medical_certifications,'$[0]')='other' AND length(trim(p.training_experience))>0))) END), 0) AS medics,
+          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed'
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -251,9 +243,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND p.medical_certification_issued IS NOT NULL AND json_array_length(p.medical_certifications)=1
-          AND (p.medical_certification_until > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))
-            OR (p.medical_certification_expiry IS NULL AND json_extract(p.medical_certifications,'$[0]')='other' AND length(trim(p.training_experience))>0))) END), 0) AS medics,
+          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed' AND id != OLD.id
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -359,9 +349,7 @@ BEGIN
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_medic = 1 AND s.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = s.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND p.medical_certification_issued IS NOT NULL AND json_array_length(p.medical_certifications)=1
-          AND (p.medical_certification_until > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), NEW.starts_at)
-            OR (p.medical_certification_expiry IS NULL AND json_extract(p.medical_certifications,'$[0]')='other' AND length(trim(p.training_experience))>0))) END), 0) AS medics,
+          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), NEW.starts_at)) END), 0) AS medics,
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM signup s WHERE s.event_id = OLD.id AND s.status = 'confirmed'
   ) counts
@@ -500,7 +488,7 @@ BEGIN
   UPDATE discord_link SET version=version+1, next_attempt_at=0 WHERE user_id=NEW.id;
 END;
 --> statement-breakpoint
-CREATE TRIGGER discord_team_changed AFTER UPDATE OF teams, medical_certification_issued, medical_certification_until ON profile
+CREATE TRIGGER discord_team_changed AFTER UPDATE OF teams, medic_verified_until ON profile
 BEGIN
   UPDATE discord_link SET version=version+1, next_attempt_at=0 WHERE user_id=NEW.user_id;
 END;
@@ -568,4 +556,14 @@ CREATE TRIGGER deleted_account_no_reactivation BEFORE UPDATE OF active ON volunt
 WHEN NEW.active=1 AND EXISTS (SELECT 1 FROM user WHERE id=NEW.user_id AND deleted_at IS NOT NULL)
 BEGIN
   SELECT RAISE(ABORT, 'account_deleted');
+END;
+--> statement-breakpoint
+CREATE TRIGGER record_medic_decision AFTER INSERT ON medic_review
+BEGIN
+  UPDATE profile SET medic_review_id=NEW.id,
+    medic_verified_until=CASE WHEN NEW.decision='verified' THEN coalesce(medical_certification_until,8640000000000000)
+      WHEN NEW.decision IN ('withdrawn','revoked') THEN NULL ELSE medic_verified_until END,
+    medic_verified_expiry=CASE WHEN NEW.decision='verified' THEN NEW.expiry
+      WHEN NEW.decision IN ('withdrawn','revoked') THEN NULL ELSE medic_verified_expiry END
+  WHERE user_id=NEW.user_id;
 END;

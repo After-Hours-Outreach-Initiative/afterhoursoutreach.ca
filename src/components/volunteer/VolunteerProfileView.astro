@@ -1,4 +1,5 @@
 ---
+import MedicReview from "./MedicReview.astro";
 import type {
   viewVolunteerProfile,
   VolunteerRow,
@@ -58,6 +59,7 @@ const contents = [
   </div>
   <PageContents entries={contents} heading="Sections" idleHeading="Sections" />
   <div data-volunteer-profile-body>
+    {Boolean(person.applicationApproved) && profile.canVerifyMedic && <MedicReview userId={person.id} />}
     <PatrolApproval
       {person}
       {orientation}

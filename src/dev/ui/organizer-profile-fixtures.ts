@@ -440,6 +440,8 @@ export function createProfileFixture(
       twoFactorEnabled: Number(Boolean(scenario.organizer)),
     },
     profile: {
+      profileVersion: 0,
+      canVerifyMedic: true,
       answers,
       email,
       submittedAt: new Date(timestamp).toISOString(),
