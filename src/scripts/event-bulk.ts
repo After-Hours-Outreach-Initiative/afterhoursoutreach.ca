@@ -12,7 +12,6 @@ const numberFields = [
   "minMedicSpots",
   "minNewVolunteerSpots",
   "maxNewVolunteers",
-  "unregisterMinutes",
 ];
 const booleanFields = ["includesOrientation", "publicVisibility"];
 const fields = [

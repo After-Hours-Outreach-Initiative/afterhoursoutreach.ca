@@ -45,7 +45,7 @@ import {
   withEventSettings,
 } from "./event-settings";
 import type { EventLimits } from "../../data/event-limits";
-import { eventUnregisterDeadline } from "../../data/event-unregistration";
+import { signupDeadline } from "../../data/event-unregistration";
 import {
   patrolEnd,
   vancouverInput,
@@ -439,7 +439,7 @@ export async function addEventVolunteers(
 
 /** Only starts within the last Vancouver calendar day can still be running.
  * Resolve wall times with the same timezone rules as the editor, before the
- * separate current/history limits. Signup eligibility still uses starts_at.
+ * separate current/history limits. Self-service signups have a separate, shorter window.
  */
 async function runningPatrolIds(db: Env["DB"], now: number) {
   const { results } = await db
@@ -1228,10 +1228,17 @@ export async function changeSignup(
   requireVolunteer(actor);
   if (action === "join") await ensurePatrolOccurrences(db);
   const event = await findEvent(db, eventId);
-  if (action === "join" && event.startsAt <= Date.now())
-    throw new RequestError(409, "Registration closes when the event starts.");
-  if (action === "cancel" && eventUnregisterDeadline(event) <= Date.now())
-    throw new RequestError(409, "Unregistering has closed for this event.");
+  const deadline = signupDeadline(event);
+  if (deadline <= Date.now())
+    throw new RequestError(
+      409,
+      action === "join"
+        ? "Registration has closed for this event."
+        : "Unregistering has closed for this event.",
+    );
+  // Guard the Vancouver end time against concurrent edits and crossing the deadline during this write.
+  const windowSql = `e.starts_at=? AND e.end_time=? AND e.cancelled_at IS NULL AND ?>${nowMsSql}`;
+  const windowArgs = [event.startsAt, event.endTime ?? "00:00", deadline];
   const operation = crypto.randomUUID();
   const now = Date.now();
   try {
@@ -1241,7 +1248,7 @@ export async function changeSignup(
           .prepare(
             `INSERT INTO signup (id, event_id, user_id, status, created_at, updated_at)
             SELECT ?, ?, ?, 'confirmed', ?, ?
-            WHERE ${writePermission()}`,
+            FROM event e WHERE e.id=? AND ${windowSql} AND ${writePermission()}`,
           )
           .bind(
             crypto.randomUUID(),
@@ -1249,6 +1256,8 @@ export async function changeSignup(
             actor.id,
             now,
             now,
+            eventId,
+            ...windowArgs,
             ...permissionValues(actor),
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_joined"),
@@ -1268,11 +1277,17 @@ export async function changeSignup(
               AND EXISTS(
                 SELECT 1 FROM event e
                 WHERE e.id = signup.event_id
-                  AND e.starts_at + e.unregister_minutes * 60000 > ${nowMsSql}
+                  AND ${windowSql}
               )
               AND ${writePermission()}`,
           )
-          .bind(now, eventId, actor.id, ...permissionValues(actor)),
+          .bind(
+            now,
+            eventId,
+            actor.id,
+            ...windowArgs,
+            ...permissionValues(actor),
+          ),
         eventAudit(db, operation, eventId, actor.id, "signup_cancelled"),
         queuePatrolActivity(db, operation),
       ]);

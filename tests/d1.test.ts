@@ -615,7 +615,7 @@ test("concurrent manual and account signups cannot take each other's reserved ca
   );
 });
 
-test("volunteers can unregister until the event's unregister window closes", async () => {
+test("the same thirty-minute window applies to registration and withdrawal, capped by the patrol end", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("window-volunteer", "volunteer");
   for (const id of ["window-open", "window-closed"]) {
@@ -628,11 +628,27 @@ test("volunteers can unregister until the event's unregister window closes", asy
     await changeSignup(env.DB, volunteer, id, "join");
   }
   await env.DB.prepare(
-    "UPDATE event SET starts_at=? - CASE id WHEN 'window-open' THEN 600000 ELSE 2400000 END WHERE id IN ('window-open','window-closed')",
+    "UPDATE event SET end_time=?,starts_at=? - CASE id WHEN 'window-open' THEN 600000 ELSE 1800000 END WHERE id IN ('window-open','window-closed')",
   )
-    .bind(Date.now())
+    .bind(vancouverInput(Date.now() + 3600000).slice(11), Date.now())
     .run();
   await changeSignup(env.DB, volunteer, "window-open", "cancel");
+  await changeSignup(env.DB, volunteer, "window-open", "join");
+  await assert.rejects(
+    changeSignup(env.DB, organizer, "window-closed", "join"),
+    statusError(409),
+  );
+  await env.DB.prepare("UPDATE event SET end_time=? WHERE id='window-open'")
+    .bind(vancouverInput(Date.now() - 60000).slice(11))
+    .run();
+  await assert.rejects(
+    changeSignup(env.DB, volunteer, "window-open", "cancel"),
+    statusError(409),
+  );
+  await assert.rejects(
+    changeSignup(env.DB, organizer, "window-open", "join"),
+    statusError(409),
+  );
   await assert.rejects(
     changeSignup(env.DB, volunteer, "window-closed", "cancel"),
     { status: 409, message: "Unregistering has closed for this event." },

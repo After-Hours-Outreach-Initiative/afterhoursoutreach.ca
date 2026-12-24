@@ -5,7 +5,6 @@ import FieldGroup from "./FieldGroup.astro";
 import StepperField from "./StepperField.astro";
 import RecurringIcon from "@/components/icons/RecurringIcon.astro";
 import CloseIcon from "@/components/icons/CloseIcon.svg";
-import { maxUnregisterMinutes } from "@/data/event-unregistration";
 ---
 
 <div
@@ -214,24 +213,6 @@ import { maxUnregisterMinutes } from "@/data/event-unregistration";
           </div>
         </FieldGroup>
         <FieldGroup id="bulk-registration-group" heading="Registration">
-          <div class="volunteer-field">
-            <label for="bulk-unregisterMinutes">
-              Unregister until (minutes after start)
-            </label>
-            <input
-              id="bulk-unregisterMinutes"
-              name="unregisterMinutes"
-              type="number"
-              min="0"
-              max={maxUnregisterMinutes}
-              step="1"
-              aria-describedby="error-bulk-unregisterMinutes"
-            />
-            <FieldError
-              field="bulk-unregisterMinutes"
-              message={`Enter a whole number from 0 to ${maxUnregisterMinutes}.`}
-            />
-          </div>
           <fieldset class="volunteer-state-field volunteer-wide">
             <legend>Public visibility</legend>
             <div class="volunteer-state-selector">

@@ -15,7 +15,7 @@ import {
   formatEventTime,
   vancouverInput,
 } from "@/data/event-time";
-import { eventUnregisterDeadline } from "@/data/event-unregistration";
+import { signupDeadline } from "@/data/event-unregistration";
 import PatrolActivity from "../PatrolActivity.astro";
 import KitCount from "./KitCount.astro";
 import EventEditor from "./EventEditor.astro";
@@ -55,16 +55,18 @@ const now = Date.now();
 const future = event.startsAt > now;
 const endsAt = patrolEnd(event);
 const cadence = seriesCadence(event);
+const deadline = signupDeadline(event);
+const withinWindow = now < deadline;
 const unregisterOpen =
   Boolean(event.signedUp) &&
   !event.cancelledAt &&
-  eventUnregisterDeadline(event) > Date.now();
+  withinWindow;
 const registrationOpen =
-  future &&
+  withinWindow &&
   Boolean(event.open) &&
   !event.hidden &&
   !event.cancelledAt &&
-  Boolean(event.inSignupWindow);
+  (!future || Boolean(event.inSignupWindow));
 const canAddAttendee =
   organizer &&
   !event.cancelledAt &&
@@ -128,7 +130,6 @@ const blocked =
                 minMedicSpots: String(event.minMedicSpots),
                 minNewVolunteerSpots: String(event.minNewVolunteerSpots),
                 maxNewVolunteers: String(event.maxNewVolunteers),
-                unregisterMinutes: String(event.unregisterMinutes),
                 includesOrientation: String(Boolean(event.includesOrientation)),
                 publicVisibility: String(Boolean(event.open && !event.hidden)),
               })}
@@ -179,8 +180,11 @@ const blocked =
           event.meetingPoint
         )}
       </p>
+      {!future && endsAt > now && !event.cancelledAt && (
+        <p>{withinWindow ? (registrationOpen ? "Registration and withdrawal close at " : "Withdrawal closes at ") + formatEventTime(deadline) : "Registration and withdrawal closed"}</p>
+      )}
       <p data-event-availability aria-live="polite" aria-atomic="true">
-        {!future ? (
+        {!withinWindow ? (
           <>
             {event.signedUp ? "You registered · " : ""}
             {event.confirmed}{" "}
@@ -206,7 +210,7 @@ const blocked =
           `${Math.max(0, event.spots - event.confirmed)} of ${event.spots} spots remaining`
         )}
       </p>
-      {future &&
+      {withinWindow &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&
         !event.hidden &&
@@ -221,7 +225,7 @@ const blocked =
           <button class="btn btn-red" type="button" disabled data-preview>
             Unregister
           </button>
-        ) : future && !event.signedUp && !blocked ? (
+        ) : registrationOpen && !event.signedUp && !blocked ? (
           <button class="btn btn-green" type="button" disabled data-preview>
             Register
           </button>
@@ -240,7 +244,7 @@ const blocked =
           </button>
           <p data-form-message role="status" hidden />
         </form>
-      ) : future && !event.signedUp && !blocked ? (
+      ) : registrationOpen && !event.signedUp && !blocked ? (
         <form data-live-signup action="/api/v1/events/action" method="post">
           <input name="id" type="hidden" value={event.id} />
           <input name="action" type="hidden" value="join" />

@@ -6,10 +6,6 @@ import {
   minimumEventSpots,
   orientationNeededMessage,
 } from "@/data/event-limits";
-import {
-  defaultUnregisterMinutes,
-  maxUnregisterMinutes,
-} from "@/data/event-unregistration";
 import FieldError from "@/components/FieldError.astro";
 import FieldGroup from "./FieldGroup.astro";
 import StepperField from "./StepperField.astro";
@@ -265,29 +261,7 @@ const publicVisibility = settings
   </div>
 </FieldGroup>
 <FieldGroup id={`${id}-registration-group`} heading="Registration">
-  <div class="volunteer-field">
-    <label for={`${id}-unregisterMinutes`}>
-      Unregister until (minutes after start)
-    </label>
-    <input
-      id={`${id}-unregisterMinutes`}
-      name="unregisterMinutes"
-      type="number"
-      min="0"
-      max={maxUnregisterMinutes}
-      step="1"
-      required
-      value={settings?.unregisterMinutes ?? defaultUnregisterMinutes}
-      aria-describedby={`${id}-unregisterMinutes-help error-${id}-unregisterMinutes`}
-    />
-    <p class="volunteer-help" id={`${id}-unregisterMinutes-help`}>
-      Volunteers can unregister until this many minutes after the event starts.
-    </p>
-    <FieldError
-      field={`${id}-unregisterMinutes`}
-      message={`Enter a whole number from 0 to ${maxUnregisterMinutes}.`}
-    />
-  </div>
+  <p class="volunteer-help volunteer-wide">Registration and withdrawal close 30 minutes after the patrol starts or when it ends, whichever comes first.</p>
   <fieldset class="volunteer-state-field volunteer-wide">
     <legend>Public visibility</legend>
     <div class="volunteer-state-selector">

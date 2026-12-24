@@ -203,16 +203,35 @@ test("sign-in, application and active status are required", () => {
   );
 });
 
-test("full, closed, started and invalid-date events reject signups", () => {
+test("full, closed, timed-out and invalid-date events reject signups", () => {
   assert.match(signupBlockReason(volunteer, event, 8, now)!, /full/);
   assert.match(
     signupBlockReason(volunteer, { ...event, open: false }, 0, now)!,
     /closed/,
   );
-  for (const startsAt of [now, new Date(0), new Date("invalid")]) {
+  for (const elapsed of [0, 1799999]) {
+    assert.equal(
+      signupBlockReason(
+        volunteer,
+        {
+          ...event,
+          includesOrientation: true,
+          startsAt: new Date(now.getTime() - elapsed),
+        },
+        0,
+        now,
+      ),
+      null,
+    );
+  }
+  for (const startsAt of [
+    new Date(now.getTime() - 1800000),
+    new Date(0),
+    new Date("invalid"),
+  ]) {
     assert.equal(
       signupBlockReason(volunteer, { ...event, startsAt }, 0, now)!,
-      "Registration closes when the event starts.",
+      "Registration has closed for this event.",
     );
   }
 });

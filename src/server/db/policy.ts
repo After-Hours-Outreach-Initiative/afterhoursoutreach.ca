@@ -1,3 +1,4 @@
+import { signupDeadline } from "../../data/event-unregistration";
 import { contactEmail } from "../../data/site";
 import {
   defaultEventLimits,
@@ -41,6 +42,7 @@ export interface SignupEvent extends Partial<EventLimits> {
   type?: "patrol" | "orientation";
   includesOrientation?: boolean | number;
   startsAt: Date;
+  endTime?: string;
   open: boolean;
   spots: number;
   newVolunteerConfirmed?: number;
@@ -144,8 +146,14 @@ export function eventSignupBlockReason(
   now = new Date(),
 ): string | null {
   if (!event.open) return "This event is closed.";
-  if (!Number.isFinite(event.startsAt.getTime()) || event.startsAt <= now)
-    return "Registration closes when the event starts.";
+  if (
+    !Number.isFinite(event.startsAt.getTime()) ||
+    signupDeadline({
+      startsAt: event.startsAt.getTime(),
+      endTime: event.endTime,
+    }) <= now.getTime()
+  )
+    return "Registration has closed for this event.";
   const includesOrientation = eventIncludesOrientation(event);
   if (!includesOrientation && !volunteer.patrolApproved)
     return "Organizer approval is required to register for patrols.";
