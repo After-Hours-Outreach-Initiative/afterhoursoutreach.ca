@@ -2292,7 +2292,7 @@ test("Medic selects one highest certification, expiry and conditional Other deta
   await expect(form.locator('[name="certificationExpiry"]')).toHaveValue(
     "2030-10-14",
   );
-  await expect(expiry).toHaveAttribute("required", "");
+  await expect(expiry).not.toHaveAttribute("required");
   await expect(experience).toHaveValue("Naloxone training");
   await submitLocalApplication(page);
   await expect(page).toHaveURL(/\/volunteer$/);
@@ -2326,6 +2326,15 @@ test("Medic selects one highest certification, expiry and conditional Other deta
   await expect(save).toBeDisabled();
   const submittedRequests = profileRequests.length;
   await expiry.fill("");
+  await expect(expiry).not.toHaveAttribute("required");
+  await expect(form.locator("[data-optional-expiry]")).toBeVisible();
+  await expect(expiry).toBeEditable();
+  expect(
+    await expiry.evaluate((input: HTMLInputElement) => input.checkValidity()),
+  ).toBe(true);
+  await nurse.check();
+  await expect(expiry).toHaveAttribute("required", "");
+  await expect(form.locator("[data-optional-expiry]")).toBeHidden();
   await save.click();
   await expect(expiry).toBeFocused();
   await expect(form.locator("[data-error=certificationExpiry]")).toBeVisible();
@@ -2342,7 +2351,7 @@ test("Medic selects one highest certification, expiry and conditional Other deta
   await expect(form.locator('[name="certificationExpiry"]')).toHaveValue(
     "2030-10-14",
   );
-  await expect(expiry).toHaveAttribute("required", "");
+  await expect(expiry).not.toHaveAttribute("required");
   await expect(save).toBeDisabled();
   await nurse.check();
   await expect(save).toBeEnabled();

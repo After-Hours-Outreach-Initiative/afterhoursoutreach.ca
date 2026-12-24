@@ -117,7 +117,6 @@ export function countWords(value: string): number {
 export const certificationQuestion =
   "Select the highest first-aid, medical, or health care certification or licence that you currently hold.";
 
-export const noExpiryCertification = "other-no-expiry";
 export const certificationOptions = [
   {
     value: "advanced-first-aid",
@@ -133,7 +132,6 @@ export const certificationOptions = [
     value: "nurse-practitioner-physician",
     label: "Respiratory Therapist (RT) / Nurse Practitioner (NP) / Physician",
   },
-  { value: noExpiryCertification, label: "Other (no expiry date)" },
   { value: "other", label: "Other" },
 ] as const;
 

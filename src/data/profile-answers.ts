@@ -1,6 +1,5 @@
 import {
   savedTeamOptions,
-  noExpiryCertification,
   certificationOptions,
   profileFormSections,
   trainingOptions,
@@ -53,10 +52,7 @@ export function profileAnswerRows(
       name: field.name,
       label: field.label,
       value: answers?.[field.name] ?? "",
-      hidden:
-        field.name === "certificationExpiry" &&
-        (!medic ||
-          answers?.certifications?.includes(noExpiryCertification) === true),
+      hidden: field.name === "certificationExpiry" && !medic,
       wide: "multiline" in field,
     }));
   if (section.key === "training-and-safety")
@@ -71,12 +67,7 @@ export function profileAnswerRows(
         name: "experience",
         label: "Other training and experience",
         value: answers?.experience ?? "",
-        hidden:
-          !medic ||
-          !(
-            answers?.certifications?.includes("other") ||
-            answers?.certifications?.includes(noExpiryCertification)
-          ),
+        hidden: !medic || !answers?.certifications?.includes("other"),
         wide: true,
       },
       ...rows,

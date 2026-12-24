@@ -2,7 +2,6 @@
 import {
   applicationFields,
   savedTeamOptions,
-  noExpiryCertification,
   certificationOptions,
   formatApplicationSubmittedTime,
   heardAboutUsOptions,
@@ -88,8 +87,7 @@ const rows: {
     )
     .filter(
       (field) =>
-        (medic || !["certificationExpiry", "experience"].includes(field.name)) &&
-        (field.name !== "certificationExpiry" || !answers.certifications.includes(noExpiryCertification)),
+        medic || !["certificationExpiry", "experience"].includes(field.name),
     )
     .filter(
       (field) =>

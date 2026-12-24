@@ -1,4 +1,3 @@
-import { noExpiryCertification } from "@/data/application";
 import {
   countWords,
   motivationMaxWords,
@@ -98,9 +97,6 @@ export function initMedicCertifications(
     ...section.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
   ];
   const other = section.querySelector<HTMLInputElement>('[value="other"]');
-  const permanent = section.querySelector<HTMLInputElement>(
-    `[value="${noExpiryCertification}"]`,
-  );
   const training = element.querySelector<HTMLElement>("[data-other-training]");
   const experience = training?.querySelector<HTMLTextAreaElement>("textarea");
   const expiry = element.querySelector<HTMLFieldSetElement>(
@@ -157,13 +153,19 @@ export function initMedicCertifications(
     // Retain checked answers in FormData and drafts without hidden validation.
     for (const field of fields) field.required = medic.checked;
     if (expiry) {
-      setDateInputActive(expiry, medic.checked && !permanent?.checked);
-      expiry.hidden = Boolean(permanent?.checked);
+      const optional = Boolean(other?.checked);
+      setDateInputActive(expiry, medic.checked, !optional);
+      const star = expiry.querySelector<HTMLElement>(".volunteer-required");
+      const note = expiry.querySelector<HTMLElement>("[data-optional-expiry]");
+      if (star) star.hidden = optional;
+      if (note) note.hidden = !optional;
+      // The enclosing reveal owns visibility while the date validator still
+      // deactivates required/custom validity synchronously on collapse.
+      expiry.hidden = false;
     }
     if (training && experience) {
-      const custom = Boolean(other?.checked || permanent?.checked);
-      const active = medic.checked && custom;
-      training.hidden = !custom;
+      const active = medic.checked && Boolean(other?.checked);
+      training.hidden = !other?.checked;
       experience.required = active;
       experience.readOnly = !active;
       experience.setCustomValidity(
