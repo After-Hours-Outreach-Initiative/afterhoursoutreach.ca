@@ -9,9 +9,18 @@ export const nowMsSql =
 export const applicationReadyForReviewSql =
   "(p.registered_at IS NOT NULL AND p.naloxone_completed_at IS NOT NULL)";
 
+// Preserve labels on historical revision requests.
+export const latestReviewSql = (
+  column: "decision" | "reapply_at",
+  user: "v.user_id" | "profile.user_id",
+) =>
+  `(SELECT r.${column} FROM application_review r WHERE r.user_id=${user} ORDER BY r.reviewed_at DESC LIMIT 1)`;
+export const revisionsRequestedSql = `(v.application_rejection_reason IS NOT NULL AND ${latestReviewSql("decision", "v.user_id")} IS 'revise')`;
+
 // Match applicationStatus: decisions take precedence over applicant milestones.
 export const applicationStatusSql = `CASE
   WHEN v.registration_approved = 1 THEN 'approved'
+  WHEN ${revisionsRequestedSql} THEN 'in-progress'
   WHEN coalesce(v.application_rejection_reason, '') <> '' THEN 'rejected'
   WHEN ${applicationReadyForReviewSql} THEN 'awaiting'
   ELSE 'in-progress' END`;

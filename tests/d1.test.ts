@@ -1,3 +1,7 @@
+import {
+  resubmissionNotificationStatements,
+  pendingSubmissionNotifications,
+} from "../src/server/db/submission-notifications";
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { vancouverInput, patrolEnd } from "../src/data/event-time";
@@ -4576,4 +4580,187 @@ test("only an organizer can record the first full view of this pending applicati
     (await loadApplicationProgress(env.DB, subject.id)).viewedAt,
     first,
   );
+});
+
+test("rejections allow immediate revision even with a legacy deadline and alert only the shared inbox", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const actor = await draftActor("review-cycle");
+  const answers = { ...completeAnswers(), codeOfConductAccepted: true };
+  await saveProfile(env.DB, actor.id, answers, { actor, intent: "submit" });
+  await env.DB.prepare(
+    "UPDATE profile SET naloxone_completed_at=1 WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .run();
+  const versions = async () =>
+    (await env.DB.prepare(
+      "SELECT p.updated_at AS profile,v.updated_at AS decision FROM profile p JOIN volunteer_status v ON v.user_id=p.user_id WHERE p.user_id=?",
+    )
+      .bind(actor.id)
+      .first<{ profile: number; decision: number }>())!;
+  const review = async (reason: string) =>
+    rejectApplication(env.DB, organizer, {
+      userId: actor.id,
+      version: (await versions()).decision,
+      reason,
+    });
+  await assert.rejects(review(" "), statusError(400));
+  await review("Tell us about your interests.");
+  const progress = await loadApplicationProgress(env.DB, actor.id);
+  assert.equal(progress.reviewDecision, "reject");
+  assert.equal(
+    (await listApplications(env.DB, organizer, "")).rows.find(
+      (r) => r.id === actor.id,
+    )?.status,
+    "rejected",
+  );
+  const bindings = { ...env, APP_ENV: "local" as const };
+  const options = {
+    actor,
+    intent: "resubmit" as const,
+    revision: await versions(),
+    resubmissionStatements: resubmissionNotificationStatements(bindings),
+  };
+  const updated = {
+    ...answers,
+    motivation: "I would love to bring my experience to the team.",
+  };
+  const saved = await saveProfile(env.DB, actor.id, updated, options);
+  await assert.rejects(
+    saveProfile(env.DB, actor.id, updated, options),
+    statusError(409),
+  );
+  const row = (await listApplications(env.DB, organizer, "")).rows.find(
+    (r) => r.id === actor.id,
+  )!;
+  assert.equal(row.resubmitted, 1);
+  assert.equal(row.status, "awaiting");
+  const alert = await env.DB.prepare(
+    "SELECT recipient,payload FROM application_submission_notification WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .first<{ recipient: string; payload: string }>();
+  assert.equal(alert?.recipient, "info@afterhoursoutreach.ca");
+  assert.deepEqual(JSON.parse(alert!.payload).to, [alert!.recipient]);
+  assert.ok(
+    JSON.parse(alert!.payload).text.includes("/applications/review-cycle"),
+  );
+  assert.equal(
+    (
+      await pendingSubmissionNotifications(
+        env.DB,
+        "local",
+        Date.now() + 5000,
+        10,
+        saved.operationId,
+      )
+    ).notifications.length,
+    1,
+  );
+  await review("We cannot offer a place at this time.");
+  const decision = await versions();
+  const denied = await loadApplicationProgress(env.DB, actor.id);
+  assert.equal(denied.reviewDecision, "reject");
+  const history = (await viewVolunteerProfile(env.DB, organizer, actor.id))!
+    .reviews;
+  assert.equal(history.length, 2);
+  assert.equal(history[0].submission?.answers.motivation, updated.motivation);
+  assert.equal(history[1].submission?.answers.motivation, answers.motivation);
+  assert.equal(history[1].feedback, "Tell us about your interests.");
+  const reapply = { ...options, revision: decision };
+  // Simulate a rejection written before the cooldown was removed.
+  await env.DB.prepare(
+    "UPDATE application_review SET reapply_at=reviewed_at+1209600000 WHERE user_id=? AND decision='reject'",
+  )
+    .bind(actor.id)
+    .run();
+  await saveProfile(env.DB, actor.id, answers, reapply);
+  assert.equal(
+    (await loadApplicationProgress(env.DB, actor.id)).reviewDecision,
+    undefined,
+  );
+  assert.equal(
+    await env.DB.prepare(
+      "SELECT count(*) n FROM application_submission_notification WHERE user_id=?",
+    )
+      .bind(actor.id)
+      .first("n"),
+    2,
+  );
+});
+
+test("a rejected applicant can resubmit once, retaining the original and returning to review", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const actor = await draftActor("revise-me");
+  const answers = { ...completeAnswers(), codeOfConductAccepted: true };
+  await saveProfile(env.DB, actor.id, answers, { actor, intent: "submit" });
+  const original = await loadSubmittedApplication(env.DB, actor.id);
+  const profile = await env.DB.prepare(
+    "SELECT updated_at FROM profile WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .first<number>("updated_at");
+  const decision = await env.DB.prepare(
+    "SELECT updated_at FROM volunteer_status WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .first<number>("updated_at");
+  const revision = { decision: decision!, profile: profile! };
+  const options = { actor, intent: "resubmit" as const, revision };
+  const updated = {
+    ...answers,
+    preferredName: "Updated applicant",
+    motivation: "I would love to bring my experience to the team.",
+  };
+  await assert.rejects(saveProfile(env.DB, actor.id, updated, options), {
+    status: 409,
+  });
+  await env.DB.prepare(
+    "UPDATE profile SET naloxone_completed_at=1 WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .run();
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET application_rejection_reason='Please revise',application_viewed_at=1 WHERE user_id=?",
+  )
+    .bind(actor.id)
+    .run();
+  await assert.rejects(
+    saveProfile(
+      env.DB,
+      actor.id,
+      { ...updated, codeOfConductAccepted: false },
+      options,
+    ),
+    { status: 400 },
+  );
+  const saved = await saveProfile(env.DB, actor.id, updated, options);
+  assert.equal(saved.firstSubmitted, false);
+  const progress = await loadApplicationProgress(env.DB, actor.id);
+  assert.equal(progress.applicationRejectionReason, null);
+  assert.equal(progress.viewedAt, undefined);
+  assert.equal(progress.naloxoneCompletedAt, 1);
+  assert.equal(progress.applicationApproved, false);
+  assert.equal(
+    (await loadSubmittedApplication(env.DB, actor.id))?.answers.motivation,
+    updated.motivation,
+  );
+  assert.equal(
+    (await viewVolunteerProfile(env.DB, organizer, actor.id))?.submission
+      ?.answers.preferredName,
+    updated.preferredName,
+  );
+  assert.deepEqual(
+    JSON.parse(
+      (await env.DB.prepare(
+        "SELECT submitted_application FROM profile WHERE user_id=?",
+      )
+        .bind(actor.id)
+        .first<string>("submitted_application"))!,
+    ),
+    original,
+  );
+  await assert.rejects(saveProfile(env.DB, actor.id, updated, options), {
+    status: 409,
+  });
 });

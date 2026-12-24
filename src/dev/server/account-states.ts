@@ -125,6 +125,7 @@ export async function resetAccountState(
     db.prepare("DELETE FROM event_notification WHERE user_id=?").bind(id),
     db.prepare("DELETE FROM signup WHERE user_id=?").bind(id),
     db.prepare("DELETE FROM audit_log WHERE subject_id=?").bind(id),
+    db.prepare("DELETE FROM application_review WHERE user_id=?").bind(id),
     db.prepare("DELETE FROM profile WHERE user_id=?").bind(id),
     db.prepare("DELETE FROM volunteer_status WHERE user_id=?").bind(id),
     db.prepare("DELETE FROM discord_requirement WHERE user_id=?").bind(id),

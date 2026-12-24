@@ -4,7 +4,11 @@ import type { VolunteerRow } from "@/server/db/volunteers";
 interface Props {
   person: VolunteerRow;
   decision:
-    "approve" | "reject" | "revoke" | "approve-patrol" | "revoke-patrol";
+    | "approve"
+    | "reject"
+    | "revoke"
+    | "approve-patrol"
+    | "revoke-patrol";
 }
 const { person, decision } = Astro.props;
 const id = `access-${decision}-${person.id}`;
@@ -18,7 +22,7 @@ const copy = {
   reject: {
     trigger: "Reject application",
     heading: "Reject application",
-    reason: "Reason for rejection",
+    reason: "Reason for rejection and feedback",
     submit: "Reject and send email",
   },
   revoke: {
@@ -48,7 +52,12 @@ const approval = decision.startsWith("approve");
 <access-decision data-decision={decision}>
   <div class="decision-surface">
     <button
-      class:list={["btn decision-trigger", approval ? "btn-green" : "btn-red"]}
+      class:list={[
+        "btn decision-trigger",
+        approval
+          ? "btn-green"
+          : "btn-red",
+      ]}
       type="button"
       aria-expanded="false"
       aria-controls={id}
@@ -61,7 +70,7 @@ const approval = decision.startsWith("approve");
     <form
       id={id}
       class="volunteer-form decision-form"
-      data-organizer-rejection={decision === "reject" ? "" : undefined}
+      data-organizer-rejection={!statusForm ? "" : undefined}
       data-organizer-status={statusForm ? "" : undefined}
       data-access-kind={
         statusForm ? (patrol ? "patrol" : "application") : undefined
@@ -112,6 +121,12 @@ const approval = decision.startsWith("approve");
       {decision === "approve-patrol" && (
         <input type="hidden" name="approvePatrols" value="true" />
       )}
+      {decision === "reject" && (
+        <p class="volunteer-help">
+          Your feedback appears in the applicant’s email and on their status page.
+          They can edit and resubmit immediately.
+        </p>
+      )}
       {copy.reason && (
         <label class="volunteer-field">
           {copy.reason}
@@ -137,7 +152,12 @@ const approval = decision.startsWith("approve");
           Cancel
         </button>
         <button
-          class:list={["btn", approval ? "btn-green" : "btn-red"]}
+          class:list={[
+            "btn",
+            approval
+              ? "btn-green"
+              : "btn-red",
+          ]}
           type="submit"
           data-loading-label="Sending…"
           data-volunteer-control

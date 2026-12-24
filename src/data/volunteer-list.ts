@@ -52,12 +52,15 @@ export function directoryRole(
 export function applicationStatus(person: {
   applicationApproved: number | boolean;
   applicationRejectionReason: string | null;
+  revisionRequested?: number;
   applicationReadyForReview: number | boolean;
 }): ApplicationStatus {
   return person.applicationApproved
     ? "approved"
     : person.applicationRejectionReason
-      ? "rejected"
+      ? person.revisionRequested
+        ? "in-progress"
+        : "rejected"
       : person.applicationReadyForReview
         ? "awaiting"
         : "in-progress";
@@ -111,6 +114,8 @@ export type VolunteerSortDirection = "asc" | "desc";
 
 /** Only directory/search fields are sent to the browser, never profile answers. */
 export interface DirectoryPerson {
+  resubmitted?: number;
+  revisionRequested?: number;
   id: string;
   name: string;
   searchName: string;

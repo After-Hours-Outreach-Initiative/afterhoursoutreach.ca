@@ -133,6 +133,18 @@ export function signInEmailContent(email: SignInEmailInput): EmailContent {
 
 // These messages are composed inside atomic SQL writes. Sharing their templates
 // keeps previews accurate without moving transactional reads into JS.
+export function resubmissionEmail(userId: string) {
+  return emailContent(
+    "Volunteer application resubmitted",
+    "A volunteer has resubmitted their application. It is ready for organizer review.",
+    {
+      label: "Review application",
+      textLabel: "Review application",
+      url: `https://afterhoursoutreach.ca/applications/${encodeURIComponent(userId)}`,
+    },
+  );
+}
+
 export const applicationSubmittedTemplate = emailContent(
   "New volunteer application from {{applicant}}",
   "Applicant: {{applicant}}",
@@ -335,9 +347,9 @@ export function applicationRejectedEmail(reason: string): EmailContent {
   return {
     ...emailContent(
       "Your volunteer application was not approved",
-      `Reason: ${reason}\n\nIf you have questions, contact ${contactEmail}.`,
+      `Reason: ${reason}\n\nYou can edit your answers and resubmit now.\n\nIf you have questions, contact ${contactEmail}.`,
     ),
-    action: { label: "View application", path: "/volunteer" },
+    action: { label: "Edit and resubmit", path: "/apply" },
   };
 }
 

@@ -10,6 +10,7 @@ import {
 import { personFullName } from "@/data/person-name";
 import { submittedApplicationSections } from "@/data/application";
 import OrganizerApplicationSteps from "./OrganizerApplicationSteps.astro";
+import ApplicationSummary from "./ApplicationSummary.astro";
 import AccessDecision from "./AccessDecision.astro";
 import PageContents from "./PageContents.astro";
 import PersonHeading from "./PersonHeading.astro";
@@ -74,12 +75,55 @@ const contents = [
           </div>
         </div>
       )}
-    {ready && !person.applicationApproved && !person.applicationRejectionReason && (
-      <p slot="view" class="mt-4 min-h-1 text-sm text-zinc-400" data-view-application={person.id} data-version={person.updatedAt}>
-        {progress.viewedAt != null && "Viewed by an organizer · " + new Date(progress.viewedAt).toLocaleDateString("en-CA",{timeZone:"America/Vancouver",dateStyle:"medium"})}
-      </p>
-    )}
+      {ready &&
+        !person.applicationApproved &&
+        !person.applicationRejectionReason && (
+          <p
+            slot="view"
+            class="mt-4 min-h-1 text-sm text-zinc-400"
+            data-view-application={person.id}
+            data-version={person.updatedAt}
+          >
+            {progress.viewedAt != null &&
+              "Viewed by an organizer · " +
+                new Date(progress.viewedAt).toLocaleDateString("en-CA", {
+                  timeZone: "America/Vancouver",
+                  dateStyle: "medium",
+                })}
+          </p>
+        )}
     </OrganizerApplicationSteps>
+    {profile.reviews?.length > 0 && (
+      <section class="mt-6" aria-label="Review history">
+        <h2>Review history</h2>
+        {profile.reviews.map((review, index) => (
+          <details class="mt-3 rounded-lg border border-zinc-700 p-4">
+            <summary class="cursor-pointer">
+              {review.decision === "revise"
+                ? "Revisions requested"
+                : "Application rejected"}
+              {" · "}
+              {new Date(review.reviewedAt).toLocaleString("en-CA", {
+                timeZone: "America/Vancouver",
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </summary>
+            <p class="mt-4 whitespace-pre-wrap">{review.feedback}</p>
+            {review.submission && (
+              <details class="mt-4">
+                <summary class="cursor-pointer">Answers at this review</summary>
+                <ApplicationSummary
+                  {...review.submission}
+                  idPrefix={`review-history-${index}`}
+                  hideEmptyMiddleNames
+                />
+              </details>
+            )}
+          </details>
+        ))}
+      </section>
+    )}
     {Boolean(person.applicationApproved) && (
       <a
         class="btn btn-outline mt-6"
@@ -91,12 +135,13 @@ const contents = [
     )}
     {person.applicationRejectionReason && (
       <p class="mt-4 whitespace-pre-wrap" data-application-rejection>
-        Reason: {person.applicationRejectionReason}
+        {progress.reviewDecision === "revise"
+          ? "Revisions requested"
+          : "Application rejected"}{" "}
+        · {person.applicationRejectionReason}
       </p>
     )}
-    {!person.applicationApproved && (
-      <div data-pending-slot />
-    )}
+    {!person.applicationApproved && <div data-pending-slot />}
     {!person.applicationApproved && (
       <div
         class="review-actions application-decision-actions mt-6"

@@ -17,6 +17,7 @@ import AnswerValue from "./AnswerValue.astro";
 
 interface Props {
   answers: ApplicationAnswers;
+  previous?: ApplicationAnswers;
   email: string;
   submittedAt: string;
   codeOfConductVersion: string | null;
@@ -34,154 +35,186 @@ const {
   hideEmptyMiddleNames = false,
 } = Astro.props;
 // Display old immutable snapshots without rewriting the accepted submission.
-const answers = normalizeTrainingAnswers(savedAnswers);
-const medic = answers.teams.includes("medic");
-const optionalDetails = [
-  "experience",
-  "otherTraining",
-  "otherExperience",
-  ...trainingDetailOptions.map((option) => option.name),
-];
-const choices = (
-  selected: string[],
-  options: readonly { value: string; label: string }[],
-) =>
-  selected.map(
-    (value) => options.find((option) => option.value === value)?.label ?? value,
-  );
-const rows: {
-  section: string;
-  label: string;
-  value: string | string[];
-  wide?: boolean;
-}[] = [
-  {
-    section: "submission",
-    label: "Submitted",
-    value: formatApplicationSubmittedTime(submittedAt),
-  },
-  {
-    section: "submission",
-    label: "Code of Conduct version accepted",
-    value: codeOfConductVersion ?? "Not recorded",
-  },
-  {
-    section: "submission",
-    label: "Code of Conduct accepted",
-    value: codeOfConductAcceptedAt
-      ? formatApplicationSubmittedTime(codeOfConductAcceptedAt)
-      : "Not recorded",
-  },
-  {
-    section: "personal-info",
-    label: "Email",
-    value: email,
-  },
-  ...applicationFields
-    .filter((field) => field.name !== "heardAboutUs" || answers.heardAboutUs)
+function rowsFor(saved: ApplicationAnswers) {
+  const answers = normalizeTrainingAnswers(saved);
+  const medic = answers.teams.includes("medic");
+  const optionalDetails = [
+    "experience",
+    "otherTraining",
+    "otherExperience",
+    ...trainingDetailOptions.map((option) => option.name),
+  ];
+  const choices = (
+    selected: string[],
+    options: readonly { value: string; label: string }[],
+  ) =>
+    selected.map(
+      (value) =>
+        options.find((option) => option.value === value)?.label ?? value,
+    );
+  const rows: {
+    section: string;
+    label: string;
+    value: string | string[];
+    wide?: boolean;
+  }[] = [
+    {
+      section: "submission",
+      label: "Submitted",
+      value: formatApplicationSubmittedTime(submittedAt),
+    },
+    {
+      section: "submission",
+      label: "Code of Conduct version accepted",
+      value: codeOfConductVersion ?? "Not recorded",
+    },
+    {
+      section: "submission",
+      label: "Code of Conduct accepted",
+      value: codeOfConductAcceptedAt
+        ? formatApplicationSubmittedTime(codeOfConductAcceptedAt)
+        : "Not recorded",
+    },
+    {
+      section: "personal-info",
+      label: "Email",
+      value: email,
+    },
+    ...applicationFields
+      .filter((field) => field.name !== "heardAboutUs" || answers.heardAboutUs)
+      .filter(
+        (field) =>
+          !hideEmptyMiddleNames ||
+          field.name !== "middleNames" ||
+          Boolean(answers.middleNames.trim()),
+      )
+      .filter(
+        (field) =>
+          medic || !["certificationExpiry", "experience"].includes(field.name),
+      )
+      .filter(
+        (field) =>
+          !optionalDetails.includes(field.name) ||
+          Boolean(answers[field.name].trim()),
+      )
+      .map((field) => ({
+        section: field.section,
+        label: field.label,
+        value: answers[field.name],
+        wide: "multiline" in field,
+      })),
+    {
+      section: "team-interests",
+      label: "Teams",
+      value: choices(answers.teams, savedTeamOptions),
+    },
+    ...(medic
+      ? [
+          {
+            section: "training-and-safety",
+            label: "Highest medical certification or licence",
+            value: choices(answers.certifications, certificationOptions),
+          },
+        ]
+      : []),
+    ...(medic && answers.certification
+      ? [
+          {
+            section: "training-and-safety",
+            label: "Additional certification answer",
+            value: answers.certification,
+            wide: true,
+          },
+        ]
+      : []),
+    {
+      section: "training-and-safety",
+      label: "Relevant training",
+      value: choices(answers.training, trainingOptions),
+    },
+    {
+      section: "training-and-safety",
+      label: "Relevant experience",
+      value: choices(answers.relevantExperience, experienceOptions),
+    },
+    {
+      section: "about-volunteering",
+      label: heardAboutUsQuestion,
+      value: choices(answers.heardAboutUsSources, heardAboutUsOptions),
+    },
+    ...(answers.heardAboutUsOther
+      ? [
+          {
+            section: "about-volunteering",
+            label: "Other referral details",
+            value: answers.heardAboutUsOther,
+            wide: true,
+          },
+        ]
+      : []),
+  ];
+  return rows;
+}
+const rows = rowsFor(savedAnswers);
+const previous = Astro.props.previous ? rowsFor(Astro.props.previous) : [];
+const key = (row: (typeof rows)[number]) => row.section + "/" + row.label;
+const before = new Map(previous.map((row) => [key(row), row.value]));
+for (const row of previous)
+  if (!rows.some((current) => key(current) === key(row)))
+    rows.push({ ...row, value: "" });
+const changes = new Set(
+  rows
     .filter(
-      (field) =>
-        !hideEmptyMiddleNames ||
-        field.name !== "middleNames" ||
-        Boolean(answers.middleNames.trim()),
+      (row) =>
+        previous.length &&
+        row.section !== "submission" &&
+        JSON.stringify(before.get(key(row)) ?? "") !==
+          JSON.stringify(row.value),
     )
-    .filter(
-      (field) =>
-        medic || !["certificationExpiry", "experience"].includes(field.name),
-    )
-    .filter(
-      (field) =>
-        !optionalDetails.includes(field.name) ||
-        Boolean(answers[field.name].trim()),
-    )
-    .map((field) => ({
-      section: field.section,
-      label: field.label,
-      value: answers[field.name],
-      wide: "multiline" in field,
-    })),
-  {
-    section: "team-interests",
-    label: "Teams",
-    value: choices(answers.teams, savedTeamOptions),
-  },
-  ...(medic
-    ? [
-        {
-          section: "training-and-safety",
-          label: "Highest medical certification or licence",
-          value: choices(answers.certifications, certificationOptions),
-        },
-      ]
-    : []),
-  ...(medic && answers.certification
-    ? [
-        {
-          section: "training-and-safety",
-          label: "Additional certification answer",
-          value: answers.certification,
-          wide: true,
-        },
-      ]
-    : []),
-  {
-    section: "training-and-safety",
-    label: "Relevant training",
-    value: choices(answers.training, trainingOptions),
-  },
-  {
-    section: "training-and-safety",
-    label: "Relevant experience",
-    value: choices(answers.relevantExperience, experienceOptions),
-  },
-  {
-    section: "about-volunteering",
-    label: heardAboutUsQuestion,
-    value: choices(answers.heardAboutUsSources, heardAboutUsOptions),
-  },
-  ...(answers.heardAboutUsOther
-    ? [
-        {
-          section: "about-volunteering",
-          label: "Other referral details",
-          value: answers.heardAboutUsOther,
-          wide: true,
-        },
-      ]
-    : []),
-];
+    .map(key),
+);
 ---
 
 <div class="account-profile-summary mt-8">
-  {
-    submittedApplicationSections.map((section) => (
-      <section
-        class="volunteer-profile-section"
-        aria-labelledby={`${idPrefix}-${section.key}`}
+  {submittedApplicationSections.map((section) => (
+    <section
+      class="volunteer-profile-section"
+      aria-labelledby={`${idPrefix}-${section.key}`}
+    >
+      <h3
+        class="volunteer-profile-heading mb-6"
+        id={`${idPrefix}-${section.key}`}
       >
-        <h3
-          class="volunteer-profile-heading mb-6"
-          id={`${idPrefix}-${section.key}`}
-        >
-          {section.heading}
-        </h3>
-        <dl>
-          {rows
-            .filter((row) => row.section === section.key)
-            .map((row) => (
-              <div
-                class:list={{
-                  "volunteer-wide": row.wide || Array.isArray(row.value),
-                }}
-              >
-                <dt>{row.label}</dt>
-                <dd>
-                  <AnswerValue value={row.value} />
-                </dd>
-              </div>
-            ))}
-        </dl>
-      </section>
-    ))
-  }
+        {section.heading}
+      </h3>
+      <dl>
+        {rows
+          .filter((row) => row.section === section.key)
+          .map((row) => (
+            <div
+              class:list={{
+                "volunteer-wide": row.wide || Array.isArray(row.value),
+                "border-l-2 border-blue-400 pl-3": changes.has(key(row)),
+              }}
+            >
+              <dt>
+                {row.label}{" "}
+                {changes.has(key(row)) && (
+                  <span class="ml-2 text-sm text-blue-300">Changed</span>
+                )}
+              </dt>
+              <dd>
+                <AnswerValue value={row.value} />
+                {changes.has(key(row)) && (
+                  <details class="mt-2 text-sm text-zinc-300">
+                    <summary class="cursor-pointer">Previous answer</summary>
+                    <AnswerValue value={before.get(key(row)) ?? ""} />
+                  </details>
+                )}
+              </dd>
+            </div>
+          ))}
+      </dl>
+    </section>
+  ))}
 </div>

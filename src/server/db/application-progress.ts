@@ -1,9 +1,11 @@
+import { latestReviewSql } from "./sql";
 export interface ApplicationProgress {
   submittedAt: number | null;
   naloxoneCompletedAt: number | null;
   applicationApproved: boolean;
   applicationApprovedAt: number | null;
   viewedAt?: number;
+  reviewDecision?: "revise" | "reject";
   applicationRejectionReason?: string | null;
   discordRequired?: boolean;
   discordCompletedAt?: number | null;
@@ -40,9 +42,10 @@ export async function loadApplicationProgress(
 ): Promise<ApplicationProgress> {
   const row = await db
     .prepare(
-      `SELECT p.registered_at AS submittedAt,
+      `SELECT coalesce(unixepoch(json_extract(p.revised_application, '$.submittedAt'))*1000,p.registered_at) AS submittedAt,
         p.naloxone_completed_at AS naloxoneCompletedAt,
         v.application_viewed_at AS viewedAt,
+        ${latestReviewSql("decision", "v.user_id")} AS reviewDecision,
         v.registration_approved AS applicationApproved,
         v.application_rejection_reason AS applicationRejectionReason,
         (p.user_id IS NULL OR EXISTS(SELECT 1 FROM discord_requirement WHERE user_id=u.id)) AS discordRequired,
@@ -68,6 +71,11 @@ export async function loadApplicationProgress(
     applicationApproved: Boolean(row?.applicationApproved),
     ...(row?.viewedAt != null ? { viewedAt: row.viewedAt } : {}),
     applicationRejectionReason: row?.applicationRejectionReason ?? null,
+    ...(row?.applicationRejectionReason && row.reviewDecision
+      ? {
+          reviewDecision: row.reviewDecision,
+        }
+      : {}),
     discordRequired: Boolean(row?.discordRequired),
     discordCompletedAt: row?.discordCompletedAt ?? null,
     // approved_at belongs to patrol approval. Only an application-status audit

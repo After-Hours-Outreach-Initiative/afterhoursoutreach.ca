@@ -206,6 +206,7 @@ export interface ProfileSimulationState {
   active: boolean;
   role: "volunteer" | "organizer";
   rejection: string | null;
+  revisionRequested?: boolean;
 }
 
 export const profileChannel = "ahoi-local-ui-organizer-profile";
@@ -273,6 +274,7 @@ export function readProfileState(
         : null,
     active: params.get("active") === "1",
     role: params.get("role") === "organizer" ? "organizer" : "volunteer",
+    revisionRequested: params.get("revise") === "1",
     rejection: (params.get("rejection") ?? "").slice(0, 2000) || null,
   };
 }
@@ -289,6 +291,7 @@ export function profileStateQuery(
     query.set("patrolChangedAt", String(state.patrolChangedAt));
   query.set("role", state.role);
   query.set("rejection", state.rejection ?? "");
+  if (state.revisionRequested) query.set("revise", "1");
   return query;
 }
 
@@ -302,6 +305,7 @@ export function profileSimulationState(
     active: Boolean(fixture.person.active),
     role: fixture.person.role,
     rejection: fixture.person.applicationRejectionReason,
+    revisionRequested: fixture.progress.reviewDecision === "revise",
   };
 }
 
@@ -445,6 +449,7 @@ export function createProfileFixture(
         options.scenario === "legacy-application"
           ? null
           : new Date(timestamp).toISOString(),
+      reviews: [],
       applicationApprovedBy:
         approved && approvedAt !== null
           ? {
@@ -480,6 +485,9 @@ export function createProfileFixture(
       naloxoneCompletedAt: naloxone,
       applicationApproved: approved,
       applicationApprovedAt: approved ? approvedAt : null,
+      ...(rejection && state?.revisionRequested
+        ? { reviewDecision: "revise" as const }
+        : {}),
       applicationRejectionReason: rejection,
     },
     orientation: scenario.booked

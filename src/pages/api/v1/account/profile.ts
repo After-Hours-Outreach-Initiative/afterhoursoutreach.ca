@@ -1,3 +1,5 @@
+import { resubmissionNotificationStatements } from "@/server/db/submission-notifications";
+import { runSubmissionNotificationJob } from "@/server/submission-notifications";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { forwardCookies } from "@/server/auth";
@@ -9,7 +11,7 @@ import { takeRateLimit } from "@/server/db/rate-limits";
 import { errorResponse, readJson, RequestError } from "@/server/http";
 
 export const prerender = false;
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   try {
     const { actor, headers } = await accountContext(env, request, true);
     if (!actor) throw new RequestError(401, "Sign in to edit your profile.");
@@ -29,7 +31,13 @@ export const POST: APIRoute = async ({ request }) => {
     const parsed = z
       .object({
         applicationUserId: z.string(),
-        intent: z.enum(["submit", "edit"]),
+        intent: z.enum(["submit", "edit", "resubmit"]),
+        revision: z
+          .strictObject({
+            profile: z.int().nonnegative(),
+            decision: z.int().nonnegative(),
+          })
+          .optional(),
         baseline: z
           .record(z.string(), z.union([z.string(), z.array(z.string())]))
           .optional(),
@@ -52,18 +60,53 @@ export const POST: APIRoute = async ({ request }) => {
     if (intent === "submit" && !draft)
       throw new RequestError(428, "Reload before submitting your application.");
     const answers = { ...(input as Record<string, unknown>) };
-    for (const key of ["applicationUserId", "intent", "baseline", "draft"])
+    for (const key of [
+      "applicationUserId",
+      "intent",
+      "baseline",
+      "draft",
+      "revision",
+    ])
       delete answers[key];
     const saved = await saveProfile(env.DB, actor.id, answers, {
       actor,
       intent,
+      revision: parsed.data.revision,
+      resubmissionStatements:
+        intent === "resubmit"
+          ? resubmissionNotificationStatements(env)
+          : undefined,
       baseline: baseline as ApplicationAnswers | undefined,
       draft,
     });
+    if (intent === "resubmit" && saved.operationId) {
+      try {
+        locals.cfContext.waitUntil(
+          runSubmissionNotificationJob(env, {
+            operationId: saved.operationId,
+            limit: 1,
+            timeoutMs: 20000,
+          }),
+        );
+      } catch {
+        // The hourly job will pick up the committed alert.
+        console.error(
+          JSON.stringify({
+            event: "application_submission_notifications",
+            error: "scheduling_unavailable",
+          }),
+        );
+      }
+    }
     const response = Response.json(
       {
         ...saved,
-        next: intent === "submit" ? "/events" : "/volunteer/account",
+        next:
+          intent === "resubmit"
+            ? "/volunteer"
+            : intent === "submit"
+              ? "/events"
+              : "/volunteer/account",
         message: saved.alreadySubmitted
           ? "Your application was already submitted. The submitted answers have not been replaced."
           : "Profile saved.",

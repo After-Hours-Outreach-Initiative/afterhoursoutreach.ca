@@ -40,10 +40,12 @@ import { mergeAnswers } from "../../data/answer-merge";
 import { permissionValues, writePermission, type Actor } from "./access";
 
 export interface ProfileSaveOptions {
-  intent?: "submit" | "edit";
+  intent?: "submit" | "edit" | "resubmit";
+  revision?: { profile: number; decision: number };
   baseline?: ApplicationAnswers;
   draft?: { revision: string | null; generation: string | null };
   actor?: Actor;
+  resubmissionStatements?: ProfileSaveOptions["firstSubmissionStatements"];
   /** Append durable first-submission intents to this transaction, gated by writeGuard.
    * The guard is true only for the winning first insert, never for retries.
    * writeGuard has one SQL placeholder: bind operationId at that position.
@@ -355,9 +357,9 @@ export async function loadSubmittedApplication(
 ) {
   const row = await createDatabase(binding).query.profile.findFirst({
     where: eq(profile.user_id, userId),
-    columns: { submitted_application: true },
+    columns: { submitted_application: true, revised_application: true },
   });
-  return row?.submitted_application ?? null;
+  return row?.revised_application ?? row?.submitted_application ?? null;
 }
 
 export async function saveProfile(
@@ -411,7 +413,23 @@ export async function saveProfile(
       where: eq(profile.user_id, userId),
       columns: { updated_at: true },
     });
-    const old = await loadProfile(binding, userId);
+    const existing = await loadProfile(binding, userId);
+    const revision =
+      options.intent === "resubmit" ? options.revision : undefined;
+    if (
+      options.intent === "resubmit" &&
+      (!revision ||
+        !options.actor ||
+        !existing ||
+        row?.updated_at.getTime() !== revision.profile)
+    ) {
+      throw new RequestError(
+        409,
+        "This application changed. Reload before resubmitting.",
+      );
+    }
+    // Validate a revision as a complete application, never as a partial profile edit.
+    const old = revision ? null : existing;
     // A submission is never a profile update. A concurrent first submission or a
     // lost-response retry must not replace even the mutable profile answers.
     const intent =
@@ -704,7 +722,7 @@ export async function saveProfile(
           : (value as string | number | null);
     const permission = options.actor ? writePermission() : "1";
     const permissions = options.actor ? permissionValues(options.actor) : [];
-    const entries = Object.entries(old ? values : insertValues);
+    const entries = Object.entries(existing ? values : insertValues);
     const draftGuard =
       !old && options.draft
         ? "AND (SELECT generation FROM application_draft_generation WHERE user_id=?) IS ? AND (SELECT revision FROM application_draft WHERE user_id=?) IS ?"
@@ -713,30 +731,61 @@ export async function saveProfile(
       !old && options.draft
         ? [userId, options.draft.generation, userId, options.draft.revision]
         : [];
-    const write = old
+    const write = revision
       ? binding
           .prepare(
-            `UPDATE profile SET ${entries.map(([key]) => `${key}=?`).join(",")} WHERE user_id=? AND updated_at=? AND ${permission} RETURNING user_id`,
+            `UPDATE profile SET ${entries.map(([key]) => `${key}=?`).join(",")},
+          heard_about_us=?,heard_about_us_sources=?,heard_about_us_other=?,motivation=?,
+          code_of_conduct_version=?,code_of_conduct_accepted_at=?,
+          revised_application=json_set(?, '$.email', (SELECT email FROM user WHERE id=?))
+          WHERE user_id=? AND updated_at=? AND birth_date=? AND ${permission}
+          AND EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id=? AND v.updated_at=?
+            AND v.active=1 AND v.registration_approved=0 AND v.application_rejection_reason IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM pending_action_target WHERE target=? AND locked=1)
+          RETURNING user_id`,
           )
           .bind(
             ...entries.map(([, value]) => encode(value)),
+            answers.heardAboutUs,
+            JSON.stringify(answers.heardAboutUsSources),
+            answers.heardAboutUsOther || null,
+            answers.motivation,
+            codeOfConductVersion,
+            now.getTime(),
+            JSON.stringify(submission),
             userId,
-            row?.updated_at.getTime() ?? -1,
+            userId,
+            revision.profile,
+            answers.birthDate,
             ...permissions,
+            userId,
+            revision.decision,
+            `user:${userId}`,
           )
-      : binding
-          .prepare(
-            `INSERT INTO profile (${entries.map(([key]) => key).join(",")}) SELECT ${entries.map(([key]) => (key === "submitted_application" ? "json_set(?, '$.email', (SELECT email FROM user WHERE id=?))" : "?")).join(",")} WHERE ${permission} ${draftGuard} ON CONFLICT(user_id) DO NOTHING RETURNING user_id`,
-          )
-          .bind(
-            ...entries.flatMap(([key, value]) =>
-              key === "submitted_application"
-                ? [encode(value), userId]
-                : [encode(value)],
-            ),
-            ...permissions,
-            ...draftParams,
-          );
+      : old
+        ? binding
+            .prepare(
+              `UPDATE profile SET ${entries.map(([key]) => `${key}=?`).join(",")} WHERE user_id=? AND updated_at=? AND ${permission} RETURNING user_id`,
+            )
+            .bind(
+              ...entries.map(([, value]) => encode(value)),
+              userId,
+              row?.updated_at.getTime() ?? -1,
+              ...permissions,
+            )
+        : binding
+            .prepare(
+              `INSERT INTO profile (${entries.map(([key]) => key).join(",")}) SELECT ${entries.map(([key]) => (key === "submitted_application" ? "json_set(?, '$.email', (SELECT email FROM user WHERE id=?))" : "?")).join(",")} WHERE ${permission} ${draftGuard} ON CONFLICT(user_id) DO NOTHING RETURNING user_id`,
+            )
+            .bind(
+              ...entries.flatMap(([key, value]) =>
+                key === "submitted_application"
+                  ? [encode(value), userId]
+                  : [encode(value)],
+              ),
+              ...permissions,
+              ...draftParams,
+            );
     const operationId = crypto.randomUUID();
     // changes() refers to the immediately preceding profile write. The audit ID
     // then gates every other effect, so losing CAS/insert attempts do nothing.
@@ -745,13 +794,24 @@ export async function saveProfile(
       write,
       binding
         .prepare(
-          "INSERT INTO audit_log (id,actor_id,subject_id,action,changed_fields,created_at) SELECT ?,?,?,'profile_updated',?,? WHERE changes()=1",
+          "INSERT INTO audit_log (id,actor_id,subject_id,action,changed_fields,created_at) SELECT ?,?,?,?,?,? WHERE changes()=1",
         )
         .bind(
           operationId,
           userId,
           userId,
-          JSON.stringify(changedFields),
+          revision ? "application_resubmitted" : "profile_updated",
+          JSON.stringify(
+            revision
+              ? Object.keys(answers).filter(
+                  (key) =>
+                    JSON.stringify(
+                      existing?.[key as keyof ApplicationAnswers],
+                    ) !==
+                    JSON.stringify(answers[key as keyof ApplicationAnswers]),
+                )
+              : changedFields,
+          ),
           now.getTime(),
         ),
       binding
@@ -774,7 +834,24 @@ export async function saveProfile(
           `DELETE FROM application_draft WHERE user_id=? AND ${writeGuard}`,
         )
         .bind(userId, operationId),
-      ...(!old
+      ...(revision
+        ? [
+            binding
+              .prepare(
+                `UPDATE volunteer_status SET application_rejection_reason=NULL,application_viewed_at=NULL,updated_at=max(updated_at+1,?) WHERE user_id=? AND ${writeGuard}`,
+              )
+              .bind(now.getTime(), userId, operationId),
+          ]
+        : []),
+      ...(revision
+        ? (options.resubmissionStatements?.({
+            userId,
+            operationId,
+            writeGuard,
+            submission,
+          }) ?? [])
+        : []),
+      ...(!existing
         ? (options.firstSubmissionStatements?.({
             userId,
             operationId,
@@ -784,7 +861,12 @@ export async function saveProfile(
         : []),
     ]);
     if (results[0].results.length)
-      return { firstSubmitted: !old, answers, operationId };
+      return { firstSubmitted: !existing, answers, operationId };
+    if (revision)
+      throw new RequestError(
+        409,
+        "The application or review status changed. Refresh before resubmitting.",
+      );
     if (
       options.actor &&
       !(await binding

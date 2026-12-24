@@ -310,6 +310,7 @@ function initializeProfileSimulator() {
         selector = "[data-organizer-role] select";
       } else if (form.hasAttribute("data-organizer-rejection")) {
         next.rejection = String(values.get("reason") ?? "").trim();
+        next.revisionRequested = false;
       } else if (values.has("approvePatrols")) {
         next.patrol = true;
         selector = patrolControl;
@@ -317,7 +318,10 @@ function initializeProfileSimulator() {
         next.approved = values.has("applicationApproved");
         next.patrol = next.approved && values.has("patrolApproved");
         next.active = values.has("active");
-        if (next.approved) next.rejection = null;
+        if (next.approved) {
+          next.rejection = null;
+          next.revisionRequested = false;
+        }
         if (form.dataset.accessKind === "active")
           selector =
             '[data-organizer-status][data-access-kind="active"] input[name="active"]';

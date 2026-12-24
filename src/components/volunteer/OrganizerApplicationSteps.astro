@@ -11,6 +11,11 @@ interface Props {
   showReview?: boolean;
 }
 const { profile, progress, idPrefix, showReview = false } = Astro.props;
+const prior = profile.reviews?.find(
+  (review) =>
+    profile.submission &&
+    review.submission?.submittedAt !== profile.submission.submittedAt,
+)?.submission;
 ---
 
 <ApplicationProgressMini {progress} {showReview} {idPrefix} showTime>
@@ -19,60 +24,55 @@ const { profile, progress, idPrefix, showReview = false } = Astro.props;
     class="organizer-application-answers"
     aria-label="Submitted answers"
   >
-    {
-      !profile.submission && (
-        <p class="volunteer-help mt-4">
-          The original submitted application was not recorded. These details use
-          the current profile.
-        </p>
-      )
-    }
+    {!profile.submission && (
+      <p class="volunteer-help mt-4">
+        The original submitted application was not recorded. These details use
+        the current profile.
+      </p>
+    )}
     <ApplicationSummary
-      {...profile.submission ?? profile}
+      {...(profile.submission ?? profile)}
       {idPrefix}
+      previous={prior?.answers}
       hideEmptyMiddleNames
     />
     <slot name="view" />
   </section>
   <div slot="review" class="organizer-application-review-details">
-    {
-      progress.applicationApproved && (
-        <div class="account-profile-summary mt-4" data-application-approved-by>
-          <dl>
-            <div class="volunteer-wide">
-              <dt>Approved by</dt>
-              <dd>
-                {profile.applicationApprovedBy ? (
-                  profile.applicationApprovedBy.profileId ? (
-                    <a
-                      class="underline underline-offset-4"
-                      href={`/volunteers/${encodeURIComponent(profile.applicationApprovedBy.profileId)}`}
-                      data-volunteer-profile-link
-                    >
-                      {profile.applicationApprovedBy.name || "Organizer"}
-                    </a>
-                  ) : (
-                    profile.applicationApprovedBy.name || "Organizer"
-                  )
+    {progress.applicationApproved && (
+      <div class="account-profile-summary mt-4" data-application-approved-by>
+        <dl>
+          <div class="volunteer-wide">
+            <dt>Approved by</dt>
+            <dd>
+              {profile.applicationApprovedBy ? (
+                profile.applicationApprovedBy.profileId ? (
+                  <a
+                    class="underline underline-offset-4"
+                    href={`/volunteers/${encodeURIComponent(profile.applicationApprovedBy.profileId)}`}
+                    data-volunteer-profile-link
+                  >
+                    {profile.applicationApprovedBy.name || "Organizer"}
+                  </a>
                 ) : (
-                  "Approving organizer not recorded."
-                )}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      )
-    }
-    {
-      progress.applicationRejectionReason && (
-        <p
-          class="volunteer-help mt-4 whitespace-pre-wrap"
-          data-application-rejection
-        >
-          Reason: {progress.applicationRejectionReason}
-        </p>
-      )
-    }
+                  profile.applicationApprovedBy.name || "Organizer"
+                )
+              ) : (
+                "Approving organizer not recorded."
+              )}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    )}
+    {progress.applicationRejectionReason && (
+      <p
+        class="volunteer-help mt-4 whitespace-pre-wrap"
+        data-application-rejection
+      >
+        Reason: {progress.applicationRejectionReason}
+      </p>
+    )}
     <slot name="review" />
   </div>
 </ApplicationProgressMini>

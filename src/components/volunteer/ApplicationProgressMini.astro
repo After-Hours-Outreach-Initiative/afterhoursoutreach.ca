@@ -36,7 +36,9 @@ const steps = [
     status: progress.applicationApproved
       ? "Approved"
       : progress.applicationRejectionReason
-        ? "Rejected"
+        ? progress.reviewDecision === "revise"
+          ? "Revisions requested"
+          : "Rejected"
         : isApplicationReadyForReview(progress)
           ? "Ready for review"
           : "Not reviewed",
@@ -51,28 +53,26 @@ const current = steps.findIndex((step) => !step.completed);
   aria-label="Application progress"
   data-application-progress-mini
 >
-  {
-    steps.map((step, index) => (
-      <ApplicationProgressMiniStep
-        {step}
-        {index}
-        {showTime}
-        headingId={idPrefix ? `${idPrefix}-${step.key}-heading` : undefined}
-        expandable={step.key === "form" && Astro.slots.has("application")}
-        current={index === current}
-        state={
-          step.key === "review" && progress.applicationRejectionReason
-            ? "rejected"
-            : step.completed
-              ? "complete"
-              : index === current
-                ? "current"
-                : "upcoming"
-        }
-      >
-        {step.key === "form" && <slot name="application" />}
-        {step.key === "review" && <slot name="review" />}
-      </ApplicationProgressMiniStep>
-    ))
-  }
+  {steps.map((step, index) => (
+    <ApplicationProgressMiniStep
+      {step}
+      {index}
+      {showTime}
+      headingId={idPrefix ? `${idPrefix}-${step.key}-heading` : undefined}
+      expandable={step.key === "form" && Astro.slots.has("application")}
+      current={index === current}
+      state={
+        step.key === "review" && progress.applicationRejectionReason
+          ? "rejected"
+          : step.completed
+            ? "complete"
+            : index === current
+              ? "current"
+              : "upcoming"
+      }
+    >
+      {step.key === "form" && <slot name="application" />}
+      {step.key === "review" && <slot name="review" />}
+    </ApplicationProgressMiniStep>
+  ))}
 </ol>
