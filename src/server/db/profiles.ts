@@ -4,7 +4,6 @@ import {
   vancouverInstant,
   addCalendarDays,
 } from "../../data/event-time";
-import { latestReviewSql, nowMsSql } from "./sql";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -797,7 +796,6 @@ export async function saveProfile(
           WHERE user_id=? AND updated_at=? AND birth_date=? AND ${permission}
           AND EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id=? AND v.updated_at=?
             AND v.active=1 AND v.registration_approved=0 AND v.application_rejection_reason IS NOT NULL)
-          AND coalesce(${latestReviewSql("reapply_at", "profile.user_id")},0)<=${nowMsSql}
           AND NOT EXISTS (SELECT 1 FROM pending_action_target WHERE target=? AND locked=1)
           RETURNING user_id`,
           )

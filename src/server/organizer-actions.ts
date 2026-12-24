@@ -80,7 +80,6 @@ export async function runOrganizerAction(
     });
   if (input.action === "reject-application")
     return rejectApplication(db, actor, {
-      requestRevision: input.requestRevision,
       userId: input.userId,
       version: input.version,
       reason: input.reason,

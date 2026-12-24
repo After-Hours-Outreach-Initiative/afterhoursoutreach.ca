@@ -8,7 +8,7 @@ import {
   type ApplicationProgress,
 } from "@/server/db/application-progress";
 import { personFullName } from "@/data/person-name";
-import { certificationOptions,submittedApplicationSections } from "@/data/application";
+import { submittedApplicationSections } from "@/data/application";
 import OrganizerApplicationSteps from "./OrganizerApplicationSteps.astro";
 import ApplicationSummary from "./ApplicationSummary.astro";
 import AccessDecision from "./AccessDecision.astro";
@@ -141,12 +141,6 @@ const contents = [
         · {person.applicationRejectionReason}
       </p>
     )}
-    {!person.applicationApproved && profile.answers.teams.includes("medic") && <section class="volunteer-notice mt-6">
-      <h3>Medic certification for approval</h3>
-      <p>{certificationOptions.find(c=>c.value===profile.answers.certifications[0])?.label??"Certification required"} · Obtained {profile.answers.certificationIssued||"Date required"} · {profile.answers.certificationExpiry?"Expires "+profile.answers.certificationExpiry:"No expiry"}</p>
-      {profile.answers.certifications.includes("other") && <p>{profile.answers.experience}</p>}
-      <p>Request revisions if this credential is incomplete or expired.</p>
-    </section>}
     {!person.applicationApproved && <div data-pending-slot />}
     {!person.applicationApproved && profile.answers.teams.includes("medic") && !profile.canVerifyMedic ? <p class="volunteer-notice">Another organizer must review this Medic application.</p> : !person.applicationApproved && (
       <div
@@ -156,10 +150,7 @@ const contents = [
         <AccessDecision {person} decision="approve" medicVersion={profile.answers.teams.includes("medic")?profile.profileVersion:undefined} />
         {!person.applicationRejectionReason &&
           (ready ? (
-            <>
-              <AccessDecision {person} decision="revise" />
-              <AccessDecision {person} decision="reject" />
-            </>
+            <AccessDecision {person} decision="reject" />
           ) : (
             <button class="btn btn-red" type="button" disabled>
               Reject application

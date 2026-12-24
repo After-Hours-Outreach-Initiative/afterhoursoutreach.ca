@@ -4808,7 +4808,7 @@ test("only an organizer can record the first full view of this pending applicati
   );
 });
 
-test("review decisions separate immediate revisions from a fourteen-day wait and alert only the shared inbox", async () => {
+test("rejections allow immediate revision even with a legacy deadline and alert only the shared inbox", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const actor = await draftActor("review-cycle");
   const answers = { ...completeAnswers(), codeOfConductAccepted: true };
@@ -4824,23 +4824,21 @@ test("review decisions separate immediate revisions from a fourteen-day wait and
     )
       .bind(actor.id)
       .first<{ profile: number; decision: number }>())!;
-  const review = async (requestRevision: boolean, reason: string) =>
+  const review = async (reason: string) =>
     rejectApplication(env.DB, organizer, {
       userId: actor.id,
       version: (await versions()).decision,
-      requestRevision,
       reason,
     });
-  await assert.rejects(review(true, " "), statusError(400));
-  await review(true, "Tell us about your interests.");
+  await assert.rejects(review(" "), statusError(400));
+  await review("Tell us about your interests.");
   const progress = await loadApplicationProgress(env.DB, actor.id);
-  assert.equal(progress.reviewDecision, "revise");
-  assert.equal(progress.reapplyAt, undefined);
+  assert.equal(progress.reviewDecision, "reject");
   assert.equal(
     (await listApplications(env.DB, organizer, "")).rows.find(
       (r) => r.id === actor.id,
     )?.status,
-    "in-progress",
+    "rejected",
   );
   const bindings = { ...env, APP_ENV: "local" as const };
   const options = {
@@ -4885,11 +4883,10 @@ test("review decisions separate immediate revisions from a fourteen-day wait and
     ).notifications.length,
     1,
   );
-  await review(false, "We cannot offer a place at this time.");
+  await review("We cannot offer a place at this time.");
   const decision = await versions();
   const denied = await loadApplicationProgress(env.DB, actor.id);
   assert.equal(denied.reviewDecision, "reject");
-  assert.equal(denied.reapplyAt, decision.decision + 14 * 86400000);
   const history = (await viewVolunteerProfile(env.DB, organizer, actor.id))!
     .reviews;
   assert.equal(history.length, 2);
@@ -4897,25 +4894,9 @@ test("review decisions separate immediate revisions from a fourteen-day wait and
   assert.equal(history[1].submission?.answers.motivation, answers.motivation);
   assert.equal(history[1].feedback, "Tell us about your interests.");
   const reapply = { ...options, revision: decision };
-  await assert.rejects(
-    saveProfile(env.DB, actor.id, answers, reapply),
-    statusError(409),
-  );
-  assert.equal(
-    (
-      await pendingSubmissionNotifications(
-        env.DB,
-        "local",
-        Date.now() + 5000,
-        10,
-        saved.operationId,
-      )
-    ).notifications.length,
-    0,
-  );
-  // Move only the test decision's deadline to the SQLite clock boundary.
+  // Simulate a rejection written before the cooldown was removed.
   await env.DB.prepare(
-    "UPDATE application_review SET reapply_at=CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER) WHERE user_id=? AND decision='reject'",
+    "UPDATE application_review SET reapply_at=reviewed_at+1209600000 WHERE user_id=? AND decision='reject'",
   )
     .bind(actor.id)
     .run();

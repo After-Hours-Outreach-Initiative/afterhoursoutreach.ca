@@ -6,7 +6,6 @@ export interface ApplicationProgress {
   applicationApprovedAt: number | null;
   viewedAt?: number;
   reviewDecision?: "revise" | "reject";
-  reapplyAt?: number;
   applicationRejectionReason?: string | null;
   discordRequired?: boolean;
   discordCompletedAt?: number | null;
@@ -47,7 +46,6 @@ export async function loadApplicationProgress(
         p.naloxone_completed_at AS naloxoneCompletedAt,
         v.application_viewed_at AS viewedAt,
         ${latestReviewSql("decision", "v.user_id")} AS reviewDecision,
-        ${latestReviewSql("reapply_at", "v.user_id")} AS reapplyAt,
         v.registration_approved AS applicationApproved,
         v.application_rejection_reason AS applicationRejectionReason,
         (p.user_id IS NULL OR EXISTS(SELECT 1 FROM discord_requirement WHERE user_id=u.id)) AS discordRequired,
@@ -76,7 +74,6 @@ export async function loadApplicationProgress(
     ...(row?.applicationRejectionReason && row.reviewDecision
       ? {
           reviewDecision: row.reviewDecision,
-          ...(row.reapplyAt != null ? { reapplyAt: row.reapplyAt } : {}),
         }
       : {}),
     discordRequired: Boolean(row?.discordRequired),
