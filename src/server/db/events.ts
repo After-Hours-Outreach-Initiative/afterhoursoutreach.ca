@@ -735,7 +735,7 @@ export async function saveEvent(
       if (!old) throw new RequestError(404, "Event not found.");
       if (old.cancelledAt)
         throw new RequestError(409, "Cancelled events cannot be edited.");
-      if (old.startsAt <= now)
+      if (patrolEnd(old) <= now)
         throw new RequestError(409, "Past events cannot be edited.");
       const fields = Object.keys(data).filter((key) => {
         const expected =
@@ -773,7 +773,7 @@ export async function saveEvent(
             WHERE id = ?
               AND updated_at = ?
               AND cancelled_at IS NULL
-              AND starts_at > ${nowMsSql}
+              AND starts_at = ? AND end_time = ? AND ? > ${nowMsSql}
               AND ${writePermission(true)}`,
           )
           .bind(
@@ -793,6 +793,9 @@ export async function saveEvent(
             Math.max(now, old.updatedAt + 1),
             id,
             version ?? -1,
+            old.startsAt,
+            old.endTime ?? "00:00",
+            patrolEnd(old),
             ...permissionValues(actor),
           ),
         eventAudit(db, operation, id, actor.id, "updated", fields),

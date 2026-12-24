@@ -49,6 +49,7 @@ const {
 const now = Date.now();
 const future = event.startsAt > now;
 const endsAt = patrolEnd(event);
+const ongoing = !future && endsAt > now && !event.cancelledAt;
 const cadence = seriesCadence(event);
 const unregisterOpen =
   Boolean(event.signedUp) &&
@@ -83,6 +84,7 @@ const blocked =
   id={`event-${event.id}`}
   class="volunteer-event-card"
   tabindex="-1"
+  data-ongoing={ongoing || undefined}
   data-live-event={event.id}
   data-pending-target={`event:${event.id}`}
   data-event-series={event.seriesId ?? undefined}
@@ -133,6 +135,7 @@ const blocked =
             </span>
           </label>
         )}
+        {ongoing && <span class="patrol-ongoing">Ongoing</span>}
         <h3>{event.title || formatEventDate(event.startsAt)}</h3>
       </div>
       <p>
@@ -141,7 +144,7 @@ const blocked =
             {formatEventDate(event.startsAt)} ·{" "}
           </time>
         )}
-        {!future && (endsAt > now ? "In progress · " : "Past event · ")}
+        {!future && !ongoing && "Past event · "}
         {event.includesOrientation ? "Orientation + Patrol" : "Patrol"}
       </p>
       <p>
@@ -264,7 +267,7 @@ const blocked =
             <p data-form-message role="status" hidden />
           </form>
         ) : null
-      ) : organizer && future ? (
+      ) : organizer && (future || ongoing) ? (
         <button
           class="btn btn-quiet"
           type="button"
@@ -294,7 +297,7 @@ const blocked =
       <AddAttendee event={event} />
     </div>
   )}
-  {organizer && future && !event.cancelledAt && (
-    <EventEditor event={event} series={series} />
+  {organizer && (future || ongoing) && !event.cancelledAt && (
+    <EventEditor event={event} series={ongoing ? undefined : series} />
   )}
 </li>

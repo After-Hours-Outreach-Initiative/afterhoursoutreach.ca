@@ -93,7 +93,7 @@ const publicVisibility = settings
       value={event ? vancouverInput(event.startsAt) : ""}
       withTime
       defaultTime="21:00"
-      warnPast
+      warnPast={!event || event.startsAt > Date.now()}
     />
   </div>
   <div class="volunteer-field volunteer-wide">

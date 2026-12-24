@@ -4409,6 +4409,47 @@ test("organizers can name a patrol or series and reset a single title", async ()
   assert.equal((await findEvent(env.DB, series[1].id))?.title, "Weekly patrol");
 });
 
+test("organizers can edit a running patrol until its end", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const startsAt = Date.now() - 3600000;
+  const endTime = vancouverInput(startsAt + 7200000).slice(11);
+  const input = {
+    includesOrientation: false,
+    startsAt: new Date(startsAt).toISOString(),
+    meetingPoint: "Hall",
+    meetingPointUrl: "",
+    open: true,
+    hidden: false,
+    spots: 12,
+    endTime,
+  };
+  await saveEvent(env.DB, organizer, input);
+  const [event] = await listEvents(
+    env.DB,
+    organizer,
+    undefined,
+    "manage-upcoming",
+  );
+  await saveEvent(
+    env.DB,
+    organizer,
+    { ...input, title: "Ongoing edit" },
+    event.id,
+    event.updatedAt,
+  );
+  const edited = await findEvent(env.DB, event.id);
+  assert.equal(edited.title, "Ongoing edit");
+  const clock = vi.spyOn(Date, "now").mockReturnValue(patrolEnd(edited));
+  try {
+    await assert.rejects(
+      saveEvent(env.DB, organizer, input, event.id, edited.updatedAt),
+      /Past events cannot be edited/,
+    );
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test("patrol stays current through its last minute, then moves to history", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("patrol-tester", "volunteer");
