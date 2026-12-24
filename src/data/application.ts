@@ -408,7 +408,7 @@ export const applicationFields = [
   {
     name: "certificationIssued",
     section: "training-and-safety",
-    label: "Current credential issue date",
+    label: "Certification issue date",
     required: true,
     type: "text",
   },
