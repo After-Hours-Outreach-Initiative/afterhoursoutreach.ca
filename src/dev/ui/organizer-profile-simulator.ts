@@ -310,7 +310,7 @@ function initializeProfileSimulator() {
         selector = "[data-organizer-role] select";
       } else if (form.hasAttribute("data-organizer-rejection")) {
         next.rejection = String(values.get("reason") ?? "").trim();
-        next.revisionRequested = values.has("requestRevision");
+        next.revisionRequested = false;
       } else if (values.has("approvePatrols")) {
         next.patrol = true;
         selector = patrolControl;
@@ -341,9 +341,7 @@ function initializeProfileSimulator() {
       if (phase === "saved-email-failed")
         showActionEmailFeedback(
           form.hasAttribute("data-organizer-rejection")
-            ? values.has("requestRevision")
-              ? "Revisions requested"
-              : "Application rejected"
+            ? "Application rejected"
             : form.hasAttribute("data-organizer-role")
               ? "Account role saved"
               : "Volunteer access saved",

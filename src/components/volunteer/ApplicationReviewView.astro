@@ -150,10 +150,7 @@ const contents = [
         <AccessDecision {person} decision="approve" />
         {!person.applicationRejectionReason &&
           (ready ? (
-            <>
-              <AccessDecision {person} decision="revise" />
-              <AccessDecision {person} decision="reject" />
-            </>
+            <AccessDecision {person} decision="reject" />
           ) : (
             <button class="btn btn-red" type="button" disabled>
               Reject application

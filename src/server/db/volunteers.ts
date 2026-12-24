@@ -1,4 +1,3 @@
-import { reapplicationWaitDays } from "../../data/application";
 import { z } from "zod";
 import {
   accessRegistrationCancelledEmail,
@@ -737,9 +736,8 @@ export async function setVolunteerStatus(
   }
 }
 
-const reapplicationWaitMs = reapplicationWaitDays * 24 * 60 * 60 * 1000;
-
 export const rejectionSchema = z.strictObject({
+  // Accept older queued actions as a rejection with immediate resubmission.
   requestRevision: z.boolean().optional(),
   userId: z.string().min(1).max(200),
   version: z.number().int().nonnegative(),
@@ -759,9 +757,7 @@ export async function rejectApplication(
   const { userId, version, reason } = parsed.data;
   const operation = crypto.randomUUID();
   const now = Math.max(Date.now(), version + 1);
-  const revision = parsed.data.requestRevision === true;
-  const reapplyAt = revision ? null : now + reapplicationWaitMs;
-  const email = applicationRejectedEmail(reason, revision);
+  const email = applicationRejectedEmail(reason);
   try {
     const results = await db.batch([
       db
@@ -781,13 +777,7 @@ export async function rejectApplication(
         SELECT ?, ?, ?, ?, '["applicationRejectionReason"]', ?
         WHERE changes()=1`,
         )
-        .bind(
-          operation,
-          actor.id,
-          userId,
-          revision ? "application_revision_requested" : "application_rejected",
-          now,
-        ),
+        .bind(operation, actor.id, userId, "application_rejected", now),
       db
         .prepare(
           `INSERT INTO application_review (id,user_id,decision,feedback,reviewed_at,reapply_at,submission)
@@ -796,10 +786,10 @@ export async function rejectApplication(
         )
         .bind(
           operation,
-          revision ? "revise" : "reject",
+          "reject",
           reason,
           now,
-          reapplyAt,
+          now, // Existing schema requires a timestamp for rejection. Reapply immediately.
           userId,
           operation,
         ),
@@ -827,7 +817,7 @@ export async function rejectApplication(
       );
     return {
       operation,
-      message: revision ? "Revisions requested." : "Application rejected.",
+      message: "Application rejected.",
     };
   } catch (error) {
     return databaseWriteError(error);

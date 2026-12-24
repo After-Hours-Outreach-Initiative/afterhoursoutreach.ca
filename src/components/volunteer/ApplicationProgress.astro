@@ -21,7 +21,6 @@ const {
   headingId = `${idPrefix}-application-heading`,
 } = Astro.props;
 const revise = progress.reviewDecision === "revise";
-const waiting = progress.reapplyAt != null && Date.now() < progress.reapplyAt;
 const dateFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Vancouver",
   month: "short",
@@ -65,8 +64,6 @@ const steps = [
     completed: progress.applicationApproved,
     completedAt: progress.applicationApprovedAt,
     rejectionReason: progress.applicationRejectionReason ?? null,
-    reapplyAt: progress.reapplyAt,
-    waiting,
     viewedAt: progress.viewedAt,
   },
 ];
@@ -192,27 +189,9 @@ const currentStep = steps.findIndex((step) => !step.completed);
                   data-application-rejection
                 >
                   {progress.applicationRejectionReason}
-                  {waiting ? (
-                    <span class="mt-4 block">
-                      You can start a new application with this account on{" "}
-                      <time
-                        datetime={new Date(progress.reapplyAt!).toISOString()}
-                      >
-                        {new Date(progress.reapplyAt!).toLocaleString("en-CA", {
-                          timeZone: "America/Vancouver",
-                          dateStyle: "long",
-                          timeStyle: "medium",
-                        })}
-                      </time>{" "}
-                      Vancouver time.
-                    </span>
-                  ) : (
-                    <a class="btn btn-primary mt-4 block w-fit" href="/apply">
-                      {progress.reviewDecision === "reject"
-                        ? "Start a new application"
-                        : "Edit and resubmit"}
-                    </a>
-                  )}
+                  <a class="btn btn-primary mt-4 block w-fit" href="/apply">
+                    Edit and resubmit
+                  </a>
                 </p>
               ) : (
                 <p class="text-base">

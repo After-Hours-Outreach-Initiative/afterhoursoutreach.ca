@@ -9,8 +9,7 @@ export const nowMsSql =
 export const applicationReadyForReviewSql =
   "(p.registered_at IS NOT NULL AND p.naloxone_completed_at IS NOT NULL)";
 
-// Only a recorded rejection starts a cooldown. Older decisions retain their
-// previous behavior if no dated review is available.
+// Preserve labels on historical revision requests.
 export const latestReviewSql = (
   column: "decision" | "reapply_at",
   user: "v.user_id" | "profile.user_id",

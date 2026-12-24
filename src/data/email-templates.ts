@@ -1,4 +1,3 @@
-import { reapplicationWaitDays } from "./application";
 import { formatEventDate, formatEventDay } from "./event-time";
 import { contactEmail } from "./site";
 
@@ -344,24 +343,13 @@ export function roleChangedEmail(
   };
 }
 
-export function applicationRejectedEmail(
-  reason: string,
-  revision = false,
-): EmailContent {
-  if (revision)
-    return {
-      ...emailContent(
-        "Please revise your volunteer application",
-        `An organizer has asked you to update your application.\n\n${reason}\n\nYou can edit your answers and resubmit now.`,
-      ),
-      action: { label: "Revise application", path: "/apply" },
-    };
+export function applicationRejectedEmail(reason: string): EmailContent {
   return {
     ...emailContent(
       "Your volunteer application was not approved",
-      `Reason: ${reason}\n\nYou can start a new application with the same account after ${reapplicationWaitDays} days. Check your application status for the exact time.\n\nIf you have questions, contact ${contactEmail}.`,
+      `Reason: ${reason}\n\nYou can edit your answers and resubmit now.\n\nIf you have questions, contact ${contactEmail}.`,
     ),
-    action: { label: "View application", path: "/volunteer" },
+    action: { label: "Edit and resubmit", path: "/apply" },
   };
 }
 

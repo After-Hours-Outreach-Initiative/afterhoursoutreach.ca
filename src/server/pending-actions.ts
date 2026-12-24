@@ -617,11 +617,9 @@ async function describe(
     }
     if (organizer.action === "reject-application")
       return {
-        summary: organizer.requestRevision
-          ? `Requesting revisions from ${name}`
-          : `Rejecting ${name}'s application`,
+        summary: `Rejecting ${name}'s application`,
         area: "application",
-        verb: organizer.requestRevision ? "Request revisions" : "Reject",
+        verb: "Reject",
         targets,
         holds,
       };

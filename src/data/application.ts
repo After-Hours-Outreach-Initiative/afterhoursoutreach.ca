@@ -1,8 +1,6 @@
 import { isCalendarDate } from "./date-input";
 import { personDisplayName } from "./person-name";
 
-export const reapplicationWaitDays = 14;
-
 export interface ApplicationAnswers {
   firstName: string;
   middleNames: string;
