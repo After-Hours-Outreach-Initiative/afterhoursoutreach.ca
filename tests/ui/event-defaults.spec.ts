@@ -40,9 +40,7 @@ test("organizers share the event calendar and cards with role-gated controls", a
   await expect(page.getByRole("group", { name: "Filter events" })).toHaveCount(
     0,
   );
-  await expect(
-    page.locator("[data-event-list] > [data-live-event][hidden]"),
-  ).toHaveCount(0);
+  await expect(page.locator("[data-live-event][hidden]")).toHaveCount(0);
   await (
     await openLocalAccountSwitcher(page)
   )

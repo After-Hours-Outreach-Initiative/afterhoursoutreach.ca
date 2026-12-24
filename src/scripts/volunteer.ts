@@ -132,62 +132,6 @@ onPageLoad((page) => {
 
   initSignupMoveCalendars(page);
 
-  const monthLabel = new Intl.DateTimeFormat("en-CA", {
-    month: "long",
-    year: "numeric",
-    timeZone: "America/Vancouver",
-  });
-  function syncHistory(root: HTMLElement) {
-    const filter = root.querySelector<HTMLElement>("[data-history-filter]");
-    const select = filter?.querySelector("select");
-    if (!filter || !select) return;
-    const cards = [
-      ...root.querySelectorAll<HTMLElement>(
-        "[data-past-event-list] > [data-live-event]",
-      ),
-    ];
-    const months = new Map<string, number>();
-    let linkedMonth = "";
-    const firstLoad = !select.options.length;
-    const occurrence = new URLSearchParams(location.search).get("occurrence");
-    for (const card of cards) {
-      const month = monthLabel.format(Number(card.dataset.eventStart));
-      card.dataset.historyGroup = month;
-      months.set(month, (months.get(month) ?? 0) + 1);
-      if (
-        card.dataset.liveEvent === occurrence ||
-        location.hash === "#" + card.id
-      )
-        linkedMonth = month;
-    }
-    const previous = select.value;
-    const counts = JSON.stringify([...months]);
-    if (select.dataset.counts !== counts) {
-      select.dataset.counts = counts;
-      select.replaceChildren(
-        ...Array.from(
-          months,
-          ([name, count]) => new Option(`${name} (${count})`, name),
-        ),
-        ...(months.size > 1
-          ? [new Option(`All months (${cards.length})`, "all")]
-          : []),
-        new Option("Hide past events", "none"),
-      );
-      if (firstLoad && linkedMonth) select.value = linkedMonth;
-      else if (
-        (previous === "all" && months.size > 1) ||
-        previous === "none" ||
-        months.has(previous)
-      )
-        select.value = previous;
-    }
-    filter.hidden = !months.size;
-    for (const card of cards)
-      card.hidden =
-        select.value !== "all" && card.dataset.historyGroup !== select.value;
-  }
-
   function syncEventBrowser(root: HTMLElement) {
     const empty = root.querySelector<HTMLElement>("[data-empty-events]");
     if (empty)
@@ -196,20 +140,11 @@ onPageLoad((page) => {
       );
     syncEventCalendar(root);
     syncBulkEventSelection(root);
-    syncHistory(root);
   }
 
   document
     .querySelectorAll<HTMLElement>("[data-event-browser]")
     .forEach((root) => {
-      syncHistory(root);
-      root.addEventListener("change", (event) => {
-        if (
-          event.target instanceof HTMLSelectElement &&
-          event.target.matches("[data-history-month]")
-        )
-          syncHistory(root);
-      });
       syncEventCalendar(root);
       initBulkEvents(root);
       initEventCalendarSwipe(root);
@@ -430,24 +365,52 @@ onPageLoad((page) => {
       }
     };
     syncList(list, refreshed.querySelector("[data-event-list]")!);
-    let pastList = root.querySelector<HTMLElement>("[data-past-event-list]");
-    const nextPastList = refreshed.querySelector<HTMLElement>(
-      "[data-past-event-list]",
+    let history = root.querySelector<HTMLElement>("[data-event-history]");
+    const nextHistory = refreshed.querySelector<HTMLElement>(
+      "[data-event-history]",
     );
-    // History is omitted when empty, but can appear or disappear during polling.
-    if (!pastList && nextPastList) {
+    if (!history && nextHistory) {
       const section = document.importNode(
-        nextPastList.closest("section")!,
+        nextHistory.closest("section")!,
         true,
       );
-      pastList = section.querySelector<HTMLElement>("[data-past-event-list]")!;
-      // Reconcile cards normally so an occurrence keeps its expanded roster.
-      pastList.replaceChildren();
+      history = section.querySelector<HTMLElement>("[data-event-history]")!;
+      history.replaceChildren();
       root.insertBefore(section, list.closest("section")!.nextSibling);
-    } else if (pastList && !nextPastList) {
-      pastList.closest("section")!.remove();
+    } else if (history && !nextHistory) {
+      history.closest("section")!.remove();
     }
-    if (pastList && nextPastList) syncList(pastList, nextPastList);
+    if (history && nextHistory) {
+      // Keep each month's disclosure and its roster controls alive across polls.
+      const groups = new Map(
+        [
+          ...history.querySelectorAll<HTMLDetailsElement>(
+            "[data-history-month]",
+          ),
+        ].map((group) => [group.dataset.historyMonth, group]),
+      );
+      let position = history.firstElementChild;
+      for (const next of nextHistory.querySelectorAll<HTMLDetailsElement>(
+        "[data-history-month]",
+      )) {
+        const key = next.dataset.historyMonth;
+        let group = groups.get(key);
+        groups.delete(key);
+        if (!group) {
+          group = document.importNode(next, true);
+          group.querySelector("[data-past-event-list]")!.replaceChildren();
+        }
+        if (group !== position) history.insertBefore(group, position);
+        position = group.nextElementSibling;
+        group.querySelector("[data-month-count]")!.textContent =
+          next.querySelector("[data-month-count]")!.textContent;
+        syncList(
+          group.querySelector("[data-past-event-list]")!,
+          next.querySelector("[data-past-event-list]")!,
+        );
+      }
+      for (const obsolete of groups.values()) obsolete.remove();
+    }
     for (const selector of [
       "[data-empty-events]",
       "[data-event-limit]",

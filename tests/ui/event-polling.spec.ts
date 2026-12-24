@@ -561,10 +561,12 @@ test("events retain recurring dates, polling, actions and past events without fi
   const past = page.locator("[data-past-event-list]");
   const pastOccurrence = past.locator(`[data-live-event="${occurrenceId}"]`);
   await expect(pastOccurrence).toBeVisible({ timeout: 25_000 });
-  const month = page.getByRole("combobox", { name: "Past events by month" });
-  await month.selectOption("none");
+  const month = page
+    .locator("[data-history-month]")
+    .filter({ has: page.locator('[data-live-event="' + occurrenceId + '"]') });
+  await month.locator("summary").first().click();
   await expect(pastOccurrence).toBeHidden();
-  await month.selectOption({ index: 0 });
+  await month.locator("summary").first().click();
   await expect(pastOccurrence).toBeVisible();
   await expect(
     page.locator(`[data-event-list] > [data-live-event="${occurrenceId}"]`),
@@ -625,7 +627,5 @@ test("events retain recurring dates, polling, actions and past events without fi
   await expect(page.getByRole("group", { name: "Filter events" })).toHaveCount(
     0,
   );
-  await expect(
-    page.locator("[data-event-list] > [data-live-event][hidden]"),
-  ).toHaveCount(0);
+  await expect(page.locator("[data-live-event][hidden]")).toHaveCount(0);
 });

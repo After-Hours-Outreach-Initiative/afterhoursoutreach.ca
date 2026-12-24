@@ -14,6 +14,7 @@ import {
 import { eventViewVersion } from "@/server/events/version";
 import { countReadyApplications, listVolunteers } from "@/server/db/volunteers";
 import { listViewerEvents, type EventViewer } from "@/server/events/view-as";
+import ChevronDownIcon from "@/components/icons/ChevronDownIcon.astro";
 import ViewAsMenu from "./ViewAsMenu.astro";
 import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
 import RosterPerson from "./RosterPerson.astro";
@@ -91,6 +92,20 @@ const [
     ? loadApplicationProgress(env.DB, actor.id)
     : Promise.resolve(null),
 ]);
+// The query already orders patrols newest first, including across year boundaries.
+const monthLabel = new Intl.DateTimeFormat("en-CA", {
+  month: "long",
+  year: "numeric",
+  timeZone: "America/Vancouver",
+});
+const history = new Map<string, typeof pastEvents>();
+for (const event of pastEvents) {
+  const label = monthLabel.format(event.startsAt);
+  const group = history.get(label);
+  if (group) group.push(event);
+  else history.set(label, [event]);
+}
+const linkedEvent = Astro.url.searchParams.get("occurrence");
 const viewAsPeople = (directory?.allRows ?? [])
   .filter((person) => person.active && person.applicationApproved)
   .map(({ id, name, searchName, role, category, medicMark }) => ({
@@ -363,23 +378,35 @@ const destinations = events.filter(
       <section class="volunteer-events" aria-labelledby="past-events-heading">
         <div class="volunteer-section-heading">
           <h2 id="past-events-heading">Past events</h2>
-          <label class="volunteer-field" hidden data-history-filter>
-            <span class="sr-only">Past events by month</span>
-            <select data-history-month></select>
-          </label>
         </div>
-        <ul class="volunteer-event-list" data-past-event-list>
-          {pastEvents.map((event) => (
-            <EventCard
-              event={event}
-              actor={subject}
-              organizer={manage}
-              preview={Boolean(viewer)}
-              roster={rosters.filter((person) => person.eventId === event.id)}
-              destinations={[]}
-            />
+        <div data-event-history>
+          {Array.from(history, ([month, patrols], index) => (
+            <details
+              data-history-month={month}
+              open={index === 0 || patrols.some(event => event.id === linkedEvent)}
+            >
+              <summary>
+                <ChevronDownIcon class="size-5 shrink-0" />
+                <span>{month}</span>
+                <span data-month-count>
+                  {patrols.length} {patrols.length === 1 ? "patrol" : "patrols"}
+                </span>
+              </summary>
+              <ul class="volunteer-event-list" data-past-event-list>
+                {patrols.map((event) => (
+                  <EventCard
+                    event={event}
+                    actor={subject}
+                    organizer={manage}
+                    preview={Boolean(viewer)}
+                    roster={rosters.filter((person) => person.eventId === event.id)}
+                    destinations={[]}
+                  />
+                ))}
+              </ul>
+            </details>
           ))}
-        </ul>
+        </div>
         <p
           class="volunteer-help"
           data-past-event-limit
@@ -402,6 +429,38 @@ const destinations = events.filter(
 </script>
 
 <style>
+  [data-event-history] {
+    border-bottom: 1px solid #3f3f46;
+  }
+  [data-history-month] > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 0.25rem;
+    border-top: 1px solid #3f3f46;
+    cursor: pointer;
+    list-style: none;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  [data-history-month] > summary::-webkit-details-marker {
+    display: none;
+  }
+  [data-history-month] > summary:hover {
+    color: #93c5fd;
+  }
+  [data-history-month]:not([open]) > summary :global(svg) {
+    transform: rotate(-90deg);
+  }
+  [data-month-count] {
+    margin-left: auto;
+    color: #a1a1aa;
+    font-size: 0.9375rem;
+    font-weight: normal;
+  }
+  [data-past-event-list] {
+    margin-bottom: 1.5rem;
+  }
   [data-event-view="manage"] [data-past-event-list] {
     grid-template-columns: minmax(0, 1fr);
   }
