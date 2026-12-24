@@ -139,7 +139,7 @@ onPageLoad((page) => {
   });
   function syncHistory(root: HTMLElement) {
     const filter = root.querySelector<HTMLElement>("[data-history-filter]");
-    const select = filter?.querySelector<HTMLSelectElement>("select");
+    const select = filter?.querySelector("select");
     if (!filter || !select) return;
     const cards = [
       ...root.querySelectorAll<HTMLElement>(
