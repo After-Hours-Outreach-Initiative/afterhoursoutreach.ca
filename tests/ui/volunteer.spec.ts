@@ -108,7 +108,9 @@ test("events show all permitted event types and ignore legacy filters while pres
     );
     expect(types).toContain("true");
     expect(types).toContain("false");
-    await expect(page.locator("[data-live-event][hidden]")).toHaveCount(0);
+    await expect(
+      page.locator("[data-event-list] > [data-live-event][hidden]"),
+    ).toHaveCount(0);
     await expect(
       page.locator('[data-live-event="local-fixture-event-orientation"]'),
     ).toBeVisible();

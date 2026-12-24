@@ -1556,7 +1556,9 @@ describe(
             page.getByRole("group", { name: "Filter events", exact: true }),
           ).toHaveCount(0);
           assert.equal(
-            await page.locator("[data-live-event][hidden]").count(),
+            await page
+              .locator("[data-event-list] > [data-live-event][hidden]")
+              .count(),
             0,
           );
           assert.equal(

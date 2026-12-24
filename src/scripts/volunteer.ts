@@ -132,6 +132,62 @@ onPageLoad((page) => {
 
   initSignupMoveCalendars(page);
 
+  const monthLabel = new Intl.DateTimeFormat("en-CA", {
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Vancouver",
+  });
+  function syncHistory(root: HTMLElement) {
+    const filter = root.querySelector<HTMLElement>("[data-history-filter]");
+    const select = filter?.querySelector<HTMLSelectElement>("select");
+    if (!filter || !select) return;
+    const cards = [
+      ...root.querySelectorAll<HTMLElement>(
+        "[data-past-event-list] > [data-live-event]",
+      ),
+    ];
+    const months = new Map<string, number>();
+    let linkedMonth = "";
+    const firstLoad = !select.options.length;
+    const occurrence = new URLSearchParams(location.search).get("occurrence");
+    for (const card of cards) {
+      const month = monthLabel.format(Number(card.dataset.eventStart));
+      card.dataset.historyGroup = month;
+      months.set(month, (months.get(month) ?? 0) + 1);
+      if (
+        card.dataset.liveEvent === occurrence ||
+        location.hash === "#" + card.id
+      )
+        linkedMonth = month;
+    }
+    const previous = select.value;
+    const counts = JSON.stringify([...months]);
+    if (select.dataset.counts !== counts) {
+      select.dataset.counts = counts;
+      select.replaceChildren(
+        ...Array.from(
+          months,
+          ([name, count]) => new Option(`${name} (${count})`, name),
+        ),
+        ...(months.size > 1
+          ? [new Option(`All months (${cards.length})`, "all")]
+          : []),
+        new Option("Hide past events", "none"),
+      );
+      if (firstLoad && linkedMonth) select.value = linkedMonth;
+      else if (
+        (previous === "all" && months.size > 1) ||
+        previous === "none" ||
+        months.has(previous)
+      )
+        select.value = previous;
+    }
+    filter.hidden = !months.size;
+    for (const card of cards)
+      card.hidden =
+        select.value !== "all" && card.dataset.historyGroup !== select.value;
+  }
+
   function syncEventBrowser(root: HTMLElement) {
     const empty = root.querySelector<HTMLElement>("[data-empty-events]");
     if (empty)
@@ -140,11 +196,20 @@ onPageLoad((page) => {
       );
     syncEventCalendar(root);
     syncBulkEventSelection(root);
+    syncHistory(root);
   }
 
   document
     .querySelectorAll<HTMLElement>("[data-event-browser]")
     .forEach((root) => {
+      syncHistory(root);
+      root.addEventListener("change", (event) => {
+        if (
+          event.target instanceof HTMLSelectElement &&
+          event.target.matches("[data-history-month]")
+        )
+          syncHistory(root);
+      });
       syncEventCalendar(root);
       initBulkEvents(root);
       initEventCalendarSwipe(root);

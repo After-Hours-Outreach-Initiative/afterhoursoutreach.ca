@@ -363,6 +363,10 @@ const destinations = events.filter(
       <section class="volunteer-events" aria-labelledby="past-events-heading">
         <div class="volunteer-section-heading">
           <h2 id="past-events-heading">Past events</h2>
+          <label class="volunteer-field" hidden data-history-filter>
+            <span class="sr-only">Past events by month</span>
+            <select data-history-month></select>
+          </label>
         </div>
         <ul class="volunteer-event-list" data-past-event-list>
           {pastEvents.map((event) => (
@@ -381,7 +385,7 @@ const destinations = events.filter(
           data-past-event-limit
           hidden={pastEvents.length !== 100}
         >
-          Showing the 100 most recent past events.
+          History includes the 100 most recent past events.
         </p>
       </section>
     )}
