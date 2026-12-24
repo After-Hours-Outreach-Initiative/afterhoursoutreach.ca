@@ -27,8 +27,7 @@ import PublicEventRoster from "./PublicEventRoster.astro";
 import AddAttendee from "./AddAttendee.astro";
 
 interface Props {
-  event: EventRow;
-  changes?: PatrolChange[];
+  event: EventRow & { changes?: PatrolChange[] };
   // The caller must gate access with canViewEvents.
   actor: Actor;
   organizer: boolean;
@@ -41,7 +40,6 @@ interface Props {
 }
 const {
   event,
-  changes = [],
   actor,
   organizer,
   roster,
@@ -50,6 +48,7 @@ const {
   publicRoster = [],
   preview = false,
 } = Astro.props;
+const changes = event.changes ?? [];
 const now = Date.now();
 const future = event.startsAt > now;
 const endsAt = patrolEnd(event);
