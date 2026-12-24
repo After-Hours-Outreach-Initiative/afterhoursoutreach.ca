@@ -142,12 +142,12 @@ const contents = [
       </p>
     )}
     {!person.applicationApproved && <div data-pending-slot />}
-    {!person.applicationApproved && (
+    {!person.applicationApproved && profile.answers.teams.includes("medic") && !profile.canVerifyMedic ? <p class="volunteer-notice">Another organizer must review this Medic application.</p> : !person.applicationApproved && (
       <div
         class="review-actions application-decision-actions mt-6"
         data-volunteer-controls={ready ? "" : undefined}
       >
-        <AccessDecision {person} decision="approve" />
+        <AccessDecision {person} decision="approve" medicVersion={profile.answers.teams.includes("medic")?profile.profileVersion:undefined} />
         {!person.applicationRejectionReason &&
           (ready ? (
             <AccessDecision {person} decision="reject" />

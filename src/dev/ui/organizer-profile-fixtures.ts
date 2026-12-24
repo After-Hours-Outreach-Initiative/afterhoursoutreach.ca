@@ -332,6 +332,7 @@ export function createProfileFixture(
       "I want to support neighbour-led outreach and help people access supplies, practical care, and a welcoming conversation.",
     teams: scenario.medic ? ["outreach", "medic"] : ["outreach"],
     certifications: scenario.medic ? ["advanced-first-aid"] : [],
+    certificationIssued: scenario.medic ? "2025-01-01" : "",
     certificationExpiry: scenario.medic ? "2028-06-18" : "",
     certification: "",
     experience: "",
@@ -439,6 +440,8 @@ export function createProfileFixture(
       twoFactorEnabled: Number(Boolean(scenario.organizer)),
     },
     profile: {
+      profileVersion: 0,
+      canVerifyMedic: true,
       answers,
       email,
       submittedAt: new Date(timestamp).toISOString(),

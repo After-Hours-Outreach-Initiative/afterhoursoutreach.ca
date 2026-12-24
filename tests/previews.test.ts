@@ -1,10 +1,11 @@
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { unstable_readConfig as readConfig } from "wrangler";
 
-const configPath = new URL("../wrangler.jsonc", import.meta.url).pathname;
+const configPath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url));
 
 test("branch previews target the main Worker with non-production bindings, not version URLs", () => {
   const config = readConfig({ config: configPath });

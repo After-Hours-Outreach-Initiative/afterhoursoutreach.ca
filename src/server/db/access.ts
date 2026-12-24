@@ -82,6 +82,9 @@ async function actorFor(
         last_name: true,
         preferred_name: true,
         registered_at: true,
+        teams: true,
+        medic_verified_until: true,
+        medic_review_id: true,
         naloxone_completed_at: true,
       },
     }),
@@ -98,6 +101,13 @@ async function actorFor(
     role: person.role,
     twoFactorEnabled: person.twoFactorEnabled,
     twoFactorVerified: session.twoFactorVerified,
+    ...(application?.teams.includes("medic") && status?.registration_approved
+      ? {
+          medicUpdateRequired:
+            (application.medic_verified_until ?? 0) <= Date.now(),
+          medicReviewId: application.medic_review_id,
+        }
+      : {}),
     applicationSubmitted: Boolean(application),
     applicationComplete: isApplicationComplete({
       submittedAt: application?.registered_at?.getTime() ?? null,

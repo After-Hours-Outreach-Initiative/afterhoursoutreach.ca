@@ -24,7 +24,7 @@ const {
 } = Astro.props;
 // Mirror the directory rows, which derive these marks in SQL.
 const approved = Boolean(person.applicationApproved);
-const medicTeam = teams.includes("medic");
+const medicTeam = teams.includes("medic") && person.credentialActive !== 0 && person.credentialActive !== null;
 const category = !person.patrolApproved
   ? "new-volunteer"
   : approved && medicTeam

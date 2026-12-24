@@ -19,6 +19,7 @@ import {
 import { RequestError } from "../http";
 import {
   approvedMedicSql,
+  patrolCredentialTime,
   applicationReadyForReviewSql,
   attendeeCategorySql,
   includesOrientationSql,
@@ -288,7 +289,7 @@ export async function searchSignupCandidates(
   const rows = await db
     .prepare(
       `SELECT u.id, u.role, u.developer_label AS developerLabel, ${profileDisplayNameSql} AS name,
-    ${attendeeCategorySql("u.id")} AS category, ${medicMarkSql("u.id")} AS medicMark
+    ${attendeeCategorySql("u.id", patrolCredentialTime)} AS category, ${medicMarkSql("u.id", patrolCredentialTime)} AS medicMark
     FROM user u JOIN profile p ON p.user_id = u.id
     JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
     WHERE ${signupCandidateSql} AND ${writePermission(true)}
@@ -527,7 +528,7 @@ export async function listEvents(
       AND ${signupNewVolunteerSql()}) AS newVolunteerConfirmed,
     (SELECT count(*) FROM signup s WHERE s.event_id = e.id AND s.status = 'confirmed'
       AND ${signupMedicSql()}) AS medicConfirmed,
-    ${approvedMedicSql("?")} AS medicEligible,
+    ${approvedMedicSql("?", patrolCredentialTime)} AS medicEligible,
     ${organizer ? `(${futureSignups(true)})` : "0"} AS futureConfirmed,
     ${
       organizer

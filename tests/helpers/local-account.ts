@@ -12,7 +12,9 @@ export async function fillApplicationField(
   name: string,
   value: string,
 ) {
-  if (!["birthDate", "certificationExpiry"].includes(name)) {
+  if (
+    !["birthDate", "certificationIssued", "certificationExpiry"].includes(name)
+  ) {
     await scope.locator(`[name="${name}"]`).fill(value);
     return;
   }
@@ -69,6 +71,7 @@ export const sampleAnswers = {
   teams: ["outreach"],
   certification: "None",
   certifications: [],
+  certificationIssued: "",
   certificationExpiry: "",
   experience: "None",
   training: ["none"],

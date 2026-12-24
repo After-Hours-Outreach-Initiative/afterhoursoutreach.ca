@@ -144,6 +144,9 @@ const describedBy = `error-${errorField}${help ? ` help-${id}` : ""}`;
       ? `${date}${withTime ? `T${time}` : ""}`
       : ""}
   />
+  {name === "certificationExpiry" && (
+    <span class="volunteer-help" data-optional-expiry hidden>Leave blank if it never expires.</span>
+  )}
   <FieldError field={errorField} message={message} />
   {
     warnPast && (

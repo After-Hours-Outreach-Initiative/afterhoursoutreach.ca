@@ -35,13 +35,16 @@ const certifications = [
 const teams = "CASE WHEN json_valid(p.teams) THEN p.teams ELSE '[]' END";
 const certs =
   "CASE WHEN json_valid(p.medical_certifications) THEN p.medical_certifications ELSE '[]' END";
+// A replacement under review must never postpone the previous credential's reminders.
+const expiry =
+  "(CASE WHEN p.medic_verified_until IS NOT NULL THEN p.medic_verified_expiry ELSE p.medical_certification_expiry END)";
 const eligibleProfile = `s.active = 1 AND u.email_verified = 1
   AND json_type(${teams}) = 'array'
   AND EXISTS (SELECT 1 FROM json_each(${teams}) WHERE value = 'medic')
   AND json_type(${certs}) = 'array'
   AND EXISTS (SELECT 1 FROM json_each(${certs}) WHERE type = 'text' AND value IN (${certifications}))
-  AND p.medical_certification_expiry GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-  AND date(p.medical_certification_expiry, '+0 days') = p.medical_certification_expiry`;
+  AND ${expiry} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+  AND date(${expiry}, '+0 days') = ${expiry}`;
 
 /** No historical backfill: warn within 30 days; expired mail catches up seven days. */
 export async function queueMedicCertificationNotifications(
@@ -55,10 +58,10 @@ export async function queueMedicCertificationNotifications(
         .prepare(
           `
       INSERT INTO medic_certification_notification (id, user_id, expiry, kind, created_at)
-      SELECT lower(hex(randomblob(16))), p.user_id, p.medical_certification_expiry, ?, ?
+      SELECT lower(hex(randomblob(16))), p.user_id, ${expiry}, ?, ?
       FROM profile p JOIN user u ON u.id = p.user_id JOIN volunteer_status s ON s.user_id = p.user_id
-      WHERE ${eligibleProfile} AND p.medical_certification_expiry >= ?
-        AND p.medical_certification_expiry ${kind === "warning" ? "<=" : "<"} ?
+      WHERE ${eligibleProfile} AND ${expiry} >= ?
+        AND ${expiry} ${kind === "warning" ? "<=" : "<"} ?
       ON CONFLICT(user_id, expiry, kind) DO NOTHING
     `,
         )
@@ -75,7 +78,7 @@ export async function queueMedicCertificationNotifications(
 
 const currentProfile = `EXISTS (
   SELECT 1 FROM profile p JOIN user u ON u.id = p.user_id JOIN volunteer_status s ON s.user_id = p.user_id
-  WHERE p.user_id = n.user_id AND p.medical_certification_expiry = n.expiry AND ${eligibleProfile}
+  WHERE p.user_id = n.user_id AND ${expiry} = n.expiry AND ${eligibleProfile}
     AND (n.delivery_payload IS NULL OR json_extract(n.delivery_payload, '$.to[0]') = u.email)
 )`;
 const due = `((n.kind = 'warning' AND n.expiry >= ? AND n.expiry <= ?)

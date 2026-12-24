@@ -1,3 +1,9 @@
+import { snapshot } from "./medic-review";
+import {
+  vancouverInput,
+  vancouverInstant,
+  addCalendarDays,
+} from "../../data/event-time";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -169,6 +175,7 @@ const profileAnswersSchema = z.strictObject({
         .map((option) => option.value),
     ),
   otherExperience: z.string().trim().max(2000).default(""),
+  certificationIssued: z.string().trim().default(""),
   certificationExpiry: z
     .string()
     .trim()
@@ -192,6 +199,7 @@ function validateTraining(
     | "teams"
     | "certifications"
     | "experience"
+    | "certificationIssued"
     | "certificationExpiry"
     | "training"
     | "otherTraining"
@@ -246,6 +254,41 @@ function validateTraining(
       message: "Describe your other relevant experience.",
     });
   if (!answers.teams.includes("medic")) return;
+  // A lapsed credential must not block unrelated profile edits.
+  if (
+    answers.certifications.length === 1 &&
+    previous?.teams.includes("medic") &&
+    previous.certificationIssued === answers.certificationIssued &&
+    previous.certificationExpiry === answers.certificationExpiry &&
+    previous.experience === answers.experience &&
+    JSON.stringify(previous.certifications) ===
+      JSON.stringify(answers.certifications)
+  )
+    return;
+  const today = vancouverInput(Date.now()).slice(0, 10);
+  const issued = answers.certificationIssued;
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(issued) ||
+    !Number.isFinite(Date.parse(issued)) ||
+    new Date(issued).toISOString().slice(0, 10) !== issued ||
+    issued > today
+  )
+    context.addIssue({
+      code: "custom",
+      path: ["certificationIssued"],
+      message:
+        "Enter the issue date of your current credential, today or earlier.",
+    });
+  if (
+    answers.certificationExpiry &&
+    (answers.certificationExpiry < today ||
+      answers.certificationExpiry <= issued)
+  )
+    context.addIssue({
+      code: "custom",
+      path: ["certificationExpiry"],
+      message: "Enter a current expiry date after the issue date.",
+    });
   if (answers.certifications.length !== 1)
     context.addIssue({
       code: "custom",
@@ -258,7 +301,7 @@ function validateTraining(
       path: ["experience"],
       message: "Describe your other training and experience.",
     });
-  if (!answers.certificationExpiry)
+  if (!answers.certifications.includes("other") && !answers.certificationExpiry)
     context.addIssue({
       code: "custom",
       path: ["certificationExpiry"],
@@ -337,6 +380,7 @@ export async function loadProfile(binding: Env["DB"], userId: string) {
     teams: row.teams,
     certification: row.medical_certification,
     certifications: normalizeCertifications(row.medical_certifications),
+    certificationIssued: row.medical_certification_issued ?? "",
     certificationExpiry: row.medical_certification_expiry ?? "",
     experience: row.training_experience,
     ...normalizeTrainingAnswers({
@@ -479,6 +523,7 @@ export async function saveProfile(
             crisisInterventionDetails: old.crisisInterventionDetails,
             relevantExperience: old.relevantExperience,
             otherExperience: old.otherExperience,
+            certificationIssued: old.certificationIssued,
             certificationExpiry: old.certificationExpiry,
             ...input,
             // Application-only answers cannot be replaced or block account edits.
@@ -610,6 +655,8 @@ export async function saveProfile(
                 ? `Explain why you want to volunteer (${motivationMaxWords} words or fewer).`
                 : (parsed.error.issues.find((issue) =>
                     [
+                      "certificationIssued",
+                      "certificationExpiry",
                       "teams",
                       "training",
                       "relevantExperience",
@@ -686,6 +733,14 @@ export async function saveProfile(
       teams: answers.teams,
       medical_certification: answers.certification,
       medical_certifications: answers.certifications,
+      medical_certification_issued: answers.certificationIssued || null,
+      medical_certification_until: answers.certificationExpiry
+        ? Date.parse(
+            vancouverInstant(
+              addCalendarDays(answers.certificationExpiry, 1) + "T00:00",
+            ),
+          )
+        : null,
       medical_certification_expiry: answers.certificationExpiry || null,
       training_experience: answers.experience,
       relevant_training: answers.training,
@@ -786,6 +841,23 @@ export async function saveProfile(
               ...permissions,
               ...draftParams,
             );
+    const wasMedic = old?.teams.includes("medic");
+    const wantsMedic = answers.teams.includes("medic");
+    const reviewChange =
+      old &&
+      !revision &&
+      (wasMedic !== wantsMedic ||
+        (wantsMedic &&
+          changedFields.some(
+            (key) =>
+              [
+                "certifications",
+                "certificationIssued",
+                "certificationExpiry",
+              ].includes(key) ||
+              (key === "experience" &&
+                answers.certifications.includes("other")),
+          )));
     const operationId = crypto.randomUUID();
     // changes() refers to the immediately preceding profile write. The audit ID
     // then gates every other effect, so losing CAS/insert attempts do nothing.
@@ -850,6 +922,23 @@ export async function saveProfile(
             writeGuard,
             submission,
           }) ?? [])
+        : []),
+      ...(reviewChange
+        ? [
+            binding
+              .prepare(
+                `${snapshot} AND ${writeGuard} AND EXISTS(SELECT 1 FROM volunteer_status WHERE user_id=p.user_id AND registration_approved=1)`,
+              )
+              .bind(
+                operationId,
+                userId,
+                wantsMedic ? "pending" : "withdrawn",
+                null,
+                now.getTime(),
+                userId,
+                operationId,
+              ),
+          ]
         : []),
       ...(!existing
         ? (options.firstSubmissionStatements?.({

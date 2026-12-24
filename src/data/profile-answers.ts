@@ -52,7 +52,9 @@ export function profileAnswerRows(
       name: field.name,
       label: field.label,
       value: answers?.[field.name] ?? "",
-      hidden: field.name === "certificationExpiry" && !medic,
+      hidden:
+        ["certificationIssued", "certificationExpiry"].includes(field.name) &&
+        !medic,
       wide: "multiline" in field,
     }));
   if (section.key === "training-and-safety")

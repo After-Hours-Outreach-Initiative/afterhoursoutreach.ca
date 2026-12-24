@@ -233,6 +233,7 @@ const nameFieldNames = ["firstName", "middleNames", "lastName"];
                       (field) =>
                         !nameFieldNames.includes(field.name) &&
                         field.name !== "experience" &&
+                        field.name !== "certificationIssued" &&
                         field.name !== "certificationExpiry" &&
                         field.name !== "otherTraining" &&
                         field.name !== "otherExperience" &&

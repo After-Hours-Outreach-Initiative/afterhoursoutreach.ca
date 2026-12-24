@@ -3,6 +3,7 @@ import type { VolunteerRow } from "@/server/db/volunteers";
 
 interface Props {
   person: VolunteerRow;
+  medicVersion?:number;
   decision:
     | "approve"
     | "reject"
@@ -10,7 +11,7 @@ interface Props {
     | "approve-patrol"
     | "revoke-patrol";
 }
-const { person, decision } = Astro.props;
+const { person, decision,medicVersion } = Astro.props;
 const id = `access-${decision}-${person.id}`;
 const copy = {
   approve: {
@@ -88,6 +89,7 @@ const approval = decision.startsWith("approve");
       </h3>
       <input type="hidden" name="userId" value={person.id} />
       <input type="hidden" name="version" value={person.updatedAt} />
+      {medicVersion!==undefined && <label><input type="checkbox" name="medicVersion" value={medicVersion} required /> I verified the applicant’s current Medic certification.</label>}
       {statusForm && (
         <>
           <input

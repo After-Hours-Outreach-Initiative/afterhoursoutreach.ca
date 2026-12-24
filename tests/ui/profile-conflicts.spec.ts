@@ -148,6 +148,7 @@ test("draft offline merges retain local input and unresolved conflicts survive r
         phone: "604-555-0133",
         teams: ["outreach", "medic"],
         certifications: ["other"],
+        certificationIssued: "2025-01-01",
         certificationExpiry: "2030-01-01",
         experience: "Account medical training",
       },

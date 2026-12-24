@@ -42,7 +42,7 @@ export async function runOrganizerAction(
     if (
       !(await db
         .prepare(
-          "SELECT id FROM audit_log WHERE id=? AND action IN ('approval_changed','active_changed','role_changed','application_rejected','application_revision_requested')",
+          "SELECT id FROM audit_log WHERE id=? AND action IN ('approval_changed','active_changed','role_changed','application_rejected','application_revision_requested','medic_reviewed')",
         )
         .bind(input.operation)
         .first())
@@ -62,6 +62,7 @@ export async function runOrganizerAction(
         version: input.version,
         active: input.active,
         applicationApproved: input.applicationApproved,
+        medicVersion: input.medicVersion,
         registrationApproved: input.registrationApproved,
         patrolApproved: input.patrolApproved,
         notify: input.notify,

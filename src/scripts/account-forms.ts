@@ -1,3 +1,4 @@
+import { vancouverInput } from "../data/event-time";
 import {
   countWords,
   motivationMaxWords,
@@ -99,6 +100,10 @@ export function initMedicCertifications(
   const other = section.querySelector<HTMLInputElement>('[value="other"]');
   const training = element.querySelector<HTMLElement>("[data-other-training]");
   const experience = training?.querySelector<HTMLTextAreaElement>("textarea");
+  const issued = element.querySelector<HTMLFieldSetElement>(
+    '[data-date-input="certificationIssued"]',
+  );
+  const start = issued?.querySelector<HTMLInputElement>("[data-native-date]");
   const expiry = element.querySelector<HTMLFieldSetElement>(
     "[data-certification-expiry]",
   );
@@ -152,8 +157,25 @@ export function initMedicCertifications(
   const update = () => {
     // Retain checked answers in FormData and drafts without hidden validation.
     for (const field of fields) field.required = medic.checked;
+    const today = vancouverInput(Date.now()).slice(0, 10);
+    if (issued && start) {
+      start.max = today;
+      setDateInputActive(issued, medic.checked);
+      issued.hidden = false;
+    }
     if (expiry) {
-      setDateInputActive(expiry, medic.checked);
+      const end = expiry.querySelector<HTMLInputElement>("[data-native-date]");
+      if (end)
+        end.min =
+          start?.value === today
+            ? new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10)
+            : today;
+      const optional = Boolean(other?.checked);
+      setDateInputActive(expiry, medic.checked, !optional);
+      const star = expiry.querySelector<HTMLElement>(".volunteer-required");
+      const note = expiry.querySelector<HTMLElement>("[data-optional-expiry]");
+      if (star) star.hidden = optional;
+      if (note) note.hidden = !optional;
       // The enclosing reveal owns visibility while the date validator still
       // deactivates required/custom validity synchronously on collapse.
       expiry.hidden = false;
@@ -172,6 +194,7 @@ export function initMedicCertifications(
     reveal(medic.checked);
   };
   medic.addEventListener("change", update);
+  start?.addEventListener("input", update);
   section.addEventListener("change", update);
   experience?.addEventListener("input", update);
   element.addEventListener("reset", () => queueMicrotask(update));
@@ -603,6 +626,7 @@ export function initAccountFormChanges(element: HTMLFormElement) {
     saved = next;
     savedDates = {
       birthDate: latest.birthDate,
+      certificationIssued: latest.certificationIssued,
       certificationExpiry: latest.certificationExpiry,
     };
     restoreAnswers(current);
@@ -646,6 +670,25 @@ export function initAccountFormChanges(element: HTMLFormElement) {
     },
     markSaved(submitted: FormData, latest?: ApplicationAnswers) {
       if (!latest) return;
+      const notice = document.querySelector("[data-medic-update]");
+      if (!latest.teams.includes("medic")) notice?.remove();
+      else if (
+        !baseline.teams.includes("medic") ||
+        latest.certificationIssued !== baseline.certificationIssued ||
+        latest.certificationExpiry !== baseline.certificationExpiry ||
+        latest.certifications[0] !== baseline.certifications[0] ||
+        (latest.certifications.includes("other") &&
+          latest.experience !== baseline.experience)
+      ) {
+        const message = notice ?? document.createElement("p");
+        if (!notice) {
+          message.className = "volunteer-notice";
+          message.setAttribute("data-medic-update", "");
+          element.insertAdjacentElement("beforebegin", message);
+        }
+        message.textContent =
+          "Credential submitted for organizer verification. Any current approval continues until expiry or a new approval.";
+      }
       const merged = mergeAnswers(
         asAnswers(submitted, submittedDates.get(submitted)),
         asAnswers(values(), readDateInputs(element)),

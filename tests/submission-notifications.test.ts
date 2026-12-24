@@ -202,7 +202,12 @@ beforeEach(async () => {
     );
   await db.batch([
     db.prepare("PRAGMA defer_foreign_keys=ON"),
-    ...tables.map(({ name }) => db.prepare(`DROP TABLE "${name}"`)),
+    ...tables
+      .sort(
+        (a, b) =>
+          Number(b.name === "medic_review") - Number(a.name === "medic_review"),
+      )
+      .map(({ name }) => db.prepare(`DROP TABLE "${name}"`)),
   ]);
   await db.batch(
     sourceSchemaStatements().map((statement) => db.prepare(statement)),

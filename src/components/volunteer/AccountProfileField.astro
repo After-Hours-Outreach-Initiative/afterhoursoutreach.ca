@@ -49,7 +49,7 @@ const message =
       value={values?.birthDate ?? ""}
       required={required && active}
     />
-  ) : field.name === "certificationExpiry" && !readOnly ? (
+  ) : ["certificationExpiry","certificationIssued"].includes(field.name) && !readOnly ? (
     <DateInput
       name={field.name}
       id={`profile-${field.name}`}

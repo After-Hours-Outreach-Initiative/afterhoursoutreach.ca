@@ -19,6 +19,7 @@ export interface ApplicationAnswers {
   motivation: string;
   teams: string[];
   certifications: string[];
+  certificationIssued: string;
   certificationExpiry: string;
   // Retained for profiles created before the certification multiselect.
   certification: string;
@@ -403,6 +404,13 @@ export const applicationFields = [
     section: "emergency-contact",
     label: "Relationship to emergency contact",
     required: true,
+  },
+  {
+    name: "certificationIssued",
+    section: "training-and-safety",
+    label: "Certification issue date",
+    required: true,
+    type: "text",
   },
   {
     name: "certificationExpiry",

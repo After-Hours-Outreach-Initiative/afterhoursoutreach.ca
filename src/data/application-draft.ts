@@ -57,6 +57,7 @@ export const applicationDraftAnswersSchema = z.preprocess(
     motivation: text(16_384),
     teams: choices(savedTeamOptions),
     certifications: choices(certificationOptions),
+    certificationIssued: text(),
     certificationExpiry: text(),
     experience: text(2000),
     training: choices(trainingOptions).refine(

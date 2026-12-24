@@ -244,6 +244,12 @@ export const profile = sqliteTable("profile", {
     .$type<string[]>()
     .notNull()
     .default(sql`'[]'`),
+  medical_certification_issued: text(),
+  // Exclusive Vancouver midnight after the last valid day. Null for undated credentials.
+  medical_certification_until: integer(),
+  medic_verified_until: integer(),
+  medic_verified_expiry: text(),
+  medic_review_id: text(),
   medical_certification_expiry: text(),
   training_experience: text().notNull(),
   relevant_training: text({ mode: "json" })
@@ -516,6 +522,7 @@ export const auditLog = sqliteTable(
         "profile_viewed",
         "profile_updated",
         "approval_changed",
+        "medic_reviewed",
         "application_rejected",
         "application_revision_requested",
         "application_resubmitted",
@@ -755,6 +762,36 @@ export const medicCertificationNotification = sqliteTable(
 );
 
 // One immutable snapshot per decision, attached to the existing applicant.
+export const medicReview = sqliteTable(
+  "medic_review",
+  {
+    id: text().primaryKey(),
+    user_id: text()
+      .notNull()
+      .references(() => profile.user_id, { onDelete: "cascade" }),
+    actor_id: text()
+      .notNull()
+      .references(() => user.id),
+    decision: text({
+      enum: [
+        "pending",
+        "verified",
+        "revise",
+        "declined",
+        "revoked",
+        "withdrawn",
+      ],
+    }).notNull(),
+    credential: text().notNull(),
+    issued: text(),
+    expiry: text(),
+    description: text(),
+    feedback: text(),
+    created_at: timestamp().notNull(),
+  },
+  (t) => [index("medic_review_history").on(t.user_id, t.created_at)],
+);
+
 export const applicationReview = sqliteTable(
   "application_review",
   {

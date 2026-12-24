@@ -1,4 +1,5 @@
 ---
+import MedicReview from "@/components/volunteer/MedicReview.astro";
 import { env } from "cloudflare:workers";
 import AccountLayout from "@/components/volunteer/AccountLayout.astro";
 import AccountProfileForm from "@/components/volunteer/AccountProfileForm.astro";
@@ -151,6 +152,7 @@ const contents = [
       idleHeading="Sections"
     />
     <div data-account-contents-body>
+      {values?.teams.includes("medic") && context?.actor?.applicationApproved && <MedicReview {userId} owner />}
       {values && !active && (
         <p class="volunteer-notice" role="status">
           Your volunteer account is inactive. Contact an organizer at{" "}

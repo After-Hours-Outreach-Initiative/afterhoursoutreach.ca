@@ -1,0 +1,196 @@
+---
+import { env } from "cloudflare:workers";
+import { medicDetails } from "@/server/db/medic-review";
+import { certificationOptions } from "@/data/application";
+interface Props {
+  userId: string;
+  owner?: boolean;
+  dashboard?: boolean;
+}
+const { userId, owner = false, dashboard = false } = Astro.props;
+const { state, history } = await medicDetails(env.DB, userId);
+if (!state || (!owner && !history.length && !state.active)) return null;
+const latest = history[0];
+const pending = latest?.decision === "pending";
+const labels: Record<string, string> = {
+  verified: "Verified",
+  pending: "Awaiting organizer verification",
+  declined: "Request declined",
+  revoked: "Medic status revoked",
+  revise: "Changes requested",
+  withdrawn: "Medic team left",
+};
+const date = new Intl.DateTimeFormat("en-CA", {
+  dateStyle: "medium",
+  timeZone: "America/Vancouver",
+});
+const current = state.active
+  ? state.expiry
+    ? "Verified through " + state.expiry
+    : "Verified · No expiry"
+  : state.untilMs
+    ? "Medic status suspended · Expired " + state.expiry
+    : "Medic status inactive";
+const actions = owner
+  ? !pending && !state.active && state.valid
+    ? ["pending"]
+    : []
+  : [
+      ...(pending
+        ? [...(state.valid ? ["verified"] : []), "revise", "declined"]
+        : []),
+      ...(state.active ? ["revoked"] : []),
+    ];
+const names: Record<string, string> = {
+  pending: "Submit for verification",
+  verified: "Verify certification",
+  revise: "Request changes",
+  declined: "Decline request",
+  revoked: "Revoke Medic status",
+};
+const label = (key: string) =>
+  certificationOptions.find((c) => c.value === key)?.label ?? key;
+---
+
+<section
+  id="medic-review"
+  class="volunteer-notice mb-6 space-y-3"
+  data-medic-update
+>
+  <h3 class="text-lg font-semibold">Medic certification</h3>
+  <p>{current}</p>
+  {latest && latest.decision !== "verified" && (
+    <p>
+      {labels[latest.decision]}
+      {latest.feedback && (
+        <span class="block whitespace-pre-wrap wrap-anywhere">
+          {latest.feedback}
+        </span>
+      )}
+    </p>
+  )}
+  {dashboard ? (
+    <a class="underline" href="/volunteer/account#medic-review">
+      View certification and update details
+    </a>
+  ) : (
+    <>
+      {owner && (
+        <p>
+          <a class="underline" href="#account-profile-team-interests">
+            Edit Team interests
+          </a>{" "}
+          to update your credential. Saving changes submits it for review. A
+          valid approval continues until expiry unless replaced or revoked.
+        </p>
+      )}
+      {pending && (
+        <p>
+          {label(latest.credential)} · Obtained {latest.issued} ·{" "}
+          {latest.expiry ? "Expires " + latest.expiry : "No expiry"}
+          {latest.description && (
+            <span class="block whitespace-pre-wrap">{latest.description}</span>
+          )}
+        </p>
+      )}
+      {!state.valid && <p>Current details are incomplete or expired.</p>}
+      {!owner && history.length > 0 && (
+        <details>
+          <summary class="cursor-pointer">
+            Certification history ({history.length})
+          </summary>
+          <ol>
+            {history.map((entry) => (
+              <li class="border-b py-3">
+                <strong>{labels[entry.decision]}</strong> ·{" "}
+                {date.format(entry.created_at)} · {entry.reviewer}
+                <p>
+                  {label(entry.credential)} · {entry.issued} ·{" "}
+                  {entry.expiry ?? "No expiry"}
+                </p>
+                {entry.description && <p>{entry.description}</p>}
+                {entry.feedback && (
+                  <p class="whitespace-pre-wrap">{entry.feedback}</p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {actions.map((decision) => (
+        <details>
+          <summary class="cursor-pointer underline">{names[decision]}</summary>
+          <form
+            class="mt-3 space-y-3"
+            data-medic-decision
+            method="post"
+            action="/api/v1/account/medic"
+          >
+            <input type="hidden" name="userId" value={userId} />
+            <input type="hidden" name="version" value={state.version} />
+            <input type="hidden" name="previous" value={state.previous ?? ""} />
+            <input type="hidden" name="decision" value={decision} />
+            {decision === "revoked" && (
+              <p>
+                This immediately removes Medic access and closes any pending
+                request. General outreach access stays unchanged.
+              </p>
+            )}
+            {decision !== "verified" && !owner && (
+              <label class="block">
+                Reason or feedback for the volunteer
+                <textarea
+                  class="block w-full rounded border p-2"
+                  name="feedback"
+                  required
+                  maxlength="2000"
+                />
+              </label>
+            )}
+            <button class="btn btn-outline" type="submit">
+              {owner ? "Confirm submission" : "Confirm and email volunteer"}
+            </button>
+            <p role="status"></p>
+          </form>
+        </details>
+      ))}
+    </>
+  )}
+</section>
+<script>
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (
+      !(form instanceof HTMLFormElement) ||
+      !form.matches("[data-medic-decision]")
+    )
+      return;
+    event.preventDefault();
+    const data = new FormData(form),
+      button = form.querySelector("button")!,
+      status = form.querySelector("p[role=status]")!;
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...Object.fromEntries(data),
+          version: Number(data.get("version")),
+          previous: data.get("previous") || null,
+        }),
+      });
+      const result = (await response.json()) as { message: string };
+      if (response.ok) {
+        location.reload();
+        return;
+      }
+      status.textContent = result.message;
+    } catch {
+      status.textContent =
+        "Unable to confirm the result. Refresh before trying again.";
+    }
+    button.disabled = false;
+  });
+</script>

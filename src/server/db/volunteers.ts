@@ -1,3 +1,5 @@
+import { medicTeam, reviewer, snapshot, canReview } from "./medic-review";
+import { submittedCredentialSql } from "./sql";
 import { z } from "zod";
 import {
   accessRegistrationCancelledEmail,
@@ -27,6 +29,7 @@ import { databaseWriteError } from "./errors";
 import {
   applicationReadyForReviewSql,
   revisionsRequestedSql,
+  currentCredentialSql,
   applicationStatusSql,
   attendeeCategorySql,
   includesOrientationSql,
@@ -60,6 +63,7 @@ interface DirectoryRoleOptions {
 }
 
 export interface VolunteerRow {
+  credentialActive?: number;
   id: string;
   name: string;
   role: "volunteer" | "organizer";
@@ -133,8 +137,11 @@ export async function countReadyApplications(db: Env["DB"], actor: Actor) {
         `SELECT count(*) AS count
          FROM user u JOIN profile p ON p.user_id = u.id
          JOIN volunteer_status v ON v.user_id = u.id
-         WHERE u.deleted_at IS NULL AND (${applicationStatusSql}) = 'awaiting'`,
+         WHERE u.deleted_at IS NULL AND ((${applicationStatusSql}) = 'awaiting' OR
+         (v.registration_approved=1 AND v.active=1 AND ${medicTeam} AND ${reviewer}
+           AND EXISTS (SELECT 1 FROM medic_review r WHERE r.id=p.medic_review_id AND r.decision='pending')))`,
       )
+      .bind(actor.id)
       .first<number>("count")) ?? 0
   );
 }
@@ -151,7 +158,7 @@ async function listPeople(
   // Application badges show submitted medic-team interest, not approval or
   // patrol eligibility. Approved volunteers retain the shared roster mark.
   const directoryMedicMarkSql = applications
-    ? "EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')"
+    ? `((CASE WHEN v.registration_approved=1 THEN ${currentCredentialSql("p")} ELSE ${submittedCredentialSql("p")} END) AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic'))`
     : medicMarkSql("u.id");
   // Completion dates the last applicant prerequisite, not account creation,
   // organizer approval, or patrol signup. SQLite max keeps missing steps null.
@@ -159,7 +166,7 @@ async function listPeople(
     "max(coalesce(unixepoch(json_extract(p.revised_application, '$.submittedAt')) * 1000,p.registered_at), p.naloxone_completed_at)";
   const { results: allRows } = await db
     .prepare(
-      `SELECT u.id, ${profileDisplayNameSql} AS name,
+      `SELECT u.id, ${profileDisplayNameSql} AS name, (CASE WHEN v.registration_approved=0 THEN ${submittedCredentialSql("p")} ELSE ${currentCredentialSql("p")} END) AS credentialActive,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
          ${applicationStatusSql} AS status, ${revisionsRequestedSql} AS revisionRequested, p.revised_application IS NOT NULL AS resubmitted, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
@@ -187,7 +194,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
   requireOrganizer(actor);
   return db
     .prepare(
-      `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+      `SELECT u.id, ${profileDisplayNameSql} AS name, ${currentCredentialSql("p")} AS credentialActive, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
@@ -257,7 +264,7 @@ export async function viewVolunteerProfile(
       .bind(accessId, actor.id, userId, Date.now(), ...permissionValues(actor)),
     db
       .prepare(
-        `SELECT coalesce(first_name, '') AS firstName, coalesce(middle_names, '') AS middleNames,
+        `SELECT p.updated_at AS profileVersion,coalesce(first_name, '') AS firstName, coalesce(middle_names, '') AS middleNames,
           coalesce(last_name, '') AS lastName, preferred_name AS preferredName,
           coalesce(pronouns, '') AS pronouns,
           phone, birth_date AS birthDate,
@@ -274,6 +281,7 @@ export async function viewVolunteerProfile(
           expired_first_aid_details AS expiredFirstAidDetails,
           crisis_intervention_details AS crisisInterventionDetails,
           relevant_experience AS relevantExperience, other_experience AS otherExperience,
+          coalesce(medical_certification_issued, '') AS certificationIssued,
           coalesce(medical_certification_expiry, '') AS certificationExpiry,
           coalesce(medical_conditions, '') AS medicalConditions,
           u.email, p.registered_at AS submittedAt,
@@ -363,6 +371,7 @@ export async function viewVolunteerProfile(
         | "relevantExperience"
         | "heardAboutUsSources"
       > & {
+        profileVersion: number;
         teams: string;
         certifications: string;
         training: string;
@@ -378,6 +387,7 @@ export async function viewVolunteerProfile(
     | undefined;
   if (!row) return null;
   const {
+    profileVersion,
     email,
     submittedAt,
     codeOfConductVersion,
@@ -395,6 +405,8 @@ export async function viewVolunteerProfile(
     ? (JSON.parse(row.heardAboutUsSources) as string[])
     : [];
   return {
+    profileVersion,
+    canVerifyMedic: actor.id !== userId && (await canReview(db, actor.id)),
     reviews: (
       results[4].results as unknown as {
         decision: "revise" | "reject";
@@ -446,6 +458,7 @@ export async function viewVolunteerProfile(
 }
 
 export const statusSchema = z.strictObject({
+  medicVersion: z.number().int().optional(),
   userId: z.string().min(1).max(200),
   version: z.number().int().nonnegative(),
   active: z.boolean(),
@@ -473,7 +486,7 @@ export async function setVolunteerStatus(
   const old = await db
     .prepare(
       `SELECT v.active, v.registration_approved AS applicationApproved, v.patrol_approved AS patrolApproved,
-        ${profileDisplayNameSql} AS name
+        ${profileDisplayNameSql} AS name, ${medicTeam} AS medic
       FROM volunteer_status v
       JOIN user u ON u.id = v.user_id
       LEFT JOIN profile p ON p.user_id = v.user_id
@@ -481,6 +494,7 @@ export async function setVolunteerStatus(
     )
     .bind(userId)
     .first<{
+      medic: number;
       active: number;
       applicationApproved: number;
       patrolApproved: number;
@@ -498,6 +512,14 @@ export async function setVolunteerStatus(
     parsed.data.applicationApproved ??
     parsed.data.registrationApproved ??
     Boolean(old.applicationApproved);
+  const verify = Boolean(
+    applicationApproved && !old.applicationApproved && old.medic,
+  );
+  if (verify && parsed.data.medicVersion === undefined)
+    throw new RequestError(
+      400,
+      "Verify the Medic credential before approving this application.",
+    );
   if (applicationApproved && !old.applicationApproved) {
     const blocked = await db
       .prepare(
@@ -587,6 +609,9 @@ export async function setVolunteerStatus(
               updated_at = ?
           WHERE user_id = ?
             AND updated_at = ?
+            AND (registration_approved=1 OR ?=0 OR (
+             application_rejection_reason IS NULL AND EXISTS(SELECT 1 FROM profile p WHERE p.user_id=volunteer_status.user_id
+              AND ((?=0 AND NOT ${medicTeam}) OR (?=1 AND ${medicTeam} AND p.updated_at=? AND ${submittedCredentialSql("p")} AND ${reviewer})))))
             AND (registration_approved=1 OR ?=0 OR NOT EXISTS(SELECT 1 FROM discord_requirement WHERE user_id=volunteer_status.user_id)
               OR EXISTS(SELECT 1 FROM profile p /* JOIN discord_link d ON d.user_id=p.user_id */
                 WHERE p.user_id=volunteer_status.user_id AND p.naloxone_completed_at IS NOT NULL
@@ -605,6 +630,11 @@ export async function setVolunteerStatus(
           now,
           userId,
           version,
+          Number(applicationApproved),
+          Number(verify),
+          Number(verify),
+          parsed.data.medicVersion ?? null,
+          actor.id,
           Number(applicationApproved),
           ...permissionValues(actor),
         ),
@@ -625,6 +655,23 @@ export async function setVolunteerStatus(
           JSON.stringify(fields),
           now,
         ),
+      ...(verify
+        ? [
+            db
+              .prepare(
+                `${snapshot} AND EXISTS(SELECT 1 FROM audit_log WHERE id=?)`,
+              )
+              .bind(
+                operation,
+                actor.id,
+                "verified",
+                null,
+                now,
+                userId,
+                operation,
+              ),
+          ]
+        : []),
       // Only queue opted-in mail, before cancellation loses the original roster.
       db
         .prepare(
@@ -693,7 +740,9 @@ export async function setVolunteerStatus(
           operation,
           userId,
           email.subject,
-          email.text,
+          verify
+            ? email.text + "\n\nYour Medic certification was verified."
+            : email.text,
           emailButtonValue(email.action),
           now,
           userId,
@@ -767,10 +816,17 @@ export async function rejectApplication(
           AND application_rejection_reason IS NULL
           AND EXISTS (SELECT 1 FROM profile p JOIN user u ON u.id=p.user_id
             WHERE p.user_id=volunteer_status.user_id AND u.deleted_at IS NULL AND u.email_verified=1
-              AND ${applicationReadyForReviewSql})
+              AND (NOT ${medicTeam} OR ${reviewer}) AND ${applicationReadyForReviewSql})
           AND ${writePermission(true)}`,
         )
-        .bind(reason, now, userId, version, ...permissionValues(actor)),
+        .bind(
+          reason,
+          now,
+          userId,
+          version,
+          actor.id,
+          ...permissionValues(actor),
+        ),
       db
         .prepare(
           `INSERT INTO audit_log (id, actor_id, subject_id, action, changed_fields, created_at)
@@ -873,6 +929,7 @@ export async function setRole(
           SET role = ?, developer_label = ?, updated_at = ?
           WHERE id = ?
             AND role = ? AND developer_label = ?
+            AND (?=0 OR EXISTS(SELECT 1 FROM user u WHERE u.id=? AND u.developer_label=0))
             AND ${writePermission(true)}
             AND (role = ? OR ? = 'volunteer' OR (email_verified = 1 AND EXISTS(
               SELECT 1 FROM volunteer_status WHERE user_id = ? AND active = 1 AND registration_approved = 1
@@ -885,6 +942,8 @@ export async function setRole(
           userId,
           target.role,
           target.developerLabel,
+          Number(label === "organizer"),
+          actor.id,
           ...permissionValues(actor),
           role,
           role,

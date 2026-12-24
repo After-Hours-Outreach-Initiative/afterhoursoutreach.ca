@@ -1,4 +1,5 @@
 ---
+import MedicReview from "./MedicReview.astro";
 import { env } from "cloudflare:workers";
 import {
   accountContext,
@@ -181,6 +182,7 @@ const destinations = events.filter(
       </h1>
     )}
   </Fragment>
+  {actor.medicUpdateRequired!==undefined && !viewer && <MedicReview userId={actor.id} owner dashboard />}
   <div
     data-event-browser
     data-event-view={manage ? "manage" : "volunteer"}
