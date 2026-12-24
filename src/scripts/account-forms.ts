@@ -153,7 +153,12 @@ export function initMedicCertifications(
     // Retain checked answers in FormData and drafts without hidden validation.
     for (const field of fields) field.required = medic.checked;
     if (expiry) {
-      setDateInputActive(expiry, medic.checked);
+      const optional = Boolean(other?.checked);
+      setDateInputActive(expiry, medic.checked, !optional);
+      const star = expiry.querySelector<HTMLElement>(".volunteer-required");
+      const note = expiry.querySelector<HTMLElement>("[data-optional-expiry]");
+      if (star) star.hidden = optional;
+      if (note) note.hidden = !optional;
       // The enclosing reveal owns visibility while the date validator still
       // deactivates required/custom validity synchronously on collapse.
       expiry.hidden = false;

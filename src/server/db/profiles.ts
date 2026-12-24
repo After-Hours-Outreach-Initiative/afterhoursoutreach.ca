@@ -259,7 +259,7 @@ function validateTraining(
       path: ["experience"],
       message: "Describe your other training and experience.",
     });
-  if (!answers.certificationExpiry)
+  if (!answers.certifications.includes("other") && !answers.certificationExpiry)
     context.addIssue({
       code: "custom",
       path: ["certificationExpiry"],
