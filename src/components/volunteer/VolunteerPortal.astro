@@ -92,20 +92,6 @@ const [
     ? loadApplicationProgress(env.DB, actor.id)
     : Promise.resolve(null),
 ]);
-// The query already orders patrols newest first, including across year boundaries.
-const monthLabel = new Intl.DateTimeFormat("en-CA", {
-  month: "long",
-  year: "numeric",
-  timeZone: "America/Vancouver",
-});
-const history = new Map<string, typeof pastEvents>();
-for (const event of pastEvents) {
-  const label = monthLabel.format(event.startsAt);
-  const group = history.get(label);
-  if (group) group.push(event);
-  else history.set(label, [event]);
-}
-const linkedEvent = Astro.url.searchParams.get("occurrence");
 const viewAsPeople = (directory?.allRows ?? [])
   .filter((person) => person.active && person.applicationApproved)
   .map(({ id, name, searchName, role, category, medicMark }) => ({
@@ -157,6 +143,16 @@ const destinations = events.filter(
     event.inSignupWindow &&
     !event.cancelledAt,
 );
+// Group the finished cards in query order, newest first across year boundaries.
+const monthLabel = new Intl.DateTimeFormat("en-CA", {
+  month: "long",
+  year: "numeric",
+  timeZone: "America/Vancouver",
+});
+const history = Map.groupBy(pastEvents, (event) =>
+  monthLabel.format(event.startsAt),
+);
+const linkedEvent = Astro.url.searchParams.get("occurrence");
 ---
 
 <AccountLayout
@@ -383,7 +379,9 @@ const destinations = events.filter(
           {Array.from(history, ([month, patrols], index) => (
             <details
               data-history-month={month}
-              open={index === 0 || patrols.some(event => event.id === linkedEvent)}
+              open={
+                index === 0 || patrols.some((event) => event.id === linkedEvent)
+              }
             >
               <summary>
                 <ChevronDownIcon class="size-5 shrink-0" />
@@ -399,7 +397,9 @@ const destinations = events.filter(
                     actor={subject}
                     organizer={manage}
                     preview={Boolean(viewer)}
-                    roster={rosters.filter((person) => person.eventId === event.id)}
+                    roster={rosters.filter(
+                      (person) => person.eventId === event.id,
+                    )}
                     destinations={[]}
                   />
                 ))}
