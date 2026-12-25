@@ -16,9 +16,14 @@
     max-width: 18.5rem;
     margin-inline: 0;
     position: sticky;
-    top: calc(
-      var(--site-header-rendered-height, var(--site-header-height, 6rem)) + 1rem
-    );
+    top: 0;
+    /* The header only stays pinned at the desktop breakpoint. */
+    @media (width >= 64rem) {
+      top: calc(
+        var(--site-header-rendered-height, var(--site-header-height, 6rem)) +
+          1rem
+      );
+    }
   }
 }
 .event-calendar-controls {
