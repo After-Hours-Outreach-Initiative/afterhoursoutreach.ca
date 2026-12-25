@@ -10,6 +10,7 @@ import {
 import {
   addCalendarDays,
   addCalendarMonths,
+  defaultEndTime,
   vancouverInput,
   vancouverInstant,
   vancouverOccurrenceInstant,
@@ -369,7 +370,7 @@ function insertOccurrences(
        open, hidden, includes_orientation, created_by, created_at, updated_at)
     SELECT 'patrol:' || ps.id || ':' || json_extract(j.value, '$.date'), 'patrol', ps.id,
       json_extract(j.value, '$.date'), json_extract(j.value, '$.startsAt'),
-       coalesce(json_extract(j.value, '$.title'), ''), coalesce(json_extract(j.value, '$.endTime'), '00:00'), json_extract(j.value, '$.meetingPoint'), json_extract(j.value, '$.meetingPointUrl'),
+       coalesce(json_extract(j.value, '$.title'), ''), coalesce(json_extract(j.value, '$.endTime'), '${defaultEndTime}'), json_extract(j.value, '$.meetingPoint'), json_extract(j.value, '$.meetingPointUrl'),
         json_extract(j.value, '$.spots'), json_extract(j.value, '$.minMedicSpots'),
         json_extract(j.value, '$.minNewVolunteerSpots'), json_extract(j.value, '$.maxNewVolunteers'), json_extract(j.value, '$.unregisterMinutes'),
         json_extract(j.value, '$.open'), json_extract(j.value, '$.hidden'), json_extract(j.value, '$.includesOrientation'), ps.created_by, ?, ?
@@ -507,7 +508,7 @@ export async function savePatrolSeries(
   id ??= crypto.randomUUID();
   const values = [
     data.title ?? "",
-    data.endTime ?? "00:00",
+    data.endTime ?? defaultEndTime,
     data.meetingPoint,
     data.meetingPointUrl || null,
     data.spots,
@@ -774,7 +775,7 @@ export async function updatePatrolSeriesFrom(
     localTime: base.localTime,
     dayOffset: base.dayOffset,
     title: base.title ?? "",
-    endTime: base.endTime ?? "00:00",
+    endTime: base.endTime ?? defaultEndTime,
     meetingPoint: base.meetingPoint,
     meetingPointUrl: base.meetingPointUrl ?? "",
     spots: base.spots,
@@ -907,7 +908,7 @@ export async function updatePatrolSeriesFrom(
     data.localTime,
     data.dayOffset,
     data.title ?? "",
-    data.endTime ?? "00:00",
+    data.endTime ?? defaultEndTime,
     data.meetingPoint,
     data.meetingPointUrl || null,
     data.spots,
@@ -1404,7 +1405,7 @@ export async function restorePatrolOccurrence(
     ? []
     : [
         template.title ?? "",
-        template.endTime ?? "00:00",
+        template.endTime ?? defaultEndTime,
         template.meetingPoint,
         template.meetingPointUrl,
         template.spots,

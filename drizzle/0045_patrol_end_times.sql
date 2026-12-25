@@ -89,11 +89,11 @@ DROP TRIGGER IF EXISTS "deleted_account_no_session";
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS "deleted_account_no_reactivation";
 --> statement-breakpoint
-ALTER TABLE `event` ADD `end_time` text DEFAULT '00:00' NOT NULL;
+ALTER TABLE `event` ADD `end_time` text DEFAULT '23:30' NOT NULL;
 --> statement-breakpoint
-ALTER TABLE `patrol_series` ADD `end_time` text DEFAULT '00:00' NOT NULL;
+ALTER TABLE `patrol_series` ADD `end_time` text DEFAULT '23:30' NOT NULL;
 --> statement-breakpoint
-ALTER TABLE `patrol_series_template` ADD `end_time` text DEFAULT '00:00' NOT NULL;
+ALTER TABLE `patrol_series_template` ADD `end_time` text DEFAULT '23:30' NOT NULL;
 --> statement-breakpoint
 -- Current database-enforced business rules. Edit this source, then run pnpm db:generate.
 -- Each trigger is one statement; the generator preserves it in a frozen migration.

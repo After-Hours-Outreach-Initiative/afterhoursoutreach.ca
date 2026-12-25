@@ -46,6 +46,7 @@ import {
 import type { EventLimits } from "../../data/event-limits";
 import { eventUnregisterDeadline } from "../../data/event-unregistration";
 import {
+  defaultEndTime,
   patrolEnd,
   vancouverInput,
   vancouverInstant,
@@ -683,7 +684,7 @@ export async function saveEvent(
   const data = {
     ...parsed.data,
     title: parsed.data.title ?? "",
-    endTime: parsed.data.endTime ?? "00:00",
+    endTime: parsed.data.endTime ?? defaultEndTime,
   };
   const startsAt = new Date(data.startsAt).getTime();
   if (!Number.isFinite(startsAt))
@@ -794,7 +795,7 @@ export async function saveEvent(
             id,
             version ?? -1,
             old.startsAt,
-            old.endTime ?? "00:00",
+            old.endTime ?? defaultEndTime,
             patrolEnd(old),
             ...permissionValues(actor),
           ),
@@ -1119,10 +1120,22 @@ export async function changeSignup(
   requireVolunteer(actor);
   if (action === "join") await ensurePatrolOccurrences(db);
   const event = await findEvent(db, eventId);
-  if (action === "join" && event.startsAt <= Date.now())
+  // Organizers can change their own registration until the patrol ends.
+  const endsAt = patrolEnd(event);
+  const running = event.startsAt <= Date.now() && endsAt > Date.now();
+  const organizerRunning = running && actor.role === "organizer";
+  if (action === "join" && event.startsAt <= Date.now() && !organizerRunning)
     throw new RequestError(409, "Registration closes when the event starts.");
-  if (action === "cancel" && eventUnregisterDeadline(event) <= Date.now())
+  if (
+    action === "cancel" &&
+    eventUnregisterDeadline(event) <= Date.now() &&
+    !organizerRunning
+  )
     throw new RequestError(409, "Unregistering has closed for this event.");
+  // Guard the resolved Vancouver end against concurrent edits and the clock.
+  const runningSql = `e.starts_at = ? AND e.end_time = ? AND e.cancelled_at IS NULL
+    AND ? > ${nowMsSql}`;
+  const runningArgs = [event.startsAt, event.endTime ?? defaultEndTime, endsAt];
   const operation = crypto.randomUUID();
   const now = Date.now();
   try {
@@ -1130,17 +1143,23 @@ export async function changeSignup(
       const results = await db.batch([
         db
           .prepare(
-            `INSERT INTO signup (id, event_id, user_id, status, created_at, updated_at)
-            SELECT ?, ?, ?, 'confirmed', ?, ?
-            WHERE ${writePermission()}`,
+            // The database accepts a started event only from the organizer adding it.
+            `INSERT INTO signup (id, event_id, user_id, added_by, status, created_at, updated_at)
+            SELECT ?, ?, ?, ?, 'confirmed', ?, ?
+            WHERE ${writePermission(organizerRunning)}
+              AND (? = 0 OR EXISTS(SELECT 1 FROM event e WHERE e.id = ? AND ${runningSql}))`,
           )
           .bind(
             crypto.randomUUID(),
             eventId,
             actor.id,
+            organizerRunning ? actor.id : null,
             now,
             now,
             ...permissionValues(actor),
+            Number(organizerRunning),
+            eventId,
+            ...runningArgs,
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_joined"),
       ]);
@@ -1158,11 +1177,19 @@ export async function changeSignup(
               AND EXISTS(
                 SELECT 1 FROM event e
                 WHERE e.id = signup.event_id
-                  AND e.starts_at + e.unregister_minutes * 60000 > ${nowMsSql}
+                  AND (e.starts_at + e.unregister_minutes * 60000 > ${nowMsSql}
+                    OR (? = 1 AND ${runningSql}))
               )
-              AND ${writePermission()}`,
+              AND ${writePermission(organizerRunning)}`,
           )
-          .bind(now, eventId, actor.id, ...permissionValues(actor)),
+          .bind(
+            now,
+            eventId,
+            actor.id,
+            Number(organizerRunning),
+            ...runningArgs,
+            ...permissionValues(actor),
+          ),
         eventAudit(db, operation, eventId, actor.id, "signup_cancelled"),
       ]);
       if (!results[0].meta.changes)

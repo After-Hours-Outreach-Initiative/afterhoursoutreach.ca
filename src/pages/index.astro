@@ -7,7 +7,11 @@ import CalendarIcon from "@/components/icons/CalendarIcon.astro";
 import { env } from "cloudflare:workers";
 import { loadAccountNavigation } from "@/server/account-navigation";
 import { listUpcomingPublicEvents } from "@/server/db/events";
-import { formatEventDate, formatTimeInput } from "@/data/event-time";
+import {
+  defaultEndTime,
+  formatEventDate,
+  formatTimeInput,
+} from "@/data/event-time";
 import { siteName } from "@/data/site";
 export const prerender = false;
 const [account, upcomingEvents] = await Promise.all([
@@ -104,7 +108,7 @@ const [account, upcomingEvents] = await Promise.all([
                   {event.startsAt <= Date.now() ? (
                     <span>
                       In progress · Ends{" "}
-                      {formatTimeInput(event.endTime ?? "00:00")}
+                      {formatTimeInput(event.endTime ?? defaultEndTime)}
                     </span>
                   ) : event.confirmed >= event.spots ? (
                     <>

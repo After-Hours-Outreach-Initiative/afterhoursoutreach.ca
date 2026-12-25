@@ -1,6 +1,6 @@
 ---
 import type { EventRow, PatrolSeriesRow } from "@/server/db/events";
-import { vancouverInput } from "@/data/event-time";
+import { defaultEndTime, vancouverInput } from "@/data/event-time";
 import {
   defaultEventLimits,
   minimumEventSpots,
@@ -103,7 +103,7 @@ const publicVisibility = settings
       name="endTime"
       type="time"
       required
-      value={event?.endTime ?? "00:00"}
+      value={event?.endTime ?? defaultEndTime}
       aria-describedby={`${id}-end-time-help`}
     />
     <p class="volunteer-help" id={`${id}-end-time-help`}>

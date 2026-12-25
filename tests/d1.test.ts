@@ -4494,3 +4494,71 @@ test("patrol stays current through its last minute, then moves to history", asyn
     clock.mockRestore();
   }
 });
+
+test("organizers can register and unregister until a running patrol ends, volunteers can't", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("patrol-tester", "volunteer");
+  const startsAt = Date.now() - 3600000;
+  await saveEvent(env.DB, organizer, {
+    includesOrientation: true,
+    startsAt: new Date(startsAt).toISOString(),
+    endTime: vancouverInput(startsAt + 7200000).slice(11),
+    meetingPoint: "Hall",
+    meetingPointUrl: "",
+    open: true,
+    hidden: false,
+    spots: 12,
+  });
+  const [event] = await listEvents(
+    env.DB,
+    organizer,
+    undefined,
+    "manage-upcoming",
+  );
+  await assert.rejects(
+    changeSignup(env.DB, volunteer, event.id, "join"),
+    statusError(409),
+  );
+  await changeSignup(env.DB, organizer, event.id, "join");
+  assert.equal(
+    (await listEvents(env.DB, organizer, undefined, "manage-upcoming"))[0]
+      .confirmed,
+    1,
+  );
+  // The volunteer unregister window closed thirty minutes ago.
+  await changeSignup(env.DB, organizer, event.id, "cancel");
+  await changeSignup(env.DB, organizer, event.id, "join");
+  const clock = vi.spyOn(Date, "now").mockReturnValue(patrolEnd(event));
+  try {
+    for (const action of ["join", "cancel"] as const)
+      await assert.rejects(
+        changeSignup(env.DB, organizer, event.id, action),
+        statusError(409),
+      );
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("patrols and series saved without an end time end at 11:30 p.m.", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const fields = {
+    includesOrientation: false,
+    meetingPoint: "Hall",
+    meetingPointUrl: "",
+    open: true,
+    hidden: false,
+    spots: 12,
+  };
+  const startsAt = new Date(Date.now() + 3 * 86400000).toISOString();
+  await saveEvent(env.DB, organizer, { ...fields, startsAt });
+  await savePatrolSeries(env.DB, organizer, {
+    ...fields,
+    firstDate: startsAt.slice(0, 10),
+    localTime: "20:00",
+    intervalWeeks: 1,
+  });
+  const events = await listEvents(env.DB, organizer);
+  assert.ok(events.length > 2);
+  assert.ok(events.every((event) => event.endTime === "23:30"));
+});

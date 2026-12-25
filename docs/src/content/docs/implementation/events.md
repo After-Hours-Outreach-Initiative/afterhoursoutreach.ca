@@ -35,7 +35,9 @@ another organizer's changes.
 Each event, recurring series, and series template stores `unregister_minutes`
 (0 to 10080, default 30). A volunteer's own cancellation succeeds only while
 `starts_at + unregister_minutes` is in the future, checked in the same `UPDATE`.
-The unregister button remains on started events until that time. Organizer roster removals are unaffected.
+The unregister button remains on started events until that time. Organizers can
+register or unregister themselves until the event ends; a registration made after
+the start records them in `added_by`. Organizer roster removals are unaffected.
 
 Recurring series generate their dates two months ahead, and volunteers can
 register for any of them.

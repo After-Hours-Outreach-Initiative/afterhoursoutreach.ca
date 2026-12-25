@@ -50,17 +50,20 @@ const now = Date.now();
 const future = event.startsAt > now;
 const endsAt = patrolEnd(event);
 const ongoing = !future && endsAt > now && !event.cancelledAt;
+// Organizers can change their own registration until the patrol ends.
+const organizerOngoing = ongoing && actor?.role === "organizer";
+const signupsShown = future || organizerOngoing;
 const cadence = seriesCadence(event);
 const unregisterOpen =
   Boolean(event.signedUp) &&
   !event.cancelledAt &&
-  eventUnregisterDeadline(event) > Date.now();
+  (eventUnregisterDeadline(event) > now || organizerOngoing);
 const registrationOpen =
-  future &&
+  signupsShown &&
   Boolean(event.open) &&
   !event.hidden &&
   !event.cancelledAt &&
-  Boolean(event.inSignupWindow);
+  (!future || Boolean(event.inSignupWindow));
 const canAddAttendee =
   organizer &&
   !event.cancelledAt &&
@@ -73,7 +76,7 @@ const blocked =
         actor,
         {
           ...event,
-          startsAt: new Date(event.startsAt),
+          startsAt: new Date(organizerOngoing ? endsAt : event.startsAt),
           open: Boolean(event.open) && !event.hidden && !event.cancelledAt,
         },
         event.confirmed,
@@ -151,8 +154,6 @@ const blocked =
         Ends{" "}
         <time datetime={new Date(endsAt).toISOString()}>
           {formatEventTime(endsAt)}
-          {vancouverInput(endsAt).slice(0, 10) !==
-            vancouverInput(event.startsAt).slice(0, 10) && " the next day"}
         </time>
       </p>
       {cadence && (
@@ -175,7 +176,7 @@ const blocked =
         )}
       </p>
       <p data-event-availability aria-live="polite" aria-atomic="true">
-        {!future ? (
+        {!signupsShown ? (
           <>
             {event.signedUp ? "You registered · " : ""}
             {event.confirmed}{" "}
@@ -201,7 +202,7 @@ const blocked =
           `${Math.max(0, event.spots - event.confirmed)} of ${event.spots} spots remaining`
         )}
       </p>
-      {future &&
+      {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&
         !event.hidden &&
@@ -216,7 +217,7 @@ const blocked =
           <button class="btn btn-red" type="button" disabled data-preview>
             Unregister
           </button>
-        ) : future && !event.signedUp && !blocked ? (
+        ) : signupsShown && !event.signedUp && !blocked ? (
           <button class="btn btn-green" type="button" disabled data-preview>
             Register
           </button>
@@ -235,7 +236,7 @@ const blocked =
           </button>
           <p data-form-message role="status" hidden />
         </form>
-      ) : future && !event.signedUp && !blocked ? (
+      ) : signupsShown && !event.signedUp && !blocked ? (
         <form data-live-signup action="/api/v1/events/action" method="post">
           <input name="id" type="hidden" value={event.id} />
           <input name="action" type="hidden" value="join" />

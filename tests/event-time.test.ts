@@ -73,9 +73,9 @@ test("event starts allow past Vancouver dates while rejecting invalid wall times
     assert.throws(() => vancouverInstant(input), /skipped or ambiguous/);
 });
 
-test("patrol ends use Vancouver calendar dates, with midnight for legacy events", () => {
+test("patrol ends use Vancouver calendar dates, with 11:30 p.m. by default", () => {
   const startsAt = Date.parse(vancouverInstant("2026-12-31T20:30"));
-  assert.equal(vancouverInput(patrolEnd({ startsAt })), "2027-01-01T00:00");
+  assert.equal(vancouverInput(patrolEnd({ startsAt })), "2026-12-31T23:30");
   assert.equal(
     vancouverInput(patrolEnd({ startsAt, endTime: "23:15" })),
     "2026-12-31T23:15",

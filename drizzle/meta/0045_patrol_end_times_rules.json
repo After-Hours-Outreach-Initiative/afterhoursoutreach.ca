@@ -178,5 +178,5 @@
       "sql": "CREATE TRIGGER deleted_account_no_reactivation BEFORE UPDATE OF active ON volunteer_status\nWHEN NEW.active=1 AND EXISTS (SELECT 1 FROM user WHERE id=NEW.user_id AND deleted_at IS NOT NULL)\nBEGIN\n  SELECT RAISE(ABORT, 'account_deleted');\nEND;"
     }
   ],
-  "sqlHash": "5ec07d59625aa31153b1d907457af5a58dfada67d12329b0405b9bc18355f964"
+  "sqlHash": "b19d3042466b6fb71b66996d4558dd9fd503f9bbeb4ebceebec1f6719188f744"
 }
