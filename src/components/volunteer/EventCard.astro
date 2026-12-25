@@ -15,7 +15,7 @@ import {
   formatEventTime,
   vancouverInput,
 } from "@/data/event-time";
-import { eventUnregisterDeadline } from "@/data/event-unregistration";
+import { signupDeadline } from "@/data/event-unregistration";
 import PatrolActivity from "../PatrolActivity.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
@@ -52,17 +52,18 @@ const changes = event.changes ?? [];
 const now = Date.now();
 const future = event.startsAt > now;
 const endsAt = patrolEnd(event);
+const ongoing = !future && endsAt > now && !event.cancelledAt;
+const closesAt = signupDeadline(event, actor?.role === "organizer");
+const signupsShown = closesAt > now;
 const cadence = seriesCadence(event);
 const unregisterOpen =
-  Boolean(event.signedUp) &&
-  !event.cancelledAt &&
-  eventUnregisterDeadline(event) > Date.now();
+  Boolean(event.signedUp) && !event.cancelledAt && signupsShown;
 const registrationOpen =
-  future &&
+  signupsShown &&
   Boolean(event.open) &&
   !event.hidden &&
   !event.cancelledAt &&
-  Boolean(event.inSignupWindow);
+  (!future || Boolean(event.inSignupWindow));
 const canAddAttendee =
   organizer &&
   !event.cancelledAt &&
@@ -76,6 +77,7 @@ const blocked =
         {
           ...event,
           startsAt: new Date(event.startsAt),
+          closesAt: new Date(closesAt),
           open: Boolean(event.open) && !event.hidden && !event.cancelledAt,
         },
         event.confirmed,
@@ -86,6 +88,7 @@ const blocked =
   id={`event-${event.id}`}
   class="volunteer-event-card"
   tabindex="-1"
+  data-ongoing={ongoing || undefined}
   data-live-event={event.id}
   data-pending-target={`event:${event.id}`}
   data-event-series={event.seriesId ?? undefined}
@@ -136,6 +139,7 @@ const blocked =
             </span>
           </label>
         )}
+        {ongoing && <span class="patrol-ongoing">Ongoing</span>}
         <h3>{event.title || formatEventDate(event.startsAt)}</h3>
       </div>
       <p>
@@ -144,16 +148,8 @@ const blocked =
             {formatEventDate(event.startsAt)} ·{" "}
           </time>
         )}
-        {!future && (endsAt > now ? "In progress · " : "Past event · ")}
+        {!future && !ongoing && "Past event · "}
         {event.includesOrientation ? "Orientation + Patrol" : "Patrol"}
-      </p>
-      <p>
-        Ends{" "}
-        <time datetime={new Date(endsAt).toISOString()}>
-          {formatEventTime(endsAt)}
-          {vancouverInput(endsAt).slice(0, 10) !==
-            vancouverInput(event.startsAt).slice(0, 10) && " the next day"}
-        </time>
       </p>
       {organizer && !preview && changes.length > 0 && (
         <PatrolActivity changes={changes} eventId={event.id} />
@@ -178,7 +174,7 @@ const blocked =
         )}
       </p>
       <p data-event-availability aria-live="polite" aria-atomic="true">
-        {!future ? (
+        {!signupsShown ? (
           <>
             {event.signedUp ? "You registered · " : ""}
             {event.confirmed}{" "}
@@ -204,7 +200,7 @@ const blocked =
           `${Math.max(0, event.spots - event.confirmed)} of ${event.spots} spots remaining`
         )}
       </p>
-      {future &&
+      {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&
         !event.hidden &&
@@ -219,7 +215,7 @@ const blocked =
           <button class="btn btn-red" type="button" disabled data-preview>
             Unregister
           </button>
-        ) : future && !event.signedUp && !blocked ? (
+        ) : signupsShown && !event.signedUp && !blocked ? (
           <button class="btn btn-green" type="button" disabled data-preview>
             Register
           </button>
@@ -238,7 +234,7 @@ const blocked =
           </button>
           <p data-form-message role="status" hidden />
         </form>
-      ) : future && !event.signedUp && !blocked ? (
+      ) : signupsShown && !event.signedUp && !blocked ? (
         <form data-live-signup action="/api/v1/events/action" method="post">
           <input name="id" type="hidden" value={event.id} />
           <input name="action" type="hidden" value="join" />
@@ -270,7 +266,7 @@ const blocked =
             <p data-form-message role="status" hidden />
           </form>
         ) : null
-      ) : organizer && future ? (
+      ) : organizer && (future || ongoing) ? (
         <button
           class="btn btn-quiet"
           type="button"
@@ -300,7 +296,7 @@ const blocked =
       <AddAttendee event={event} />
     </div>
   )}
-  {organizer && future && !event.cancelledAt && (
-    <EventEditor event={event} series={series} />
+  {organizer && (future || ongoing) && !event.cancelledAt && (
+    <EventEditor event={event} series={ongoing ? undefined : series} />
   )}
 </li>

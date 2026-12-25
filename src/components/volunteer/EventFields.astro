@@ -1,6 +1,6 @@
 ---
 import type { EventRow, PatrolSeriesRow } from "@/server/db/events";
-import { vancouverInput } from "@/data/event-time";
+import { defaultEndTime, vancouverInput } from "@/data/event-time";
 import {
   defaultEventLimits,
   minimumEventSpots,
@@ -93,7 +93,7 @@ const publicVisibility = settings
       value={event ? vancouverInput(event.startsAt) : ""}
       withTime
       defaultTime="21:00"
-      warnPast
+      warnPast={!event || event.startsAt > Date.now()}
     />
   </div>
   <div class="volunteer-field volunteer-wide">
@@ -103,11 +103,11 @@ const publicVisibility = settings
       name="endTime"
       type="time"
       required
-      value={event?.endTime ?? "00:00"}
+      value={event?.endTime ?? defaultEndTime}
       aria-describedby={`${id}-end-time-help`}
     />
     <p class="volunteer-help" id={`${id}-end-time-help`}>
-      Vancouver time. An end time at or before the start means the next day.
+      An end time at or before the start means the next day.
     </p>
   </div>
   {(!event || recurring) && (
@@ -267,7 +267,7 @@ const publicVisibility = settings
 <FieldGroup id={`${id}-registration-group`} heading="Registration">
   <div class="volunteer-field">
     <label for={`${id}-unregisterMinutes`}>
-      Unregister until (minutes after start)
+      Registration closes (minutes after start)
     </label>
     <input
       id={`${id}-unregisterMinutes`}
@@ -281,7 +281,8 @@ const publicVisibility = settings
       aria-describedby={`${id}-unregisterMinutes-help error-${id}-unregisterMinutes`}
     />
     <p class="volunteer-help" id={`${id}-unregisterMinutes-help`}>
-      Volunteers can unregister until this many minutes after the event starts.
+      Volunteers can register and unregister until this many minutes after the
+      event starts, or until it ends.
     </p>
     <FieldError
       field={`${id}-unregisterMinutes`}

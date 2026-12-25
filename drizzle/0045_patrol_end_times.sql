@@ -89,11 +89,11 @@ DROP TRIGGER IF EXISTS "deleted_account_no_session";
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS "deleted_account_no_reactivation";
 --> statement-breakpoint
-ALTER TABLE `event` ADD `end_time` text DEFAULT '00:00' NOT NULL;
+ALTER TABLE `event` ADD `end_time` text DEFAULT '23:30' NOT NULL;
 --> statement-breakpoint
-ALTER TABLE `patrol_series` ADD `end_time` text DEFAULT '00:00' NOT NULL;
+ALTER TABLE `patrol_series` ADD `end_time` text DEFAULT '23:30' NOT NULL;
 --> statement-breakpoint
-ALTER TABLE `patrol_series_template` ADD `end_time` text DEFAULT '00:00' NOT NULL;
+ALTER TABLE `patrol_series_template` ADD `end_time` text DEFAULT '23:30' NOT NULL;
 --> statement-breakpoint
 -- Current database-enforced business rules. Edit this source, then run pnpm db:generate.
 -- Each trigger is one statement; the generator preserves it in a frozen migration.
@@ -120,6 +120,10 @@ BEGIN
     SELECT 1 FROM event e
     WHERE e.id = NEW.event_id AND (
       (e.open = 1 AND e.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER))
+      -- Volunteers can register while they can still unregister. The app also
+      -- closes this at the event's end.
+      OR (e.open = 1 AND e.hidden = 0 AND NEW.added_by IS NULL
+        AND e.starts_at + e.unregister_minutes * 60000 > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER))
       -- Organizers can record past attendance after registration has closed.
       OR (e.starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)
         AND EXISTS (SELECT 1 FROM user u JOIN volunteer_status v ON v.user_id = u.id

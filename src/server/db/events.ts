@@ -44,8 +44,9 @@ import {
   withEventSettings,
 } from "./event-settings";
 import type { EventLimits } from "../../data/event-limits";
-import { eventUnregisterDeadline } from "../../data/event-unregistration";
+import { signupDeadline } from "../../data/event-unregistration";
 import {
+  defaultEndTime,
   patrolEnd,
   vancouverInput,
   vancouverInstant,
@@ -690,7 +691,7 @@ export async function saveEvent(
   const data = {
     ...parsed.data,
     title: parsed.data.title ?? "",
-    endTime: parsed.data.endTime ?? "00:00",
+    endTime: parsed.data.endTime ?? defaultEndTime,
   };
   const startsAt = new Date(data.startsAt).getTime();
   if (!Number.isFinite(startsAt))
@@ -742,7 +743,7 @@ export async function saveEvent(
       if (!old) throw new RequestError(404, "Event not found.");
       if (old.cancelledAt)
         throw new RequestError(409, "Cancelled events cannot be edited.");
-      if (old.startsAt <= now)
+      if (patrolEnd(old) <= now)
         throw new RequestError(409, "Past events cannot be edited.");
       const fields = Object.keys(data).filter((key) => {
         const expected =
@@ -780,7 +781,7 @@ export async function saveEvent(
             WHERE id = ?
               AND updated_at = ?
               AND cancelled_at IS NULL
-              AND starts_at > ${nowMsSql}
+              AND starts_at = ? AND end_time = ? AND ? > ${nowMsSql}
               AND ${writePermission(true)}`,
           )
           .bind(
@@ -800,6 +801,9 @@ export async function saveEvent(
             Math.max(now, old.updatedAt + 1),
             id,
             version ?? -1,
+            old.startsAt,
+            old.endTime ?? defaultEndTime,
+            patrolEnd(old),
             ...permissionValues(actor),
           ),
         eventAudit(db, operation, id, actor.id, "updated", fields),
@@ -1182,28 +1186,48 @@ export async function changeSignup(
   requireVolunteer(actor);
   if (action === "join") await ensurePatrolOccurrences(db);
   const event = await findEvent(db, eventId);
-  if (action === "join" && event.startsAt <= Date.now())
-    throw new RequestError(409, "Registration closes when the event starts.");
-  if (action === "cancel" && eventUnregisterDeadline(event) <= Date.now())
-    throw new RequestError(409, "Unregistering has closed for this event.");
-  const operation = crypto.randomUUID();
   const now = Date.now();
+  const closesAt = signupDeadline(event, actor.role === "organizer");
+  if (closesAt <= now)
+    throw new RequestError(
+      409,
+      action === "join"
+        ? "Registration has closed for this event."
+        : "Unregistering has closed for this event.",
+    );
+  // Past the volunteers' deadline, only an organizer can still be here.
+  const late = signupDeadline(event) <= now;
+  // Once started, guard the deadline against concurrent edits and the clock.
+  const openSql = `(e.starts_at > ${nowMsSql} OR (e.starts_at = ? AND e.end_time = ?
+    AND e.unregister_minutes = ? AND ? > ${nowMsSql}))`;
+  const openArgs = [
+    event.startsAt,
+    event.endTime ?? defaultEndTime,
+    event.unregisterMinutes,
+    closesAt,
+  ];
+  const operation = crypto.randomUUID();
   try {
     if (action === "join") {
       const results = await db.batch([
         db
           .prepare(
-            `INSERT INTO signup (id, event_id, user_id, status, created_at, updated_at)
-            SELECT ?, ?, ?, 'confirmed', ?, ?
-            WHERE ${writePermission()}`,
+            // After the volunteers' deadline the database requires an organizer's added_by.
+            `INSERT INTO signup (id, event_id, user_id, added_by, status, created_at, updated_at)
+            SELECT ?, ?, ?, ?, 'confirmed', ?, ?
+            WHERE ${writePermission(late)}
+              AND EXISTS(SELECT 1 FROM event e WHERE e.id = ? AND ${openSql})`,
           )
           .bind(
             crypto.randomUUID(),
             eventId,
             actor.id,
+            late ? actor.id : null,
             now,
             now,
             ...permissionValues(actor),
+            eventId,
+            ...openArgs,
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_joined"),
         queuePatrolActivity(db, operation),
@@ -1221,12 +1245,17 @@ export async function changeSignup(
               AND status = 'confirmed'
               AND EXISTS(
                 SELECT 1 FROM event e
-                WHERE e.id = signup.event_id
-                  AND e.starts_at + e.unregister_minutes * 60000 > ${nowMsSql}
+                WHERE e.id = signup.event_id AND ${openSql}
               )
-              AND ${writePermission()}`,
+              AND ${writePermission(late)}`,
           )
-          .bind(now, eventId, actor.id, ...permissionValues(actor)),
+          .bind(
+            now,
+            eventId,
+            actor.id,
+            ...openArgs,
+            ...permissionValues(actor),
+          ),
         eventAudit(db, operation, eventId, actor.id, "signup_cancelled"),
         queuePatrolActivity(db, operation),
       ]);

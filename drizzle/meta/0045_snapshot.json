@@ -873,7 +873,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'00:00'"
+          "default": "'23:30'"
         },
         "meeting_point": {
           "name": "meeting_point",
@@ -1661,7 +1661,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'00:00'"
+          "default": "'23:30'"
         },
         "meeting_point": {
           "name": "meeting_point",
@@ -1948,7 +1948,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'00:00'"
+          "default": "'23:30'"
         },
         "meeting_point": {
           "name": "meeting_point",

@@ -4411,6 +4411,47 @@ test("organizers can name a patrol or series and reset a single title", async ()
   assert.equal((await findEvent(env.DB, series[1].id))?.title, "Weekly patrol");
 });
 
+test("organizers can edit a running patrol until its end", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const startsAt = Date.now() - 3600000;
+  const endTime = vancouverInput(startsAt + 7200000).slice(11);
+  const input = {
+    includesOrientation: false,
+    startsAt: new Date(startsAt).toISOString(),
+    meetingPoint: "Hall",
+    meetingPointUrl: "",
+    open: true,
+    hidden: false,
+    spots: 12,
+    endTime,
+  };
+  await saveEvent(env.DB, organizer, input);
+  const [event] = await listEvents(
+    env.DB,
+    organizer,
+    undefined,
+    "manage-upcoming",
+  );
+  await saveEvent(
+    env.DB,
+    organizer,
+    { ...input, title: "Ongoing edit" },
+    event.id,
+    event.updatedAt,
+  );
+  const edited = await findEvent(env.DB, event.id);
+  assert.equal(edited.title, "Ongoing edit");
+  const clock = vi.spyOn(Date, "now").mockReturnValue(patrolEnd(edited));
+  try {
+    await assert.rejects(
+      saveEvent(env.DB, organizer, input, event.id, edited.updatedAt),
+      /Past events cannot be edited/,
+    );
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test("patrol stays current through its last minute, then moves to history", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("patrol-tester", "volunteer");
@@ -4454,6 +4495,106 @@ test("patrol stays current through its last minute, then moves to history", asyn
   } finally {
     clock.mockRestore();
   }
+});
+
+test("volunteers can register and unregister until the deadline, organizers until the end", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("patrol-tester", "volunteer");
+  const start = async (minutesAgo: number, endsInMinutes: number) => {
+    const startsAt = Date.now() - minutesAgo * 60_000;
+    const meetingPoint = crypto.randomUUID();
+    await saveEvent(env.DB, organizer, {
+      includesOrientation: true,
+      startsAt: new Date(startsAt).toISOString(),
+      endTime: vancouverInput(Date.now() + endsInMinutes * 60_000).slice(11),
+      meetingPoint,
+      meetingPointUrl: "",
+      open: true,
+      hidden: false,
+      spots: 12,
+    });
+    return (
+      await listEvents(env.DB, organizer, undefined, "manage-upcoming")
+    ).find((event) => event.meetingPoint === meetingPoint)!;
+  };
+  const change = async (
+    actor: typeof volunteer,
+    id: string,
+    allowed: boolean,
+  ) => {
+    for (const action of ["join", "cancel"] as const) {
+      const attempt = changeSignup(env.DB, actor, id, action);
+      if (allowed) await attempt;
+      else await assert.rejects(attempt, statusError(409));
+    }
+  };
+  const addedBy = async (id: string) =>
+    await env.DB.prepare(
+      "SELECT added_by FROM signup WHERE event_id=? AND status='confirmed'",
+    )
+      .bind(id)
+      .first("added_by");
+
+  const early = await start(20, 60);
+  await change(volunteer, early.id, true);
+  await change(organizer, early.id, true);
+  await changeSignup(env.DB, volunteer, early.id, "join");
+  assert.equal(await addedBy(early.id), null);
+  // Turning visibility off still blocks new registrations.
+  await changeSignup(env.DB, volunteer, early.id, "cancel");
+  await env.DB.prepare("UPDATE event SET hidden=1 WHERE id=?")
+    .bind(early.id)
+    .run();
+  await assert.rejects(changeSignup(env.DB, volunteer, early.id, "join"));
+
+  const late = await start(40, 60);
+  await change(volunteer, late.id, false);
+  await change(organizer, late.id, true);
+  await changeSignup(env.DB, organizer, late.id, "join");
+  assert.equal(await addedBy(late.id), organizer.id);
+  // The database refuses a late volunteer registration on its own too.
+  await assert.rejects(
+    env.DB.prepare(
+      "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES ('late',?,?,0,0)",
+    )
+      .bind(late.id, volunteer.id)
+      .run(),
+    /signup_not_eligible/,
+  );
+
+  // A patrol shorter than the deadline closes for everyone at its end.
+  const short = await start(20, 2);
+  await change(volunteer, short.id, true);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(patrolEnd(short));
+  try {
+    await change(volunteer, short.id, false);
+    await change(organizer, short.id, false);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("patrols and series saved without an end time end at 11:30 p.m.", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const fields = {
+    includesOrientation: false,
+    meetingPoint: "Hall",
+    meetingPointUrl: "",
+    open: true,
+    hidden: false,
+    spots: 12,
+  };
+  const startsAt = new Date(Date.now() + 3 * 86400000).toISOString();
+  await saveEvent(env.DB, organizer, { ...fields, startsAt });
+  await savePatrolSeries(env.DB, organizer, {
+    ...fields,
+    firstDate: startsAt.slice(0, 10),
+    localTime: "20:00",
+    intervalWeeks: 1,
+  });
+  const events = await listEvents(env.DB, organizer);
+  assert.ok(events.length > 2);
+  assert.ok(events.every((event) => event.endTime === "23:30"));
 });
 
 test("each organizer reads only the displayed changes for the selected patrol", async () => {

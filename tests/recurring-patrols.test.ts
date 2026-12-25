@@ -1626,7 +1626,8 @@ test("existing capacity, approvals, sessions and standalone behavior remain enfo
 test("patrols allow past creation dates and standalone rescheduling without reopening history or registration", async () => {
   const data = {
     includesOrientation: false,
-    startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+    // A patrol that started an hour ago may still be running until midnight.
+    startsAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
     meetingPoint: "Past event",
     meetingPointUrl: "",
     spots: 2,

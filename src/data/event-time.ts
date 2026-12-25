@@ -110,10 +110,13 @@ export function addCalendarMonths(date: string, months: number) {
   return target.toISOString().slice(0, 10);
 }
 
+/** Patrols without a chosen end finish at this Vancouver time. */
+export const defaultEndTime = "23:30";
+
 /** An end at or before the start clock time falls on the following Vancouver day. */
 export function patrolEnd({
   startsAt,
-  endTime = "00:00",
+  endTime = defaultEndTime,
 }: {
   startsAt: number;
   endTime?: string;
