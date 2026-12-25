@@ -402,7 +402,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
             to: "https://maps.example/main-street",
           },
           {
-            label: "Unregister until",
+            label: "Registration closes",
             from: "30 minutes after start",
             to: "0 minutes after start",
           },
@@ -703,9 +703,9 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         left: 3 * minute,
         summary:
-          "Changing the start time, new volunteer spots and unregister deadline of the event on Thu, Nov 19",
+          "Changing the start time, new volunteer spots and registration deadline of the event on Thu, Nov 19",
         inlineSummary:
-          "Changing the start time, new volunteer spots and unregister deadline",
+          "Changing the start time, new volunteer spots and registration deadline",
         verb: "Change",
         targets: [{ target: "event:orientation", locked: true }],
       },

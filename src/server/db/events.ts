@@ -44,7 +44,7 @@ import {
   withEventSettings,
 } from "./event-settings";
 import type { EventLimits } from "../../data/event-limits";
-import { eventUnregisterDeadline } from "../../data/event-unregistration";
+import { signupDeadline } from "../../data/event-unregistration";
 import {
   defaultEndTime,
   patrolEnd,
@@ -1120,46 +1120,48 @@ export async function changeSignup(
   requireVolunteer(actor);
   if (action === "join") await ensurePatrolOccurrences(db);
   const event = await findEvent(db, eventId);
-  // Organizers can change their own registration until the patrol ends.
-  const endsAt = patrolEnd(event);
-  const running = event.startsAt <= Date.now() && endsAt > Date.now();
-  const organizerRunning = running && actor.role === "organizer";
-  if (action === "join" && event.startsAt <= Date.now() && !organizerRunning)
-    throw new RequestError(409, "Registration closes when the event starts.");
-  if (
-    action === "cancel" &&
-    eventUnregisterDeadline(event) <= Date.now() &&
-    !organizerRunning
-  )
-    throw new RequestError(409, "Unregistering has closed for this event.");
-  // Guard the resolved Vancouver end against concurrent edits and the clock.
-  const runningSql = `e.starts_at = ? AND e.end_time = ? AND e.cancelled_at IS NULL
-    AND ? > ${nowMsSql}`;
-  const runningArgs = [event.startsAt, event.endTime ?? defaultEndTime, endsAt];
-  const operation = crypto.randomUUID();
   const now = Date.now();
+  const closesAt = signupDeadline(event, actor.role === "organizer");
+  if (closesAt <= now)
+    throw new RequestError(
+      409,
+      action === "join"
+        ? "Registration has closed for this event."
+        : "Unregistering has closed for this event.",
+    );
+  // Past the volunteers' deadline, only an organizer can still be here.
+  const late = signupDeadline(event) <= now;
+  // Once started, guard the deadline against concurrent edits and the clock.
+  const openSql = `(e.starts_at > ${nowMsSql} OR (e.starts_at = ? AND e.end_time = ?
+    AND e.unregister_minutes = ? AND ? > ${nowMsSql}))`;
+  const openArgs = [
+    event.startsAt,
+    event.endTime ?? defaultEndTime,
+    event.unregisterMinutes,
+    closesAt,
+  ];
+  const operation = crypto.randomUUID();
   try {
     if (action === "join") {
       const results = await db.batch([
         db
           .prepare(
-            // The database accepts a started event only from the organizer adding it.
+            // After the volunteers' deadline the database requires an organizer's added_by.
             `INSERT INTO signup (id, event_id, user_id, added_by, status, created_at, updated_at)
             SELECT ?, ?, ?, ?, 'confirmed', ?, ?
-            WHERE ${writePermission(organizerRunning)}
-              AND (? = 0 OR EXISTS(SELECT 1 FROM event e WHERE e.id = ? AND ${runningSql}))`,
+            WHERE ${writePermission(late)}
+              AND EXISTS(SELECT 1 FROM event e WHERE e.id = ? AND ${openSql})`,
           )
           .bind(
             crypto.randomUUID(),
             eventId,
             actor.id,
-            organizerRunning ? actor.id : null,
+            late ? actor.id : null,
             now,
             now,
             ...permissionValues(actor),
-            Number(organizerRunning),
             eventId,
-            ...runningArgs,
+            ...openArgs,
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_joined"),
       ]);
@@ -1176,18 +1178,15 @@ export async function changeSignup(
               AND status = 'confirmed'
               AND EXISTS(
                 SELECT 1 FROM event e
-                WHERE e.id = signup.event_id
-                  AND (e.starts_at + e.unregister_minutes * 60000 > ${nowMsSql}
-                    OR (? = 1 AND ${runningSql}))
+                WHERE e.id = signup.event_id AND ${openSql}
               )
-              AND ${writePermission(organizerRunning)}`,
+              AND ${writePermission(late)}`,
           )
           .bind(
             now,
             eventId,
             actor.id,
-            Number(organizerRunning),
-            ...runningArgs,
+            ...openArgs,
             ...permissionValues(actor),
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_cancelled"),

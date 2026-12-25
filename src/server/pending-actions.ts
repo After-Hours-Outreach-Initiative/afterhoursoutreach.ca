@@ -374,7 +374,7 @@ const fieldNames: Record<string, string> = {
   minMedicSpots: "medic spots",
   minNewVolunteerSpots: "new volunteer spots",
   maxNewVolunteers: "new volunteer limit",
-  unregisterMinutes: "unregister deadline",
+  unregisterMinutes: "registration deadline",
   includesOrientation: "event type",
   type: "event type",
   open: "visibility",

@@ -14,7 +14,7 @@ import {
   formatEventTime,
   vancouverInput,
 } from "@/data/event-time";
-import { eventUnregisterDeadline } from "@/data/event-unregistration";
+import { signupDeadline } from "@/data/event-unregistration";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 import RestoreIcon from "@/components/icons/RestoreIcon.astro";
@@ -50,14 +50,11 @@ const now = Date.now();
 const future = event.startsAt > now;
 const endsAt = patrolEnd(event);
 const ongoing = !future && endsAt > now && !event.cancelledAt;
-// Organizers can change their own registration until the patrol ends.
-const organizerOngoing = ongoing && actor?.role === "organizer";
-const signupsShown = future || organizerOngoing;
+const closesAt = signupDeadline(event, actor?.role === "organizer");
+const signupsShown = closesAt > now;
 const cadence = seriesCadence(event);
 const unregisterOpen =
-  Boolean(event.signedUp) &&
-  !event.cancelledAt &&
-  (eventUnregisterDeadline(event) > now || organizerOngoing);
+  Boolean(event.signedUp) && !event.cancelledAt && signupsShown;
 const registrationOpen =
   signupsShown &&
   Boolean(event.open) &&
@@ -76,7 +73,8 @@ const blocked =
         actor,
         {
           ...event,
-          startsAt: new Date(organizerOngoing ? endsAt : event.startsAt),
+          startsAt: new Date(event.startsAt),
+          closesAt: new Date(closesAt),
           open: Boolean(event.open) && !event.hidden && !event.cancelledAt,
         },
         event.confirmed,
@@ -149,12 +147,6 @@ const blocked =
         )}
         {!future && !ongoing && "Past event · "}
         {event.includesOrientation ? "Orientation + Patrol" : "Patrol"}
-      </p>
-      <p>
-        Ends{" "}
-        <time datetime={new Date(endsAt).toISOString()}>
-          {formatEventTime(endsAt)}
-        </time>
       </p>
       {cadence && (
         <p class="volunteer-event-cadence">
