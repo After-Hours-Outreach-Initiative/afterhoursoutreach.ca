@@ -365,24 +365,52 @@ onPageLoad((page) => {
       }
     };
     syncList(list, refreshed.querySelector("[data-event-list]")!);
-    let pastList = root.querySelector<HTMLElement>("[data-past-event-list]");
-    const nextPastList = refreshed.querySelector<HTMLElement>(
-      "[data-past-event-list]",
+    let history = root.querySelector<HTMLElement>("[data-event-history]");
+    const nextHistory = refreshed.querySelector<HTMLElement>(
+      "[data-event-history]",
     );
-    // History is omitted when empty, but can appear or disappear during polling.
-    if (!pastList && nextPastList) {
+    if (!history && nextHistory) {
       const section = document.importNode(
-        nextPastList.closest("section")!,
+        nextHistory.closest("section")!,
         true,
       );
-      pastList = section.querySelector<HTMLElement>("[data-past-event-list]")!;
-      // Reconcile cards normally so an occurrence keeps its expanded roster.
-      pastList.replaceChildren();
+      history = section.querySelector<HTMLElement>("[data-event-history]")!;
+      history.replaceChildren();
       root.insertBefore(section, list.closest("section")!.nextSibling);
-    } else if (pastList && !nextPastList) {
-      pastList.closest("section")!.remove();
+    } else if (history && !nextHistory) {
+      history.closest("section")!.remove();
     }
-    if (pastList && nextPastList) syncList(pastList, nextPastList);
+    if (history && nextHistory) {
+      // Keep each month's disclosure and its roster controls alive across polls.
+      const groups = new Map(
+        [
+          ...history.querySelectorAll<HTMLDetailsElement>(
+            "[data-history-month]",
+          ),
+        ].map((group) => [group.dataset.historyMonth, group]),
+      );
+      let position = history.firstElementChild;
+      for (const next of nextHistory.querySelectorAll<HTMLDetailsElement>(
+        "[data-history-month]",
+      )) {
+        const key = next.dataset.historyMonth;
+        let group = groups.get(key);
+        groups.delete(key);
+        if (!group) {
+          group = document.importNode(next, true);
+          group.querySelector("[data-past-event-list]")!.replaceChildren();
+        }
+        if (group !== position) history.insertBefore(group, position);
+        position = group.nextElementSibling;
+        group.querySelector("[data-month-count]")!.textContent =
+          next.querySelector("[data-month-count]")!.textContent;
+        syncList(
+          group.querySelector("[data-past-event-list]")!,
+          next.querySelector("[data-past-event-list]")!,
+        );
+      }
+      for (const obsolete of groups.values()) obsolete.remove();
+    }
     for (const selector of [
       "[data-empty-events]",
       "[data-event-limit]",
