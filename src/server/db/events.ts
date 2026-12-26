@@ -578,6 +578,12 @@ export async function listEvents(
       AND ${signupMedicSql()}) AS medicConfirmed,
     ${approvedMedicSql("?")} AS medicEligible,
     ${organizer ? `(${futureSignups(true)})` : "0"} AS futureConfirmed,
+    ${
+      organizer
+        ? `(SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
+          WHERE a.event_id=e.id AND inbox.organizer_id=?) AS unreadChanges,`
+        : ""
+    }
     ${organizer ? editableSignups : "0"} AS futureEditableConfirmed,
     ${organizer ? `(${futureSignups(false)})` : "0"} AS seriesConfirmed,
     ${intervalSql} AS intervalWeeks,
@@ -609,6 +615,7 @@ export async function listEvents(
         .bind(
           now,
           running,
+          actor?.id ?? "",
           actor?.id ?? "",
           actor?.id ?? "",
           selectedOccurrence ?? "",
@@ -1159,6 +1166,65 @@ export async function deleteEvent(
   return cancelEvent(db, actor, id, version, "", notify);
 }
 
+function queuePatrolActivity(db: Env["DB"], operation: string) {
+  return db
+    .prepare(
+      `INSERT INTO patrol_activity (organizer_id,audit_id)
+    SELECT u.id,a.id FROM event_audit a CROSS JOIN user u
+    JOIN volunteer_status v ON v.user_id=u.id
+    WHERE a.id=?
+    AND u.role='organizer' AND v.active=1 AND u.deleted_at IS NULL AND u.id<>a.actor_id`,
+    )
+    .bind(operation);
+}
+
+export interface PatrolChange {
+  id: string;
+  eventId: string;
+  name: string;
+  action: "signup_joined" | "signup_cancelled";
+  createdAt: number;
+}
+
+export async function patrolActivity(
+  db: Env["DB"],
+  actor: Actor,
+  eventIds: string[],
+) {
+  requireOrganizer(actor);
+  const rows = await db
+    .prepare(
+      `SELECT a.id, a.event_id AS eventId, a.action, a.created_at AS createdAt,
+      ${profileDisplayNameSql} AS name
+    FROM patrol_activity inbox JOIN event_audit a ON a.id=inbox.audit_id
+    JOIN user u ON u.id=a.actor_id LEFT JOIN profile p ON p.user_id=u.id
+    WHERE inbox.organizer_id=? AND a.event_id IN (SELECT value FROM json_each(?))
+      AND ${writePermission(true)}
+    ORDER BY a.created_at DESC, inbox.rowid DESC`,
+    )
+    .bind(actor.id, JSON.stringify(eventIds), ...permissionValues(actor))
+    .all<PatrolChange>();
+  return rows.results;
+}
+
+// A signup arriving after this card was rendered must remain unread.
+export async function readPatrolChanges(
+  db: Env["DB"],
+  actor: Actor,
+  eventId: string,
+  ids: string[],
+) {
+  requireOrganizer(actor);
+  await db
+    .prepare(
+      `DELETE FROM patrol_activity WHERE organizer_id=? AND audit_id IN (
+      SELECT id FROM event_audit WHERE event_id=? AND id IN (SELECT value FROM json_each(?))
+    ) AND ${writePermission(true)}`,
+    )
+    .bind(actor.id, eventId, JSON.stringify(ids), ...permissionValues(actor))
+    .run();
+}
+
 export async function changeSignup(
   db: Env["DB"],
   actor: Actor,
@@ -1213,6 +1279,7 @@ export async function changeSignup(
             ...openArgs,
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_joined"),
+        queuePatrolActivity(db, operation),
       ]);
       if (!results[0].meta.changes)
         throw new RequestError(403, "Your sign-in changed. Sign in again.");
@@ -1239,6 +1306,7 @@ export async function changeSignup(
             ...permissionValues(actor),
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_cancelled"),
+        queuePatrolActivity(db, operation),
       ]);
       if (!results[0].meta.changes)
         throw new RequestError(409, "You are not registered for this event.");

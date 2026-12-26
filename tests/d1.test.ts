@@ -12,6 +12,8 @@ import { createDatabase } from "../src/server/db";
 import { event } from "../src/server/db/schema";
 import {
   changeSignup,
+  readPatrolChanges,
+  patrolActivity,
   addManualSignup,
   editManualSignup,
   addEventVolunteers,
@@ -4857,4 +4859,64 @@ test("patrols and series saved without an end time end at 11:30 p.m.", async () 
   const events = await listEvents(env.DB, organizer);
   assert.ok(events.length > 2);
   assert.ok(events.every((event) => event.endTime === "23:30"));
+});
+
+test("each organizer reads only the displayed changes for the selected patrol", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const other = await manualRosterActor("second-organizer", "organizer");
+  const volunteer = await manualRosterActor("roster-volunteer", "volunteer");
+  for (const [id, days] of [
+    ["next", 1],
+    ["later", 2],
+  ] as const) {
+    await env.DB.prepare(
+      `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
+    VALUES (?,'patrol',?,'Point',8,?,0,0)`,
+    )
+      .bind(id, Date.now() + days * 86400000, organizer.id)
+      .run();
+  }
+  const later = await changeSignup(env.DB, volunteer, "later", "join");
+  const get = (id: string) => patrolActivity(env.DB, organizer, [id]);
+  assert.deepEqual(await get("next"), []);
+  await assert.rejects(patrolActivity(env.DB, volunteer, ["later"]), {
+    status: 403,
+  });
+  await assert.rejects(
+    readPatrolChanges(env.DB, volunteer, "later", [later.operation]),
+    { status: 403 },
+  );
+  const join = await changeSignup(env.DB, volunteer, "next", "join");
+  const displayed = await get("next");
+  assert.deepEqual(
+    displayed.map((c) => c.action),
+    ["signup_joined"],
+  );
+  const cancel = await changeSignup(env.DB, volunteer, "next", "cancel");
+  await readPatrolChanges(env.DB, organizer, "next", [
+    join.operation,
+    later.operation,
+  ]);
+  assert.deepEqual(
+    (await get("next")).map((c) => c.id),
+    [cancel.operation],
+  );
+  assert.deepEqual(
+    (await get("later")).map((c) => c.id),
+    [later.operation],
+  );
+  assert.equal((await patrolActivity(env.DB, other, ["next"])).length, 2);
+  const log = await listAuditLog(
+    env.DB,
+    organizer,
+    undefined,
+    undefined,
+    cancel.operation,
+  );
+  assert.deepEqual(
+    log.entries.map((row) => row.id),
+    [cancel.operation],
+  );
+  await readPatrolChanges(env.DB, organizer, "next", [cancel.operation]);
+  assert.deepEqual(await get("next"), []);
 });

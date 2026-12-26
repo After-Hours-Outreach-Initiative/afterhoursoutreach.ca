@@ -176,7 +176,7 @@ beforeEach(async () => {
   const tables = (
     await db
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name='patrol_activity' DESC",
       )
       .all<{ name: string }>()
   ).results;

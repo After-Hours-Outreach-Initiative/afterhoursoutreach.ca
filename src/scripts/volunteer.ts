@@ -1,3 +1,4 @@
+import { readPatrolActivity } from "./patrol-activity";
 import { updateLocalUrl } from "./local-history";
 import { vancouverInstant } from "../data/event-time";
 import { savedFormValues, trackUnsavedChanges } from "./unsaved-changes";
@@ -276,7 +277,9 @@ onPageLoad((page) => {
     let added: HTMLElement | undefined;
     const protectedEvent = (card: HTMLElement) =>
       Boolean(
-        card.querySelector("dialog[open], [data-signup-menu]:popover-open") ||
+        card.querySelector(
+          "dialog[open], [data-signup-menu]:popover-open, [data-patrol-changes][open]",
+        ) ||
         [
           ...card.querySelectorAll<HTMLFormElement>(
             'form[data-submitting="true"], add-attendee[data-expanded] form',
@@ -585,7 +588,7 @@ onPageLoad((page) => {
           const needsDeferredRefresh =
             deferredEventRefresh &&
             !eventBrowser.querySelector(
-              'dialog[open], add-attendee[data-expanded], [data-signup-menu]:popover-open, form[data-submitting="true"]',
+              'dialog[open], add-attendee[data-expanded], [data-signup-menu]:popover-open, [data-patrol-changes][open], form[data-submitting="true"]',
             );
           if (
             !forceRefresh &&
@@ -672,9 +675,16 @@ onPageLoad((page) => {
       "toggle",
       (event) => {
         if (
+          event.target instanceof HTMLDetailsElement &&
+          event.target.matches("[data-patrol-changes]")
+        )
+          void readPatrolActivity(event.target);
+        if (
           deferredEventRefresh &&
           event.target instanceof HTMLElement &&
-          event.target.matches("[data-signup-menu]:not(:popover-open)")
+          event.target.matches(
+            "[data-signup-menu]:not(:popover-open), [data-patrol-changes]:not([open])",
+          )
         )
           refreshDeferredEvents();
       },

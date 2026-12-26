@@ -1,0 +1,94 @@
+---
+import type { PatrolChange } from "@/server/db/events";
+import { formatEventDate } from "@/data/event-time";
+interface Props {
+  changes: PatrolChange[];
+  eventId: string;
+}
+const { changes, eventId } = Astro.props;
+const joined = changes.filter(
+  (change) => change.action === "signup_joined",
+).length;
+const left = changes.length - joined;
+const label = [
+  joined && (joined === 1 ? "1 registration" : joined + " registrations"),
+  left && (left === 1 ? "1 withdrawal" : left + " withdrawals"),
+]
+  .filter(Boolean)
+  .join(" · ");
+---
+
+<patrol-activity>
+  <details data-patrol-changes={eventId}>
+    <summary>
+      <span>New</span> {label}
+    </summary>
+    <ul>
+      {changes.map((change) => (
+        <li data-change-id={change.id}>
+          <strong>{change.name}</strong>{" "}
+          {change.action === "signup_joined" ? "registered" : "unregistered"}
+          <time datetime={new Date(change.createdAt).toISOString()}>
+            {formatEventDate(change.createdAt)}
+          </time>
+          <a
+            href={`/audit-log?activity=${encodeURIComponent(change.id)}#patrol-change`}
+          >
+            View audit entry
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p role="status" hidden>
+      Couldn’t mark these changes as read. Reopen to retry.
+    </p>
+  </details>
+</patrol-activity>
+<style>
+  patrol-activity {
+    display: block;
+    margin-block: 0.55rem;
+    min-width: 0;
+  }
+  details {
+    background: #102922;
+    border-radius: 0.7rem;
+    border: 1px solid #235647;
+    overflow-wrap: anywhere;
+  }
+  summary {
+    cursor: pointer;
+    padding: 0.6rem 0.75rem;
+    color: #a7f3d0;
+    font-size: 0.93rem;
+    font-weight: 600;
+  }
+  summary span {
+    background: #6ee7b7;
+    color: #052e22;
+    border-radius: 1rem;
+    padding: 0.1rem 0.45rem;
+    font-size: 0.8rem;
+    margin-right: 0.25rem;
+  }
+  ul {
+    list-style: none;
+    padding: 0 0.75rem;
+    margin: 0;
+  }
+  li {
+    border-top: 1px solid #235647;
+    padding: 0.65rem 0;
+    font-size: 0.9rem;
+  }
+  time {
+    display: block;
+    color: #cbd5e1;
+    font-size: 0.85rem;
+  }
+  a {
+    color: #a7f3d0;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+</style>

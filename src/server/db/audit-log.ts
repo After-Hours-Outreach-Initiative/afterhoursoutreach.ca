@@ -56,6 +56,7 @@ export async function listAuditLog(
   actor: Actor,
   before?: AuditCursor,
   filters: AuditFilters = { users: [], actions: [] },
+  activity?: string,
 ): Promise<{ entries: AuditEntry[]; next?: AuditCursor }> {
   requireOrganizer(actor);
   const placeholders = (values: string[]) => values.map(() => "?").join(", ");
@@ -95,6 +96,7 @@ export async function listAuditLog(
     WHERE ${writePermission(true)}
       ${filters.users.length ? `AND h.actorId IN (${placeholders(filters.users)})` : ""}
       ${filters.actions.length ? `AND h.kind || ':' || h.action IN (${placeholders(filters.actions)})` : ""}
+      ${activity ? "AND h.kind='event' AND h.id=? AND h.action IN ('signup_joined','signup_cancelled')" : ""}
       ${before ? "AND (h.createdAt, h.kind, h.id) < (?, ?, ?)" : ""}
     ORDER BY h.createdAt DESC, h.kind DESC, h.id DESC
     LIMIT 51
@@ -104,6 +106,7 @@ export async function listAuditLog(
       ...permissionValues(actor),
       ...filters.users,
       ...filters.actions,
+      ...(activity ? [activity] : []),
       ...(before ? [before.createdAt, before.kind, before.id] : []),
     )
     .all<
