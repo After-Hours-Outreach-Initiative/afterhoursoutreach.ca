@@ -481,12 +481,76 @@ test("past patrol months keep their disclosure state through a live refresh", as
 });
 
 // It counts every listed event card, so it needs fresh data.
+test("Unregister is greyed out for the rest of a patrol once its deadline passes", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const organizer = await playwright.request.newContext({ baseURL });
+  await signInLocalAuthenticatorAccount(organizer, baseURL!);
+  const volunteer = await createLocalAccount(page.request, baseURL!);
+  const completed = await page.request.post("/api/v1/account/naloxone", {
+    headers: { origin: baseURL! },
+    data: { userId: volunteer.id, completed: true },
+  });
+  expect(completed.status(), await completed.text()).toBe(200);
+  await approveLocalApplication(organizer, baseURL!, volunteer.id);
+  const meetingPoint = `Closed deadline ${crypto.randomUUID()}`;
+  const created = await organizer.post("/api/v1/events/action", {
+    headers: { origin: baseURL! },
+    data: {
+      action: "save",
+      event: {
+        includesOrientation: true,
+        startsAt: new Date(Date.now() - 40 * 60_000).toISOString(),
+        endTime: vancouverInput(Date.now() + 60 * 60_000).slice(11),
+        meetingPoint,
+        meetingPointUrl: "",
+        spots: 8,
+        open: true,
+        hidden: false,
+      },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  await page.goto("/volunteer");
+  const card = page
+    .locator("[data-event-list] > [data-ongoing]")
+    .filter({ hasText: meetingPoint });
+  await expect(card).toBeVisible();
+  // Nothing to unregister from yet, and registering has closed.
+  await expect(card.locator(".volunteer-actions .btn")).toHaveCount(0);
+  const added = await organizer.post("/api/v1/events/action", {
+    headers: { origin: baseURL! },
+    data: {
+      action: "add-volunteers",
+      id: await card.getAttribute("data-live-event"),
+      volunteers: [{ userId: volunteer.id }],
+    },
+  });
+  expect(added.status(), await added.text()).toBe(200);
+  await page.reload();
+  const unregister = card.getByRole("button", {
+    name: "Unregister",
+    exact: true,
+  });
+  await expect(unregister).toBeVisible();
+  await expect(unregister).toBeDisabled();
+  await expect(card.locator("[data-live-signup]")).toHaveCount(0);
+  await expect(unregister).toHaveAttribute(
+    "title",
+    /^Unregistering closed at /,
+  );
+  await organizer.dispose();
+});
+
 test("events retain recurring dates, polling, actions and past events without filters @serial", async ({
   page,
   playwright,
   baseURL,
 }) => {
-  test.setTimeout(60_000);
+  // End times are whole minutes, so the patrol can run for up to one.
+  test.setTimeout(150_000);
   test.skip(
     !baseURL?.startsWith("http://localhost:"),
     "Local D1 development only",
@@ -550,8 +614,8 @@ test("events retain recurring dates, polling, actions and past events without fi
     page.locator("[data-live-event]").filter({ hasText: meetingPoint }),
   ).toBeVisible();
 
-  // An occurrence with an expanded roster moves into management history at its start,
-  // without losing attendance actions.
+  // An occurrence with an expanded roster stays current while it runs, then moves
+  // into management history at its end without losing attendance actions.
   const occurrence = occurrences.first();
   const occurrenceId = (await occurrence.getAttribute("data-live-event"))!;
   // Robin is already patrol approved, so add a volunteer who still needs it.
@@ -574,6 +638,7 @@ test("events retain recurring dates, polling, actions and past events without fi
   });
   expect(joined.status(), await joined.text()).toBe(200);
   await occurrence.locator(".volunteer-roster > summary").click();
+  const startsAt = Date.now() + 12_000;
   const starting = await page.request.post("/api/v1/events/action", {
     headers: { origin: baseURL! },
     data: {
@@ -586,7 +651,8 @@ test("events retain recurring dates, polling, actions and past events without fi
       ),
       event: {
         includesOrientation: true,
-        startsAt: new Date(Date.now() + 12_000).toISOString(),
+        startsAt: new Date(startsAt).toISOString(),
+        endTime: vancouverInput(startsAt + 60_000).slice(11),
         meetingPoint: "Starting occurrence",
         meetingPointUrl: "",
         spots: 8,
@@ -598,7 +664,12 @@ test("events retain recurring dates, polling, actions and past events without fi
   expect(starting.status(), await starting.text()).toBe(200);
   const past = page.locator("[data-past-event-list]");
   const pastOccurrence = past.locator(`[data-live-event="${occurrenceId}"]`);
-  await expect(pastOccurrence).toBeVisible({ timeout: 25_000 });
+  const ongoing = page.locator(
+    `[data-event-list] > [data-live-event="${occurrenceId}"][data-ongoing]`,
+  );
+  await expect(ongoing).toBeVisible({ timeout: 25_000 });
+  await expect(pastOccurrence).toHaveCount(0);
+  await expect(pastOccurrence).toBeVisible({ timeout: 90_000 });
   await expect(
     page.locator(`[data-event-list] > [data-live-event="${occurrenceId}"]`),
   ).toHaveCount(0);
@@ -614,7 +685,7 @@ test("events retain recurring dates, polling, actions and past events without fi
       '[data-event-save], [data-event-cancel], [data-show-dialog^="event-editor-"]',
     ),
   ).toHaveCount(0);
-  // The started date moves to history; every later date was already listed.
+  // The ended date moves to history; every later date was already listed.
   await expect(cards).toHaveCount(before + added + 1);
   const approval = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/organizer/action"),

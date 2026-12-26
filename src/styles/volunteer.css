@@ -2120,6 +2120,30 @@ body:has(
   border-radius: 0.5rem;
   padding: 1.5rem;
 }
+.volunteer-event-card[data-ongoing] {
+  border-color: #527df3;
+  background: #0b1326;
+  box-shadow: inset 3px 0 #527df3;
+}
+.patrol-ongoing {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.45rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 1rem;
+  background: #193467;
+  color: #dbeafe;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.patrol-ongoing::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #93c5fd;
+}
 .volunteer-event-card h3 {
   @apply text-2xl;
 }

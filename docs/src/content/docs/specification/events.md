@@ -28,10 +28,16 @@ Orientations use the same cards, edit view, and volunteer list as patrols.
 ## Event list
 
 A list of event cards for patrols and orientations, each consists of the date,
-the start time, the meeting location, and how many spots are left. Event signups
-should be closed when the start time passes. Volunteers can still unregister
-until each event's unregister time, set in minutes after the start (30 by
-default).
+the start time, the meeting location, and how many spots are left. An event stays
+in the upcoming list, marked **Ongoing**, until its end time (11:30 p.m. by
+default), then moves to past events. Cards don't show the end time; organizers
+see it when editing.
+
+Volunteers can register and unregister until each event's registration deadline,
+set in minutes after the start (30 by default), or until the event ends if that
+is sooner. After that, a registered volunteer's **Unregister** button stays greyed
+out until the event ends. Organizers can register and unregister themselves until it ends. Volunteers can
+see who else is registered until then too.
 
 Event cards update when events or application approval change. Updates preserve
 filters, focus, and unsaved editor drafts.

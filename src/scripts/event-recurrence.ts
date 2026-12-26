@@ -6,6 +6,7 @@ const str = (values: FormData, key: string) => String(values.get(key) ?? "");
 export function eventFields(values: FormData) {
   return {
     ...(values.has("title") ? { title: str(values, "title") } : {}),
+    ...(values.has("endTime") ? { endTime: str(values, "endTime") } : {}),
     meetingPoint: str(values, "meetingPoint"),
     meetingPointUrl: str(values, "meetingPointUrl"),
     spots: Number(values.get("spots")),

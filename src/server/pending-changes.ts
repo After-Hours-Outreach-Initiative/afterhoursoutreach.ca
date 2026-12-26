@@ -43,7 +43,7 @@ const settings: [keyof EventSettings, string, (value: never) => string][] = [
   ["maxNewVolunteers", "Maximum new volunteers", number],
   [
     "unregisterMinutes",
-    "Unregister until",
+    "Registration closes",
     (value: number) => `${plural(value, "minute")} after start`,
   ],
   [

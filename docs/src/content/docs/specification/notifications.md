@@ -27,7 +27,7 @@ link to their profile.
 Changing active status, roles, an event's time, type or meeting point, or event
 cancellation, approving patrols from an event roster, and moving or removing a
 volunteer's sign-up email the affected volunteers. Other event edits, such as
-spots, the unregister deadline, visibility or the map link, save at once without
+spots, the registration deadline, visibility or the map link, save at once without
 email. A reason may accompany relevant changes. If access
 revocation cancels future sign-ups, their cancellation emails are included.
 Delivery failure leaves the underlying change saved and exposes pending delivery
