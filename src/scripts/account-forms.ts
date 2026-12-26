@@ -499,7 +499,7 @@ export function initAccountFormChanges(element: HTMLFormElement) {
       if (element.dataset.submitting) return;
       element.reset();
       conflicts = [];
-      conflictPanel.hidden = true;
+      renderConflicts();
       clearFormMessage(element);
       setEditing();
     });
@@ -571,8 +571,7 @@ export function initAccountFormChanges(element: HTMLFormElement) {
   };
   const renderConflicts = () => {
     conflictPanel.hidden = !conflicts.length;
-    if (!conflicts.length) return;
-    active?.section.appendChild(conflictPanel);
+    if (conflicts.length) active?.section.appendChild(conflictPanel);
     conflictPanel.replaceChildren(
       ...conflicts.map((fields) =>
         renderAnswerConflict(
