@@ -110,7 +110,7 @@ const eventFieldsSchema = z.strictObject({
 export const eventRequestSchema = eventFieldsSchema.extend(
   eventSettingInputFields,
 );
-export const eventSchema = eventFieldsSchema
+const eventValuesSchema = eventFieldsSchema
   .refine(
     (value) =>
       value.includesOrientation !== undefined || value.type !== undefined,
@@ -118,11 +118,11 @@ export const eventSchema = eventFieldsSchema
   .transform(({ type, ...value }) => ({
     ...value,
     includesOrientation: value.includesOrientation ?? type === "orientation",
-  }))
-  .refine(validOrientationCapacity, {
-    message: orientationCapacityMessage,
-    path: ["spots"],
-  });
+  }));
+export const eventSchema = eventValuesSchema.refine(validOrientationCapacity, {
+  message: orientationCapacityMessage,
+  path: ["spots"],
+});
 export const bulkEventSchema = z.strictObject({
   selection: z
     .array(
@@ -786,7 +786,16 @@ export async function saveEvent(
 ) {
   requireOrganizer(actor);
   const old = id ? await findEvent(db, id) : null;
-  const parsed = eventSchema.safeParse(
+  // A past event that stays past is history: its places no longer limit it, and
+  // nobody is emailed. Moved to an upcoming date, it's an upcoming event again.
+  const history = Boolean(
+    old &&
+    patrolEnd(old) <= Date.now() &&
+    !(
+      Date.parse((input as { startsAt?: string })?.startsAt ?? "") > Date.now()
+    ),
+  );
+  const parsed = (history ? eventValuesSchema : eventSchema).safeParse(
     withEventSettings(input, old ?? undefined),
   );
   if (!parsed.success)
@@ -852,8 +861,6 @@ export async function saveEvent(
       if (!old) throw new RequestError(404, "Event not found.");
       if (old.cancelledAt)
         throw new RequestError(409, "Cancelled events cannot be edited.");
-      if (patrolEnd(old) <= now)
-        throw new RequestError(409, "Past events cannot be edited.");
       const fields = Object.keys(data).filter((key) => {
         const expected =
           key === "startsAt"
@@ -890,7 +897,6 @@ export async function saveEvent(
             WHERE id = ?
               AND updated_at = ?
               AND cancelled_at IS NULL
-              AND starts_at = ? AND end_time = ? AND ? > ${nowMsSql}
               AND ${writePermission(true)}`,
           )
           .bind(
@@ -910,9 +916,6 @@ export async function saveEvent(
             Math.max(now, old.updatedAt + 1),
             id,
             version ?? -1,
-            old.startsAt,
-            old.endTime ?? defaultEndTime,
-            patrolEnd(old),
             ...permissionValues(actor),
           ),
         eventAudit(db, operation, id, actor.id, "updated", fields),
@@ -926,7 +929,7 @@ export async function saveEvent(
             startsAt,
             meetingPoint: data.meetingPoint,
           }),
-          notify && emailsEventChange(fields),
+          notify && !history && emailsEventChange(fields),
         ),
       ]);
       if (!results[0].meta.changes)

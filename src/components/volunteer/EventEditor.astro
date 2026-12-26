@@ -10,7 +10,8 @@ interface Props {
 }
 const { event, series } = Astro.props;
 const dialogId = `event-editor-${event?.id ?? "new"}`;
-const editable = !event || (patrolEnd(event) > Date.now() && !event.cancelledAt);
+const editable = !event?.cancelledAt;
+const past = Boolean(event && patrolEnd(event) <= Date.now());
 ---
 
 <dialog
@@ -21,7 +22,7 @@ const editable = !event || (patrolEnd(event) > Date.now() && !event.cancelledAt)
   <DialogHeader
     id={`${dialogId}-heading`}
     title={
-      event?.seriesId
+      event?.seriesId && series
         ? "Edit recurring event"
         : event
           ? "Edit event"
@@ -36,6 +37,7 @@ const editable = !event || (patrolEnd(event) > Date.now() && !event.cancelledAt)
         data-event-save
         data-track-changes={event ? "" : undefined}
         data-email-prompt={event && event.confirmed > 0 ? "event" : undefined}
+        data-past-event={past ? "" : undefined}
         data-future-email-prompt={
           event && event.futureEditableConfirmed > 0 ? "series" : undefined
         }
@@ -67,7 +69,7 @@ const editable = !event || (patrolEnd(event) > Date.now() && !event.cancelledAt)
           </>
         )}
         <div class="volunteer-fields">
-          <EventFields id={dialogId} {event} {series} />
+          <EventFields id={dialogId} {event} {series} {past} />
         </div>
         <p data-form-message role="status" hidden />
         <noscript>
@@ -78,9 +80,7 @@ const editable = !event || (patrolEnd(event) > Date.now() && !event.cancelledAt)
     {event && editable && event.startsAt > Date.now() && <EventCancellation {event} {series} />}
     {event && !editable && (
       <p>
-        {event.cancelledAt
-          ? "This event is cancelled. Registration and attendance history is kept."
-          : "This event has ended. Registration and attendance history is kept."}
+        This event is cancelled. Registration and attendance history is kept.
       </p>
     )}
   </div>

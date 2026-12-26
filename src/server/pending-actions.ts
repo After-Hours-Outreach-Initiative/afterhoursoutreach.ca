@@ -142,6 +142,9 @@ function lockedTargets(endpoint: Endpoint, input: Input): string[] {
 /** Whether a roster change would reach anyone: only account registrations get
  * email, and new events and series have nobody to email yet. */
 async function hasRecipients(db: Env["DB"], event: EventActionInput) {
+  // Moved to an upcoming date, a started event emails its volunteers too.
+  const reopened =
+    event.action === "save" && Date.parse(event.event.startsAt) > Date.now();
   const booked = (where: string, ...values: unknown[]) =>
     db
       .prepare(
@@ -149,7 +152,7 @@ async function hasRecipients(db: Env["DB"], event: EventActionInput) {
         WHERE s.status = 'confirmed' AND s.user_id IS NOT NULL
           AND e.cancelled_at IS NULL AND e.starts_at > ? AND ${where} LIMIT 1`,
       )
-      .bind(Date.now(), ...values)
+      .bind(reopened ? -1 : Date.now(), ...values)
       .first()
       .then(Boolean);
   switch (event.action) {
@@ -702,8 +705,11 @@ async function describe(
       requireCurrent(old, event.version ?? -1);
       if (old) holds.push(eventHold(old, event.event));
       const fields = old && savedFields(old, event.event);
+      const next = Date.parse(event.event.startsAt);
+      // Moved to an upcoming date, a started event sets no deadline for undo.
+      const reopened = old && old.startsAt <= Date.now() && next > Date.now();
       const changes = old && [
-        ...startChange(old.startsAt, Date.parse(event.event.startsAt)),
+        ...startChange(old.startsAt, next),
         ...settingChanges(
           [storedSettings(old)],
           requestedSettings(event.event),
@@ -718,7 +724,7 @@ async function describe(
         verb: fields ? "Change" : "Update",
         targets,
         holds,
-        startsAt: earliest([old?.startsAt, Date.parse(event.event.startsAt)]),
+        startsAt: reopened ? next : earliest([old?.startsAt, next]),
       };
     }
     case "cancel-event":

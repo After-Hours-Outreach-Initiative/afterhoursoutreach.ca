@@ -683,3 +683,36 @@ test("a waiting addition is refused at once when it cannot fit, and blocks no ot
     );
   assert.equal(await count("SELECT count(*) n FROM event_notification"), 2);
 });
+
+test("a past event emails nobody, unless it moves to an upcoming date, which waits for undo", async () => {
+  const actor = await organizer();
+  await patrol(actor, "past", 2, 2);
+  await env.DB.prepare("UPDATE event SET starts_at=? WHERE id='past'")
+    .bind(startsAt - 8 * 86_400_000)
+    .run();
+  const edit = (start: number) => {
+    const input = save("past", 2);
+    assert.ok(input.action === "save");
+    input.event.startsAt = new Date(start).toISOString();
+    return schedulePendingAction(bindings, actor, "events", input);
+  };
+  assert.equal(await edit(startsAt - 9 * 86_400_000), null);
+  // An over-full roster is refused before it waits.
+  await addManualSignup(env.DB, actor, "past", {
+    name: "Extra",
+    medic: false,
+    newVolunteer: false,
+  });
+  await assert.rejects(edit(startsAt), statusError(409));
+  await env.DB.prepare("DELETE FROM signup WHERE manual_name='Extra'").run();
+  const pending = await edit(startsAt);
+  assert.ok(pending);
+  const emails = () => count("SELECT count(*) n FROM event_notification");
+  assert.equal(await emails(), 0);
+  await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(await emails(), 1);
+  assert.equal(
+    await count("SELECT starts_at n FROM event WHERE id='past'"),
+    startsAt,
+  );
+});

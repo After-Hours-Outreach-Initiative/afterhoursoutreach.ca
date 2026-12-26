@@ -55,6 +55,12 @@ import { emailsEventChange } from "../data/event-change-emails";
 function eventChangeEmails(form: HTMLFormElement, values: FormData) {
   if (form.matches("[data-bulk-event-save]"))
     return emailsEventChange(Object.keys(bulkEventAction(values).changes));
+  // A past event emails nobody unless it moves to an upcoming date.
+  if (
+    form.matches("[data-past-event]") &&
+    Date.parse(vancouverInstant(String(values.get("startsAt")))) <= Date.now()
+  )
+    return false;
   const saved = form.matches("[data-event-save]")
     ? savedFormValues(form)
     : undefined;

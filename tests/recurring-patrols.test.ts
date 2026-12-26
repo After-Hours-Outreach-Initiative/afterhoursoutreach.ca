@@ -1631,16 +1631,14 @@ test("patrols allow past creation dates and standalone rescheduling without reop
   const [past] = await listEvents(db, organizer);
   assert.equal(past.startsAt, Date.parse(data.startsAt));
   await assert.rejects(changeSignup(db, alice, past.id, "join"), status(409));
-  await assert.rejects(
-    saveEvent(
-      db,
-      organizer,
-      { ...data, meetingPoint: "Changed" },
-      past.id,
-      past.updatedAt,
-    ),
-    status(409),
+  await saveEvent(
+    db,
+    organizer,
+    { ...data, meetingPoint: "Changed" },
+    past.id,
+    past.updatedAt,
   );
+  assert.equal((await findEvent(db, past.id)).meetingPoint, "Changed");
   await saveEvent(db, organizer, {
     ...data,
     startsAt: new Date(Date.now() + 86_400_000).toISOString(),
