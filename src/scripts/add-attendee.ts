@@ -65,16 +65,17 @@ class AddAttendee extends HTMLElement {
       },
       { signal },
     );
+    // Cancelling pointerdown instead would also cancel the tap on iPhones.
     this.suggestions.addEventListener(
-      "pointerdown",
+      "mousedown",
       (event) => event.preventDefault(),
       { signal },
     );
     this.addEventListener(
-      "pointerdown",
+      "mousedown",
       (event) => {
         // Closing an inline result list on blur must not move a button between
-        // pointerdown and click. Its click handler will close the list instead.
+        // mousedown and click. Its click handler will close the list instead.
         if (
           document.activeElement === this.search &&
           event.target instanceof Element &&
