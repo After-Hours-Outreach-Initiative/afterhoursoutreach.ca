@@ -304,6 +304,11 @@ async function waitReason(
     )
       return "removes";
     if (!("notify" in event && event.notify)) return null;
+    if (event.action === "add-volunteers") {
+      if (!event.volunteers.some((row) => "userId" in row)) return null;
+      const target = (await findEvents(bindings.DB, [event.id])).get(event.id);
+      return target && target.startsAt > Date.now() ? "emails" : null;
+    }
     const emailed = await emailedChange(bindings.DB, event);
     return emailed && (await hasRecipients(bindings.DB, emailed))
       ? "emails"
@@ -670,6 +675,22 @@ async function describe(
   }
   const event = input as EventActionInput;
   switch (event.action) {
+    case "add-volunteers": {
+      // Show the change on the event without blocking its other changes.
+      targets.push({ target: `event:${event.id}`, locked: false });
+      const target = (await findEvents(db, [event.id])).get(event.id);
+      const count = event.volunteers.length;
+      const inline =
+        count === 1 ? "Adding a volunteer" : `Adding ${count} volunteers`;
+      return {
+        summary: `${inline} to ${eventDay(target)}`,
+        inline,
+        verb: "Add",
+        targets,
+        holds,
+        startsAt: target?.startsAt,
+      };
+    }
     case "save": {
       const old = (await findEvents(db, [event.id!])).get(event.id!);
       requireCurrent(old, event.version ?? -1);

@@ -381,6 +381,15 @@ export function eventCancelledEmail(
   );
 }
 
+export function registrationAddedEmail(event: EmailEvent): EmailContent {
+  return emailContent(
+    `You’re registered for ${formatEventDay(event.startsAt)}`,
+    `An organizer registered you for this event. Your spot is reserved.\n\n${eventDetails(event.startsAt, withOrientation(event), event.meetingPoint)}`,
+    undefined,
+    "You’re registered",
+  );
+}
+
 export function registrationChangedEmail(
   previous: EmailEvent,
   next: EmailEvent | null,
