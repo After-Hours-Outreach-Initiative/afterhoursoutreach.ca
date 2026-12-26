@@ -47,6 +47,12 @@ import {
   type EmailActionResult,
 } from "./action-email-feedback";
 import { onPageLoad } from "./page-lifecycle";
+import {
+  forgetUndoDraft,
+  storedUndoDraft,
+  storeUndoDraft,
+  type UndoDraft,
+} from "./undo-drafts";
 import { emailsEventChange } from "../data/event-change-emails";
 
 /** Whether an event edit changes something booked volunteers are emailed
@@ -880,14 +886,18 @@ onPageLoad((page) => {
                 )
               : element.closest("dialog") &&
                 !element.matches("[data-bulk-event-save]"))
-          )
-            pendingDrafts.set(result.pendingAction.id, {
+          ) {
+            const draft: UndoDraft = {
               formId,
               values: [...values].filter(
                 (entry): entry is [string, string] =>
                   typeof entry[1] === "string",
               ),
-            });
+            };
+            pendingDrafts.set(result.pendingAction.id, draft);
+            if (element.matches("[data-event-save]"))
+              storeUndoDraft(result.pendingAction.id, draft);
+          }
           document.dispatchEvent(
             new CustomEvent("pending-action-added", {
               detail: result.pendingAction,
@@ -1214,13 +1224,14 @@ onPageLoad((page) => {
   // Forms that started waiting changes, found again after refreshes replace them.
   const pendingForms = new Map<string, string>();
 
-  const pendingDrafts = new Map<
-    string,
-    { formId: string; values: [string, string][] }
-  >();
+  const pendingDrafts = new Map<string, UndoDraft>();
+
+  // An event edit made before this page loaded is only in the tab's storage.
+  const pendingDraft = (id: string) =>
+    pendingDrafts.get(id) ?? storedUndoDraft(id);
 
   /** Put an undone change back in its form, as the organizer entered it. */
-  function restoreDraft(draft: { formId: string; values: [string, string][] }) {
+  function restoreDraft(draft: UndoDraft) {
     const form = document.getElementById(draft.formId);
     if (!(form instanceof HTMLFormElement)) return;
     const decision = form.closest("access-decision");
@@ -1284,7 +1295,7 @@ onPageLoad((page) => {
   page.onDocument("pending-action-undoing", (event) => {
     const detail = (event as CustomEvent<{ id: string; reopens: boolean }>)
       .detail;
-    if (pendingDrafts.has(detail.id)) detail.reopens = true;
+    if (pendingDraft(detail.id)) detail.reopens = true;
   });
 
   // A waiting change was made or undone: show the item as it is now.
@@ -1296,8 +1307,9 @@ onPageLoad((page) => {
         refreshes: Promise<unknown>[];
       }>
     ).detail;
-    const draft = pendingDrafts.get(action.id);
+    const draft = pendingDraft(action.id);
     pendingDrafts.delete(action.id);
+    forgetUndoDraft(action.id);
     // After the page shows the item as it is again.
     if (draft && outcome === "undone")
       queueMicrotask(
