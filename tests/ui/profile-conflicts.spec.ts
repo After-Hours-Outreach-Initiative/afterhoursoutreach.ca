@@ -221,9 +221,7 @@ test("a lost first-submission response preserves input and retries cannot replac
     expect(committed.ok()).toBe(true);
     await route.abort();
   });
-  await page
-    .getByRole("button", { name: "Submit application", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
     page.locator("[data-account-profile] [data-form-message]"),
   ).toContainText("connect");

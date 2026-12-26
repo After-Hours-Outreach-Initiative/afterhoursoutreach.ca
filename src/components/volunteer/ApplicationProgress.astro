@@ -79,6 +79,9 @@ const currentStep = steps.findIndex((step) => !step.completed);
   <h2 id={headingId} data-contents-section>
     Volunteer Application
   </h2>
+  <p class="text-base" data-application-position>
+    Step {currentStep + 1} of {steps.length}
+  </p>
   <ol
     class="application-progress-list"
     role="list"
@@ -158,8 +161,8 @@ const currentStep = steps.findIndex((step) => !step.completed);
               ) : (
                 <>
                   <p class="text-base">
-                    Complete the application form, accept the Code of Conduct,
-                    and submit.
+                    Complete the application form and accept the Code of
+                    Conduct.
                   </p>
                   <a class="btn btn-primary mt-4" href="/apply">
                     Complete form

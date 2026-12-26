@@ -632,6 +632,7 @@ describe(
       assert.equal(applicationPortal.status, 200);
       const prompt = await applicationPortal.text();
       assert.match(prompt, /data-application-tracker/);
+      assert.match(prompt, /Step 1 of 3/);
       assert.match(prompt, /href="\/apply"/);
       assert.match(prompt, /Complete form/);
       assert.doesNotMatch(prompt, /data-event-list/);
@@ -666,10 +667,9 @@ describe(
       assert.equal(submittedPortal.headers.get("location"), "/volunteer");
       const submittedProgress = await send("/volunteer", undefined, cookie);
       assert.equal(submittedProgress.status, 200);
-      assert.match(
-        await submittedProgress.text(),
-        /Application Form\s*<\/span>/,
-      );
+      const submittedProgressHtml = await submittedProgress.text();
+      assert.match(submittedProgressHtml, /Application Form\s*<\/span>/);
+      assert.match(submittedProgressHtml, /Step 2 of 3/);
       const acknowledgement = await DB.prepare(
         "SELECT code_of_conduct_version, code_of_conduct_accepted_at FROM profile WHERE user_id=?",
       )
@@ -1573,7 +1573,7 @@ describe(
         await expect(confirmation).not.toBeChecked();
         await expect(confirmation).toBeVisible();
         await newPage
-          .getByRole("button", { name: "Submit application" })
+          .getByRole("button", { name: "Continue", exact: true })
           .click();
         await expect(
           newPage.locator("[data-error=codeOfConductAccepted]"),
@@ -1584,7 +1584,7 @@ describe(
         await expect(confirmation).toBeFocused();
         await confirmation.check();
         await newPage
-          .getByRole("button", { name: "Submit application" })
+          .getByRole("button", { name: "Continue", exact: true })
           .click();
         // The local Worker fetch follows the pending-applicant redirect before
         // fulfilling this intercepted navigation. API tests assert its Location.

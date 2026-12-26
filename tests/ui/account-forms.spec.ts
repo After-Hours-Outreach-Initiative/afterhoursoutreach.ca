@@ -1277,7 +1277,7 @@ test("application shows all required errors and saves after they are corrected",
   await expect(confirmation).not.toBeChecked();
   await expect(confirmation).toBeVisible();
   await expect(confirmation).toHaveAttribute("required", "");
-  await page.getByRole("button", { name: "Submit application" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(form.locator("[data-error=codeOfConductAccepted]")).toHaveText(
     codeOfConductError,
   );
@@ -1303,7 +1303,7 @@ test("application shows all required errors and saves after they are corrected",
   ).toBe(false);
   await toggle.click();
   await expect(confirmation).toBeChecked();
-  await page.getByRole("button", { name: "Submit application" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/volunteer$/);
   await page
     .getByRole("button", { name: "Open navigation", exact: true })
@@ -1553,9 +1553,7 @@ test("applications validate the birthday boundary and profiles keep the saved bi
     }).format(new Date(`${cutoff}T00:00:00Z`)),
   );
   await form.locator('[name="codeOfConductAccepted"]').check();
-  await page
-    .getByRole("button", { name: "Submit application", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/volunteer$/);
   await page.goto("/volunteer/account");
   await expect(page).toHaveURL(/\/volunteer\/account$/);
@@ -1716,9 +1714,7 @@ test("training options have independent details through review, submission and p
       details,
     );
   await form.locator('[name="codeOfConductAccepted"]').check();
-  await form
-    .getByRole("button", { name: "Submit application", exact: true })
-    .click();
+  await form.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/volunteer$/);
   const submission = page.locator("[data-submitted-application]");
   for (const [, , details] of followups)
