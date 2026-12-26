@@ -70,7 +70,10 @@ const registrationOpen =
   !event.cancelledAt &&
   (!future || Boolean(event.inSignupWindow));
 const canAddAttendee =
-  organizer && !event.cancelledAt && event.confirmed < event.spots;
+  organizer &&
+  !event.cancelledAt &&
+  // Once it starts, organizers record who came, whatever its places.
+  (!future || event.confirmed < event.spots);
 const blocked =
   future && event.seriesId && !event.inSignupWindow && !event.cancelledAt
     ? "Registration opens two months before each patrol in this series."
@@ -281,7 +284,7 @@ const blocked =
             <p data-form-message role="status" hidden />
           </form>
         ) : null
-      ) : organizer && (future || ongoing) ? (
+      ) : organizer && !event.cancelledAt ? (
         <button
           class="btn btn-quiet"
           type="button"
@@ -311,7 +314,7 @@ const blocked =
       <AddAttendee event={event} />
     </div>
   )}
-  {organizer && (future || ongoing) && !event.cancelledAt && (
-    <EventEditor event={event} series={ongoing ? undefined : series} />
+  {organizer && !event.cancelledAt && (
+    <EventEditor event={event} series={future ? series : undefined} />
   )}
 </li>
