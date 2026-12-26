@@ -859,20 +859,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "kits_start": {
-          "name": "kits_start",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "kits_left": {
-          "name": "kits_left",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "title": {
           "name": "title",
           "type": "text",
@@ -3238,6 +3224,6 @@
       }
     }
   },
-  "id": "21eee639-1f5c-477c-8865-3decb4a87042",
-  "prevId": "9dccc2b6-d06c-4654-9a7a-45cbb3eb3fae"
+  "id": "39d0cd5e-42c3-46a7-87c1-17dc33bf755c",
+  "prevId": "c65b4bdc-59fb-42a4-8426-ee996b866605"
 }

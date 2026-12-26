@@ -177,6 +177,13 @@ export const auditActions: AuditAction[] = [
   ),
   entry(
     "event",
+    "signup_manually_edited",
+    "Edited event attendee",
+    "update",
+    "edited an attendee on",
+  ),
+  entry(
+    "event",
     "signup_manually_added",
     "Added event attendee",
     "create",

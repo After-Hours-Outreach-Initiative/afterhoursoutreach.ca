@@ -1594,55 +1594,6 @@
         }
       }
     },
-    "patrol_activity": {
-      "name": "patrol_activity",
-      "columns": {
-        "organizer_id": {
-          "name": "organizer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "audit_id": {
-          "name": "audit_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "patrol_activity_inbox": {
-          "name": "patrol_activity_inbox",
-          "columns": ["organizer_id", "audit_id"],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "patrol_activity_organizer_id_user_id_fk": {
-          "name": "patrol_activity_organizer_id_user_id_fk",
-          "tableFrom": "patrol_activity",
-          "tableTo": "user",
-          "columnsFrom": ["organizer_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "patrol_activity_audit_id_event_audit_id_fk": {
-          "name": "patrol_activity_audit_id_event_audit_id_fk",
-          "tableFrom": "patrol_activity",
-          "tableTo": "event_audit",
-          "columnsFrom": ["audit_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "patrol_series": {
       "name": "patrol_series",
       "columns": {
@@ -3224,6 +3175,6 @@
       }
     }
   },
-  "id": "9dccc2b6-d06c-4654-9a7a-45cbb3eb3fae",
+  "id": "c65b4bdc-59fb-42a4-8426-ee996b866605",
   "prevId": "74b0611f-008d-43e4-939d-b1f3594367dc"
 }

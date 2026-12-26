@@ -23,6 +23,7 @@ import {
 } from "./volunteer-profile-contents";
 import { initSignupMenus } from "./signup-menu";
 import {
+  fillSignupDestinations,
   initSignupMoveCalendars,
   syncSignupMoveCalendar,
 } from "./signup-move-calendar";
@@ -65,6 +66,16 @@ function eventChangeEmails(form: HTMLFormElement, values: FormData) {
         JSON.stringify(saved.getAll(key)),
     ),
   );
+}
+
+/** Moving an account from a past event to an upcoming one books that event, so
+ * the volunteer is told. */
+function destinationEmailPrompt(form: HTMLFormElement) {
+  if (!form.matches("[data-destination-email]")) return undefined;
+  const select = form.querySelector('select[name="destination"]');
+  if (!(select instanceof HTMLSelectElement)) return undefined;
+  const startsAt = Number(select.selectedOptions[0]?.dataset.startsAt);
+  return startsAt > Date.now() ? "signup" : undefined;
 }
 
 onPageLoad((page) => {
@@ -419,6 +430,7 @@ onPageLoad((page) => {
       "[data-empty-events]",
       "[data-event-limit]",
       "[data-past-event-limit]",
+      "[data-signup-destinations]",
     ]) {
       const target = root.querySelector(selector);
       if (target) target.replaceWith(actionFragment(page, selector));
@@ -768,7 +780,7 @@ onPageLoad((page) => {
             ? "Event saved"
             : element.matches("[data-event-cancel]")
               ? "Event cancelled"
-              : element.matches("[data-manage-signup]")
+              : element.matches("[data-manage-signup], [data-edit-manual]")
                 ? "Registration changed"
                 : element.matches("[data-add-attendee]")
                   ? "Volunteers added"
@@ -805,7 +817,7 @@ onPageLoad((page) => {
           (Boolean(
             eventEmailPrompt(
               values,
-              element.dataset.emailPrompt,
+              element.dataset.emailPrompt ?? destinationEmailPrompt(element),
               element.dataset.futureEmailPrompt,
               element.dataset.allEmailPrompt,
             ),
@@ -1053,6 +1065,15 @@ onPageLoad((page) => {
     version: Number(v.get("version")),
   }));
 
+  form("[data-edit-manual]", "/api/v1/events/action", (v) => ({
+    action: "edit-attendee",
+    id: str(v, "id"),
+    version: Number(v.get("version")),
+    name: str(v, "name"),
+    medic: v.has("medic"),
+    newVolunteer: v.has("newVolunteer"),
+  }));
+
   form("[data-manage-signup]", "/api/v1/events/action", (v) => ({
     action: "manage-signup",
     id: str(v, "id"),
@@ -1160,6 +1181,7 @@ onPageLoad((page) => {
       const dialog = document.getElementById(button.dataset.showDialog ?? "");
       if (dialog instanceof HTMLDialogElement) {
         initEventDates(dialog);
+        fillSignupDestinations(dialog);
         syncSignupMoveCalendar(dialog);
         dialog.showModal();
       }
@@ -1206,6 +1228,7 @@ onPageLoad((page) => {
     if (!decision) {
       if (!dialog || dialog.open) return;
       initEventDates(dialog);
+      fillSignupDestinations(dialog);
       syncSignupMoveCalendar(dialog);
     }
     for (const control of form.elements) {

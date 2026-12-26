@@ -63,9 +63,7 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
     ".attendee-message:has(> [data-form-message]) > svg",
   );
   const staged = form.getByRole("list", { name: "Volunteers to add" });
-  const addManual = form.getByRole("button", {
-    name: "Add volunteer manually",
-  });
+  const addManual = form.getByRole("option", { name: /^Manually add/ });
   await page.setViewportSize({ width: 375, height: 600 });
   await expect(form).toHaveAttribute("inert", "");
   await trigger.evaluate((element) =>
@@ -87,7 +85,10 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect(form).toHaveAccessibleName("Add volunteers");
   await expect(form).toBeFocused();
   await expect(search).not.toBeFocused();
-  await expect(search).toHaveAttribute("placeholder", "Search by name");
+  await expect(search).toHaveAttribute(
+    "placeholder",
+    "Search or type a new name",
+  );
   await expect(form.locator(".volunteer-search-icon")).toBeVisible();
   await expect(form.locator('label[for$="-search"] > span')).toHaveClass(
     "sr-only",
@@ -121,6 +122,7 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect.poll(() => options.count()).toBeGreaterThan(1);
   await expect(searchMessage).toHaveAttribute("role", "status");
   await expect(searchErrorIcon).toBeHidden();
+  await expect(options.last()).toHaveText("Manually add “a”");
   const first = await search.getAttribute("aria-activedescendant");
   await search.press("ArrowDown");
   const second = await search.getAttribute("aria-activedescendant");
@@ -154,18 +156,21 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
     "No matching eligible volunteers",
   );
   await expect(searchErrorIcon).toBeHidden();
-  await expect(options).toHaveCount(0);
-  await search.fill("");
-  await expect(addManual.locator("svg.btn-icon")).toHaveAttribute(
-    "aria-hidden",
-    "true",
-  );
-  await addManual.click();
+  await expect(options).toHaveCount(1);
+  await search.fill("Avery Example");
+  await expect(addManual).toHaveText("Manually add “Avery Example”");
+  await expect(addManual.locator(".attendee-avatar")).toBeVisible();
+  // Without a match, Enter adds nothing until the option is chosen.
+  await expect(addManual).toHaveAttribute("aria-selected", "false");
+  await search.press("Enter");
+  await expect(addManual).toBeVisible();
+  await search.press("ArrowDown");
+  await expect(addManual).toHaveAttribute("aria-selected", "true");
+  await search.press("Enter");
   const name = staged
     .getByRole("textbox", { name: "Name", exact: true })
     .first();
   await expect(name).toBeFocused();
-  await name.pressSequentially("Avery Example");
   await expect(name).toHaveValue("Avery Example");
   await expect(name).toBeFocused();
   const manualRow = name.locator("xpath=ancestor::li[1]");
@@ -200,11 +205,8 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect(
     staged.locator('[data-avatar-decoration="medic-cross"]'),
   ).toHaveCount(1);
+  await search.fill("Discard me");
   await addManual.click();
-  await staged
-    .getByRole("textbox", { name: "Name", exact: true })
-    .last()
-    .fill("Discard me");
   await staged
     .getByRole("button", { name: "Remove Discard me from list" })
     .click();
@@ -212,6 +214,7 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect(
     staged.getByRole("button", { name: "Remove Avery Example from list" }),
   ).toBeFocused();
+  await search.fill("Temporary");
   await addManual.click();
   await staged
     .getByRole("textbox", { name: "Name", exact: true })
@@ -266,7 +269,7 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
       await expect(name).toBeDisabled();
       await expect(medic).toBeDisabled();
       await expect(newVolunteer).toBeDisabled();
-      await expect(addManual).toBeDisabled();
+      await expect(search).toBeDisabled();
       await form.press("Escape");
       await expect(form).toBeVisible();
     },
@@ -306,6 +309,9 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
     const addedBy = row.getByRole("menuitem", { name: "Added by Robin V." });
     await expect(addedBy).toBeFocused();
     await addedBy.press("ArrowDown");
+    const edit = row.getByRole("menuitem", { name: "Edit volunteer" });
+    await expect(edit).toBeFocused();
+    await edit.press("ArrowDown");
     await expect(
       row.getByRole("menuitem", { name: "Move volunteer", exact: true }),
     ).toBeFocused();

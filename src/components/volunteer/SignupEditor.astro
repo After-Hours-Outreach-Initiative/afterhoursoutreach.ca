@@ -5,17 +5,19 @@ import FieldError from "@/components/FieldError.astro";
 import DialogHeader from "@/components/DialogHeader.astro";
 import EllipsisIcon from "@/components/icons/EllipsisIcon.astro";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon.astro";
+import PencilIcon from "@/components/icons/PencilIcon.astro";
 import TrashIcon from "@/components/icons/TrashIcon.astro";
 import SignupMoveCalendar from "./SignupMoveCalendar.astro";
 
 interface Props {
   signup: RosterRow;
   event: EventRow;
-  destinations: EventRow[];
-  movable?: boolean;
+  /** Whether another event exists to move this volunteer to. */
+  movable: boolean;
+  future: boolean;
 }
-const { signup, event, destinations, movable = true } = Astro.props;
-const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
+const { signup, event, movable, future } = Astro.props;
+const actions = ["move", "remove"] as const;
 ---
 
 <button
@@ -53,20 +55,30 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
     )
   }
   {
-    movable && (
+    signup.userId === null && (
       <button
         type="button"
         role="menuitem"
         tabindex="-1"
-        data-show-dialog={`signup-move-${signup.id}`}
-        data-signup-change="move"
-        disabled={destinations.length === 0}
+        data-show-dialog={`signup-edit-${signup.id}`}
+        data-signup-change="edit"
       >
-        <ArrowRightIcon class="size-5" />
-        Move volunteer
+        <PencilIcon class="size-5" />
+        Edit volunteer
       </button>
     )
   }
+  <button
+    type="button"
+    role="menuitem"
+    tabindex="-1"
+    data-show-dialog={`signup-move-${signup.id}`}
+    data-signup-change="move"
+    disabled={!movable}
+  >
+    <ArrowRightIcon class="size-5" />
+    Move volunteer
+  </button>
   <button
     type="button"
     role="menuitem"
@@ -78,6 +90,46 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
     Remove volunteer
   </button>
 </div>
+{
+  signup.userId === null && (
+    <dialog
+      class="dialog-pop dialog-frame volunteer-dialog"
+      id={`signup-edit-${signup.id}`}
+      aria-labelledby={`signup-edit-heading-${signup.id}`}
+    >
+      <DialogHeader id={`signup-edit-heading-${signup.id}`} title="Edit volunteer" />
+      <div class="dialog-body">
+        <form
+          id={`signup-edit-form-${signup.id}`}
+          class="volunteer-form"
+          data-edit-manual
+          action="/api/v1/events/action"
+          method="post"
+        >
+          <input type="hidden" name="id" value={signup.id} />
+          <input type="hidden" name="version" value={signup.signupVersion} />
+          <label class="volunteer-field">
+            Name
+            <input type="text" name="name" required maxlength="200" value={signup.fullName} />
+          </label>
+          <label class="volunteer-check">
+            <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} disabled={!event.includesOrientation} />
+            New volunteer
+          </label>
+          <label class="volunteer-check">
+            <input type="checkbox" name="medic" checked={Boolean(signup.medicMark)} />
+            Medic
+          </label>
+          <p data-form-message role="status" hidden />
+        </form>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn btn-quiet" type="button" data-dismiss-dialog>Cancel</button>
+        <button class="btn btn-outline" type="submit" form={`signup-edit-form-${signup.id}`} data-loading-label="Saving…">Save changes</button>
+      </div>
+    </dialog>
+  )
+}
 {
   actions.map((action) => (
     <dialog
@@ -99,7 +151,8 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
           id={`signup-${action}-form-${signup.id}`}
           class="volunteer-form"
           data-manage-signup
-          data-email-prompt={signup.userId && movable ? "signup" : undefined}
+          data-email-prompt={signup.userId && future ? "signup" : undefined}
+          data-destination-email={signup.userId && !future && action === "move" ? "" : undefined}
           action="/api/v1/events/action"
           method="post"
         >
@@ -109,7 +162,6 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
               <SignupMoveCalendar
                 id={`signup-calendar-${signup.id}`}
                 event={event}
-                destinations={destinations}
               />
               <div class="volunteer-field">
                 <label for={`signup-destination-${signup.id}`}>
@@ -121,20 +173,11 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
                   required
                 >
                   <option value="">Choose a destination</option>
-                  {destinations.map((event) => (
-                    <option
-                      value={event.id}
-                      data-starts-at={event.startsAt}
-                      data-calendar-label={`Patrol${event.includesOrientation ? " (includes orientation)" : ""} at ${event.meetingPoint}`}
-                    >
-                      {`Patrol${event.includesOrientation ? " (includes orientation)" : ""} · ${formatEventDate(event.startsAt)}`}
-                    </option>
-                  ))}
                 </select>
               </div>
             </>
           )}
-          {signup.userId && movable && (
+          {signup.userId && future && (
             <div class="volunteer-field">
               <label for={`signup-${action}-reason-${signup.id}`}>
                 Reason (optional)
@@ -152,7 +195,7 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
               />
             </div>
           )}
-          {signup.userId && movable && !import.meta.env.DEV && (
+          {signup.userId && future && !import.meta.env.DEV && (
             <p class="volunteer-help">
               Included in the email if you choose to send one. Do not include
               medical or other sensitive information.
