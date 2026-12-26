@@ -15,6 +15,7 @@ import {
   readPatrolChanges,
   patrolActivity,
   addManualSignup,
+  editManualSignup,
   addEventVolunteers,
   searchSignupCandidates,
   cancelEvent,
@@ -381,6 +382,84 @@ test("organizer audit history combines all sources, paginates tied timestamps, a
   assert.deepEqual((await listAuditLog(env.DB, organizer)).entries, []);
 });
 
+test("manual edits preserve registration identity and enforce permissions, versions and orientation limits", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("edit-viewer", "volunteer");
+  const event = "editable";
+  await env.DB.prepare(
+    `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
+      min_medic_spots,min_new_volunteer_spots,max_new_volunteers,created_by,created_at,updated_at)
+      VALUES (?,'patrol',1,?,'Point',4,0,0,1,?,0,0)`,
+  )
+    .bind(event, Date.now() + 86400000, organizer.id)
+    .run();
+  const input = { name: "Original Name", medic: false, newVolunteer: false };
+  await addManualSignup(env.DB, organizer, event, input);
+  const [before] = await listRosters(env.DB, organizer, [event]);
+  const change = { name: " Corrected Name ", medic: true, newVolunteer: true };
+  await assert.rejects(
+    editManualSignup(
+      env.DB,
+      volunteer,
+      before.id,
+      before.signupVersion,
+      change,
+    ),
+    statusError(403),
+  );
+  await assert.rejects(
+    editManualSignup(env.DB, organizer, before.id, before.signupVersion, {
+      ...change,
+      name: " ",
+    }),
+    statusError(400),
+  );
+  await editManualSignup(
+    env.DB,
+    organizer,
+    before.id,
+    before.signupVersion,
+    change,
+  );
+  await assert.rejects(
+    editManualSignup(env.DB, organizer, before.id, before.signupVersion, input),
+    statusError(409),
+  );
+  const [after] = await listRosters(env.DB, organizer, [event]);
+  assert.deepEqual(
+    [
+      after.id,
+      after.registeredAt,
+      after.fullName,
+      after.category,
+      after.medicMark,
+    ],
+    [before.id, before.registeredAt, "Corrected Name", "new-volunteer", 1],
+  );
+  await addManualSignup(env.DB, organizer, event, input);
+  const second = (await listRosters(env.DB, organizer, [event])).find(
+    (r) => r.id !== after.id,
+  )!;
+  await assert.rejects(
+    editManualSignup(
+      env.DB,
+      organizer,
+      second.id,
+      second.signupVersion,
+      change,
+    ),
+    statusError(409),
+  );
+  assert.equal(
+    await env.DB.prepare(
+      "SELECT count(*) FROM event_audit WHERE event_id=? AND action='signup_manually_edited'",
+    )
+      .bind(event)
+      .first("count(*)"),
+    1,
+  );
+});
+
 test("organizers add, move and remove name-only attendees with shared rosters, limits, audits and no mail", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("manual-viewer", "volunteer");
@@ -628,7 +707,7 @@ test("volunteers can unregister until the event's unregister window closes", asy
   );
 });
 
-test("organizers silently remove past account and name-only registrations without moving them", async () => {
+test("organizers silently remove past account and name-only registrations", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("past-volunteer", "volunteer");
   for (const id of ["past-source", "future-destination"])
@@ -657,10 +736,6 @@ test("organizers silently remove past account and name-only registrations withou
     await assert.rejects(
       manageSignup(env.DB, volunteer, person.id, undefined, ""),
       statusError(403),
-    );
-    await assert.rejects(
-      manageSignup(env.DB, organizer, person.id, "future-destination", ""),
-      { status: 409, message: "Past registrations cannot be moved." },
     );
     const removed = await manageSignup(
       env.DB,
@@ -703,6 +778,137 @@ test("organizers silently remove past account and name-only registrations withou
     ),
     0,
   );
+});
+
+test("organizers add, edit, move and remove volunteers on closed, hidden and past events, while volunteers stay limited", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("anytime-volunteer", "volunteer");
+  const day = 86_400_000;
+  const states = [
+    ["closed", day, 0, 0],
+    ["hidden", day, 1, 1],
+    ["private", day, 0, 1],
+    ["past", -7 * day, 1, 0],
+    ["past-private", -7 * day, 0, 1],
+  ] as const;
+  for (const [id, offset, open, hidden] of states)
+    await env.DB.prepare(
+      `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
+        min_medic_spots,min_new_volunteer_spots,max_new_volunteers,open,hidden,created_by,created_at,updated_at)
+        VALUES (?,'patrol',1,?,'Point',4,0,0,1,?,?,?,0,0)`,
+    )
+      .bind(id, Date.now() + offset, open, hidden, organizer.id)
+      .run();
+  const plain = { name: "Plain Person", medic: false, newVolunteer: false };
+  for (const [id] of states) {
+    await assert.rejects(changeSignup(env.DB, volunteer, id, "join"));
+    assert.equal(
+      (await searchSignupCandidates(env.DB, organizer, id, "anytime")).length,
+      1,
+    );
+    await addEventVolunteers(env.DB, organizer, id, [
+      plain,
+      { userId: volunteer.id },
+    ]);
+    const roster = await listRosters(env.DB, organizer, [id]);
+    const manual = roster.find(({ userId }) => userId === null)!;
+    const account = roster.find(({ userId }) => userId === volunteer.id)!;
+    const change = { name: "Fixed Person", medic: true, newVolunteer: true };
+    await assert.rejects(
+      editManualSignup(
+        env.DB,
+        volunteer,
+        manual.id,
+        manual.signupVersion,
+        change,
+      ),
+      statusError(403),
+    );
+    // People with accounts keep their own details, whatever the event's state.
+    await assert.rejects(
+      editManualSignup(
+        env.DB,
+        organizer,
+        account.id,
+        account.signupVersion,
+        change,
+      ),
+      statusError(409),
+    );
+    await assert.rejects(
+      env.DB.prepare("UPDATE signup SET manual_medic=1 WHERE id=?")
+        .bind(account.id)
+        .run(),
+    );
+    await editManualSignup(
+      env.DB,
+      organizer,
+      manual.id,
+      manual.signupVersion,
+      change,
+    );
+    const edited = (await listRosters(env.DB, organizer, [id])).find(
+      (person) => person.id === manual.id,
+    )!;
+    assert.deepEqual(
+      [edited.fullName, edited.category, edited.medicMark],
+      ["Fixed Person", "new-volunteer", 1],
+    );
+  }
+  const manualOf = async (id: string) =>
+    (await listRosters(env.DB, organizer, [id])).find(
+      ({ userId }) => userId === null,
+    )!;
+  // Upcoming events keep their place limits; a past roster records who came.
+  for (const [id, limited] of [
+    ["closed", true],
+    ["past", false],
+  ] as const) {
+    await addManualSignup(env.DB, organizer, id, plain);
+    const second = (await listRosters(env.DB, organizer, [id])).find(
+      ({ fullName }) => fullName === plain.name,
+    )!;
+    const edit = editManualSignup(
+      env.DB,
+      organizer,
+      second.id,
+      second.signupVersion,
+      { ...plain, newVolunteer: true },
+    );
+    if (limited)
+      await assert.rejects(edit, {
+        status: 409,
+        message: orientationFullMessage,
+      });
+    else await edit;
+    await manageSignup(env.DB, organizer, second.id, undefined, "");
+  }
+  // Moves work between any two events, and only upcoming ones send email.
+  for (const [from, to, emails] of [
+    ["past", "past-private", 0],
+    ["past-private", "closed", 1],
+    ["closed", "past", 2],
+  ] as const) {
+    for (const person of await listRosters(env.DB, organizer, [to]))
+      await manageSignup(env.DB, organizer, person.id, undefined, "");
+    for (const person of await listRosters(env.DB, organizer, [from]))
+      await manageSignup(env.DB, organizer, person.id, to, "", true);
+    assert.deepEqual(await listRosters(env.DB, organizer, [from]), []);
+    assert.equal((await listRosters(env.DB, organizer, [to])).length, 2);
+    assert.equal(
+      await env.DB.prepare("SELECT count(*) n FROM event_notification").first(
+        "n",
+      ),
+      emails,
+    );
+  }
+  // Cancelled events stay unavailable.
+  const last = await manualOf("past");
+  await env.DB.prepare("UPDATE event SET cancelled_at=1 WHERE id='past'").run();
+  await assert.rejects(
+    editManualSignup(env.DB, organizer, last.id, last.signupVersion, plain),
+  );
+  await assert.rejects(addManualSignup(env.DB, organizer, "past", plain));
 });
 
 test("organizer staged additions to past events search eligible accounts and commit mixed lists atomically", async () => {

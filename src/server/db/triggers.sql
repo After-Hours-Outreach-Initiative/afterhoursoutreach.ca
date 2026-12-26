@@ -28,12 +28,11 @@ BEGIN
       -- closes this at the event's end.
       OR (e.open = 1 AND e.hidden = 0 AND NEW.added_by IS NULL
         AND e.starts_at + e.unregister_minutes * 60000 > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER))
-      -- Organizers can record past attendance after registration has closed.
-      OR (e.starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)
-        AND EXISTS (SELECT 1 FROM user u JOIN volunteer_status v ON v.user_id = u.id
-          JOIN profile p ON p.user_id = u.id
-          WHERE u.id = NEW.added_by AND u.role = 'organizer' AND u.deleted_at IS NULL
-            AND u.email_verified = 1 AND v.active = 1))
+      -- Organizers can add volunteers at any time: early, closed, hidden or past.
+      OR EXISTS (SELECT 1 FROM user u JOIN volunteer_status v ON v.user_id = u.id
+        JOIN profile p ON p.user_id = u.id
+        WHERE u.id = NEW.added_by AND u.role = 'organizer' AND u.deleted_at IS NULL
+          AND u.email_verified = 1 AND v.active = 1)
       )
       AND ((NEW.user_id IS NULL AND (coalesce(e.includes_orientation, e.type = 'orientation') OR NEW.manual_new = 0))
         OR EXISTS (SELECT 1 FROM volunteer_status v JOIN profile p ON p.user_id = v.user_id
@@ -72,7 +71,7 @@ END;
 -- Series dates open for signup two months ahead. The materialization frontier
 -- also keeps a far-future row closed when maintenance has not run yet.
 CREATE TRIGGER signup_recurring_window_insert
-BEFORE INSERT ON signup WHEN NEW.status = 'confirmed'
+BEFORE INSERT ON signup WHEN NEW.status = 'confirmed' AND NEW.added_by IS NULL
 BEGIN
   SELECT RAISE(ABORT, 'recurring_signup_window') WHERE EXISTS (
     SELECT 1 FROM event e JOIN patrol_series ps ON ps.id = e.series_id
@@ -84,6 +83,7 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER signup_recurring_window_update
 BEFORE UPDATE OF status, event_id, user_id, manual_medic, manual_new ON signup WHEN NEW.status = 'confirmed'
+  AND NOT (OLD.status = 'confirmed' AND OLD.event_id = NEW.event_id AND OLD.user_id IS NULL AND NEW.user_id IS NULL)
 BEGIN
   SELECT RAISE(ABORT, 'recurring_signup_window') WHERE EXISTS (
     SELECT 1 FROM event e JOIN patrol_series ps ON ps.id = e.series_id
@@ -153,8 +153,10 @@ BEGIN
   SELECT RAISE(ABORT, 'signup_not_eligible')
   WHERE NOT EXISTS (
     SELECT 1 FROM event e
-    WHERE e.id = NEW.event_id AND e.open = 1
-      AND e.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)
+    WHERE e.id = NEW.event_id
+      -- Organizers can change a name-only volunteer's badges at any time.
+      AND ((OLD.status = 'confirmed' AND OLD.event_id = NEW.event_id AND OLD.user_id IS NULL AND NEW.user_id IS NULL)
+        OR (e.open = 1 AND e.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)))
       AND ((NEW.user_id IS NULL AND (coalesce(e.includes_orientation, e.type = 'orientation') OR NEW.manual_new = 0))
         OR EXISTS (SELECT 1 FROM volunteer_status v JOIN profile p ON p.user_id = v.user_id
           WHERE v.user_id = NEW.user_id AND v.active = 1
@@ -170,7 +172,10 @@ BEGIN
     AND (CASE WHEN NEW.user_id IS NULL THEN NEW.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = NEW.user_id AND v.patrol_approved = 1) END)
     AND (SELECT count(*) FROM signup s WHERE s.event_id = NEW.event_id AND s.status = 'confirmed' AND s.id != OLD.id
       AND (CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END)) >=
-        (SELECT max_new_volunteers FROM event WHERE id = NEW.event_id);
+        (SELECT max_new_volunteers FROM event WHERE id = NEW.event_id)
+    -- A past roster records who came, so its badges aren't held to place limits.
+    AND NOT (OLD.status = 'confirmed' AND OLD.event_id = NEW.event_id AND OLD.user_id IS NULL AND NEW.user_id IS NULL
+      AND EXISTS (SELECT 1 FROM event WHERE id = NEW.event_id AND starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)));
   SELECT RAISE(ABORT, 'signup_places_reserved')
   FROM event e CROSS JOIN (
     SELECT count(*) AS total,
@@ -182,7 +187,9 @@ BEGIN
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
   ) counts
   WHERE e.id = NEW.event_id AND counts.total + max(0, e.min_medic_spots - counts.medics)
-    + CASE WHEN coalesce(e.includes_orientation, e.type = 'orientation') THEN max(0, e.min_new_volunteer_spots - counts.new_volunteers) ELSE 0 END > e.spots;
+    + CASE WHEN coalesce(e.includes_orientation, e.type = 'orientation') THEN max(0, e.min_new_volunteer_spots - counts.new_volunteers) ELSE 0 END > e.spots
+    AND NOT (OLD.status = 'confirmed' AND OLD.event_id = NEW.event_id AND OLD.user_id IS NULL AND NEW.user_id IS NULL
+      AND EXISTS (SELECT 1 FROM event WHERE id = NEW.event_id AND starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)));
 END;
 --> statement-breakpoint
 CREATE TRIGGER event_capacity_update
@@ -379,13 +386,13 @@ BEGIN
 END;
 --> statement-breakpoint
 
--- Existing spots survive hiding/closing. Organizers may also record historical
--- attendance on hidden events; cancelled/deleted events remain unavailable.
+-- Existing spots survive hiding/closing, and organizers can still add, move and
+-- edit volunteers there; cancelled/deleted events remain unavailable.
 CREATE TRIGGER signup_visible_insert BEFORE INSERT ON signup WHEN NEW.status = 'confirmed'
 BEGIN
   SELECT RAISE(ABORT, 'signup_not_eligible') WHERE EXISTS (
     SELECT 1 FROM event e WHERE e.id = NEW.event_id AND (
-      (e.hidden = 1 AND e.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER))
+      (e.hidden = 1 AND NEW.added_by IS NULL AND e.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER))
       OR e.cancelled_at IS NOT NULL
       OR EXISTS (SELECT 1 FROM event_audit a WHERE a.event_id = e.id AND a.action = 'deleted')
       OR EXISTS (SELECT 1 FROM patrol_series_audit a WHERE a.series_id = e.series_id AND a.action = 'deleted')
@@ -396,7 +403,8 @@ END;
 CREATE TRIGGER signup_visible_update BEFORE UPDATE OF status, event_id, user_id, manual_medic, manual_new ON signup WHEN NEW.status = 'confirmed'
 BEGIN
   SELECT RAISE(ABORT, 'signup_not_eligible') WHERE EXISTS (
-    SELECT 1 FROM event WHERE id = NEW.event_id AND (hidden = 1 OR cancelled_at IS NOT NULL)
+    SELECT 1 FROM event WHERE id = NEW.event_id AND (cancelled_at IS NOT NULL
+      OR (hidden = 1 AND NOT (OLD.status = 'confirmed' AND OLD.event_id = NEW.event_id AND OLD.user_id IS NULL AND NEW.user_id IS NULL)))
   );
 END;
 --> statement-breakpoint

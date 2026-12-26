@@ -306,6 +306,9 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
     const addedBy = row.getByRole("menuitem", { name: "Added by Robin V." });
     await expect(addedBy).toBeFocused();
     await addedBy.press("ArrowDown");
+    const edit = row.getByRole("menuitem", { name: "Edit volunteer" });
+    await expect(edit).toBeFocused();
+    await edit.press("ArrowDown");
     await expect(
       row.getByRole("menuitem", { name: "Move volunteer", exact: true }),
     ).toBeFocused();
