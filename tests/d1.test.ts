@@ -4497,6 +4497,57 @@ test("patrol stays current through its last minute, then moves to history", asyn
   }
 });
 
+test("volunteers see who is registered until a patrol ends, single or recurring", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("patrol-tester", "volunteer");
+  const startsAt = Date.now() + 3 * 86_400_000;
+  const fields = {
+    includesOrientation: false,
+    endTime: vancouverInput(startsAt + 7_200_000).slice(11),
+    meetingPoint: "Hall",
+    meetingPointUrl: "",
+    open: true,
+    hidden: false,
+    spots: 12,
+  };
+  await saveEvent(env.DB, organizer, {
+    ...fields,
+    startsAt: new Date(startsAt).toISOString(),
+  });
+  await savePatrolSeries(env.DB, organizer, {
+    ...fields,
+    firstDate: vancouverInput(startsAt).slice(0, 10),
+    localTime: vancouverInput(startsAt).slice(11),
+    intervalWeeks: 1,
+  });
+  const events = (await listEvents(env.DB, organizer)).filter(
+    (event) => event.startsAt <= startsAt,
+  );
+  assert.equal(events.length, 2);
+  for (const event of events)
+    await changeSignup(env.DB, organizer, event.id, "join");
+  const ids = events.map((event) => event.id);
+  const listed = async () =>
+    (await listPublicRosters(env.DB, volunteer, ids)).people.length;
+  const clock = vi.spyOn(Date, "now");
+  try {
+    for (const [now, expected] of [
+      [startsAt - 3_600_000, 2],
+      [startsAt + 3_600_000, 2],
+      [patrolEnd(events[0]) - 1, 2],
+      [patrolEnd(events[0]), 0],
+    ]) {
+      clock.mockReturnValue(now);
+      assert.equal(await listed(), expected);
+    }
+    clock.mockReturnValue(startsAt + 3_600_000);
+    await env.DB.prepare("UPDATE event SET hidden=1").run();
+    assert.equal(await listed(), 0);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test("volunteers can register and unregister until the deadline, organizers until the end", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("patrol-tester", "volunteer");
@@ -4569,6 +4620,13 @@ test("volunteers can register and unregister until the deadline, organizers unti
   try {
     await change(volunteer, short.id, false);
     await change(organizer, short.id, false);
+    // Organizers still edit the volunteer list itself afterwards, themselves included.
+    for (const { id } of [volunteer, organizer]) {
+      await addEventVolunteers(env.DB, organizer, short.id, [{ userId: id }]);
+      const [person] = await listRosters(env.DB, organizer, [short.id]);
+      assert.equal(person.userId, id);
+      await manageSignup(env.DB, organizer, person.id, undefined, "");
+    }
   } finally {
     clock.mockRestore();
   }
