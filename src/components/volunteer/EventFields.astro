@@ -38,6 +38,15 @@ const publicVisibility = settings
 ---
 
 <FieldGroup id={`${id}-type-time-group`} heading="Type and time">
+  <label class="volunteer-field volunteer-wide">
+    Event title (optional)
+    <input
+      name="title"
+      maxlength="100"
+      value={settings?.title ?? ""}
+      placeholder="Use the event type"
+    />
+  </label>
   <fieldset class="volunteer-radio-field volunteer-wide">
     <legend>Event type</legend>
     <div class="volunteer-radio-group">
@@ -61,9 +70,9 @@ const publicVisibility = settings
             value="false"
             checked={settings ? !settings.includesOrientation : false}
             disabled={orientationNeeded}
-            aria-describedby={orientationNeeded
-              ? `${id}-orientation-needed`
-              : undefined}
+            aria-describedby={
+              orientationNeeded ? `${id}-orientation-needed` : undefined
+            }
           />
           <span>Patrol</span>
         </label>

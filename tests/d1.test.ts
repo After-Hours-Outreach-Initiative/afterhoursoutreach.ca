@@ -15,6 +15,8 @@ import {
   addEventVolunteers,
   searchSignupCandidates,
   cancelEvent,
+  saveEvent,
+  savePatrolSeries,
   findEvent,
   listEvents,
   listPublicRosters,
@@ -4346,4 +4348,61 @@ test("medic mail deduplicates concurrent runs and renewals; rejected retries kee
     now,
   );
   assert.equal(calls(), 4);
+});
+
+test("organizers can name a patrol or series and reset a single title", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("title-volunteer", "volunteer");
+  const fields = {
+    meetingPoint: "Community centre",
+    meetingPointUrl: "",
+    spots: 12,
+    open: true,
+    hidden: false,
+    includesOrientation: true,
+  };
+  const startsAt = new Date(Date.now() + 3 * 86400000).toISOString();
+  const input = { ...fields, startsAt, title: "  Warm clothing drive  " };
+  await assert.rejects(saveEvent(env.DB, volunteer, input));
+  await assert.rejects(
+    saveEvent(env.DB, organizer, { ...input, title: "x".repeat(101) }),
+  );
+  await saveEvent(env.DB, organizer, input);
+  const [row] = await listEvents(env.DB, volunteer, undefined, "volunteer");
+  assert.equal(row.title, "Warm clothing drive");
+  await saveEvent(
+    env.DB,
+    organizer,
+    { ...input, title: " " },
+    row.id,
+    row.updatedAt,
+  );
+  assert.equal((await findEvent(env.DB, row.id))?.title, "");
+  await savePatrolSeries(env.DB, organizer, {
+    ...fields,
+    title: "Weekly patrol",
+    firstDate: startsAt.slice(0, 10),
+    localTime: "20:00",
+    intervalWeeks: 1,
+  });
+  const series = (await listEvents(env.DB, organizer)).filter(
+    (e) => e.seriesId,
+  );
+  assert.ok(
+    series.length > 1 && series.every((e) => e.title === "Weekly patrol"),
+  );
+  const first = series[0];
+  await saveEvent(
+    env.DB,
+    organizer,
+    {
+      ...fields,
+      title: "One night only",
+      startsAt: new Date(first.startsAt).toISOString(),
+    },
+    first.id,
+    first.updatedAt,
+  );
+  assert.equal((await findEvent(env.DB, first.id))?.title, "One night only");
+  assert.equal((await findEvent(env.DB, series[1].id))?.title, "Weekly patrol");
 });

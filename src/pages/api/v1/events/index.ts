@@ -18,13 +18,16 @@ export const GET: APIRoute = async ({ request }) => {
           Boolean(event.open) &&
           !event.hidden,
       )
-      .map(({ id, type, includesOrientation, startsAt, meetingPoint }) => ({
-        id,
-        type,
-        includesOrientation,
-        startsAt,
-        meetingPoint,
-      }));
+      .map(
+        ({ id, type, title, includesOrientation, startsAt, meetingPoint }) => ({
+          id,
+          type,
+          ...(title ? { title } : {}),
+          includesOrientation,
+          startsAt,
+          meetingPoint,
+        }),
+      );
     const response = Response.json(
       { events },
       { headers: { "Cache-Control": "no-store" } },

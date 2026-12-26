@@ -79,6 +79,7 @@ const eventFieldsSchema = z.strictObject({
   type: z.enum(["patrol", "orientation"]).optional(),
   includesOrientation: z.boolean().optional(),
   startsAt: z.iso.datetime({ offset: true }),
+  title: z.string().trim().max(100).optional(),
   meetingPoint: z.string().trim().min(1).max(500),
   meetingPointUrl: z.union([
     z.literal(""),
@@ -146,6 +147,7 @@ export const bulkEventSchema = z.strictObject({
     ),
 });
 export interface EventRow extends EventLimits {
+  title?: string;
   id: string;
   type: "patrol" | "orientation";
   includesOrientation: number;
@@ -213,7 +215,7 @@ const eventColumns = `
   ${includesOrientationSql()} AS includesOrientation, e.starts_at AS startsAt,
   e.series_id AS seriesId, e.occurrence_date AS occurrenceDate,
   ${recurringSignupWindowSql()} AS inSignupWindow,
-  e.meeting_point AS meetingPoint, e.meeting_point_url AS meetingPointUrl,
+  e.title AS title,   e.meeting_point AS meetingPoint, e.meeting_point_url AS meetingPointUrl,
   e.spots, e.min_medic_spots AS minMedicSpots,
   e.min_new_volunteer_spots AS minNewVolunteerSpots,
   e.max_new_volunteers AS maxNewVolunteers,
@@ -688,7 +690,7 @@ export async function saveEvent(
       )?.message ??
         "Check the event type, date, capacity (1–100), volunteer limits (0–100), meeting point, and HTTPS map link.",
     );
-  const data = parsed.data;
+  const data = { ...parsed.data, title: parsed.data.title ?? "" };
   const startsAt = new Date(data.startsAt).getTime();
   if (!Number.isFinite(startsAt))
     throw new RequestError(400, "Choose a valid event date.");
@@ -701,17 +703,18 @@ export async function saveEvent(
         db
           .prepare(
             `INSERT INTO event (
-              id, type, includes_orientation, starts_at, meeting_point, meeting_point_url,
+              id, type, includes_orientation, starts_at, title, meeting_point, meeting_point_url,
               spots, min_medic_spots, min_new_volunteer_spots, max_new_volunteers, unregister_minutes,
               open, hidden, created_by, created_at, updated_at
             )
-            SELECT ?, 'patrol', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            SELECT ?, 'patrol', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             WHERE ${writePermission(true)}`,
           )
           .bind(
             id,
             Number(data.includesOrientation),
             startsAt,
+            data.title,
             data.meetingPoint,
             data.meetingPointUrl || null,
             data.spots,
@@ -760,6 +763,7 @@ export async function saveEvent(
           .prepare(
             `UPDATE event
             SET includes_orientation = ?, starts_at = ?,
+                title = ?,
                 meeting_point = ?,
                 meeting_point_url = ?,
                 spots = ?,
@@ -779,6 +783,7 @@ export async function saveEvent(
           .bind(
             Number(data.includesOrientation),
             startsAt,
+            data.title,
             data.meetingPoint,
             data.meetingPointUrl || null,
             data.spots,
