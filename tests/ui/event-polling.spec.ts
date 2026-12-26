@@ -481,6 +481,69 @@ test("past patrol months keep their disclosure state through a live refresh", as
 });
 
 // It counts every listed event card, so it needs fresh data.
+test("Unregister is greyed out for the rest of a patrol once its deadline passes", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const organizer = await playwright.request.newContext({ baseURL });
+  await signInLocalAuthenticatorAccount(organizer, baseURL!);
+  const volunteer = await createLocalAccount(page.request, baseURL!);
+  const completed = await page.request.post("/api/v1/account/naloxone", {
+    headers: { origin: baseURL! },
+    data: { userId: volunteer.id, completed: true },
+  });
+  expect(completed.status(), await completed.text()).toBe(200);
+  await approveLocalApplication(organizer, baseURL!, volunteer.id);
+  const meetingPoint = `Closed deadline ${crypto.randomUUID()}`;
+  const created = await organizer.post("/api/v1/events/action", {
+    headers: { origin: baseURL! },
+    data: {
+      action: "save",
+      event: {
+        includesOrientation: true,
+        startsAt: new Date(Date.now() - 40 * 60_000).toISOString(),
+        endTime: vancouverInput(Date.now() + 60 * 60_000).slice(11),
+        meetingPoint,
+        meetingPointUrl: "",
+        spots: 8,
+        open: true,
+        hidden: false,
+      },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  await page.goto("/volunteer");
+  const card = page
+    .locator("[data-event-list] > [data-ongoing]")
+    .filter({ hasText: meetingPoint });
+  await expect(card).toBeVisible();
+  // Nothing to unregister from yet, and registering has closed.
+  await expect(card.locator(".volunteer-actions .btn")).toHaveCount(0);
+  const added = await organizer.post("/api/v1/events/action", {
+    headers: { origin: baseURL! },
+    data: {
+      action: "add-volunteers",
+      id: await card.getAttribute("data-live-event"),
+      volunteers: [{ userId: volunteer.id }],
+    },
+  });
+  expect(added.status(), await added.text()).toBe(200);
+  await page.reload();
+  const unregister = card.getByRole("button", {
+    name: "Unregister",
+    exact: true,
+  });
+  await expect(unregister).toBeVisible();
+  await expect(unregister).toBeDisabled();
+  await expect(card.locator("[data-live-signup]")).toHaveCount(0);
+  await expect(unregister).toHaveAttribute(
+    "title",
+    /^Unregistering closed at /,
+  );
+  await organizer.dispose();
+});
+
 test("events retain recurring dates, polling, actions and past events without filters @serial", async ({
   page,
   playwright,
