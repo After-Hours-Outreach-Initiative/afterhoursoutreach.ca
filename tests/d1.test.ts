@@ -4618,6 +4618,13 @@ test("volunteers can register and unregister until the deadline, organizers unti
   try {
     await change(volunteer, short.id, false);
     await change(organizer, short.id, false);
+    // Organizers still edit the volunteer list itself afterwards, themselves included.
+    for (const { id } of [volunteer, organizer]) {
+      await addEventVolunteers(env.DB, organizer, short.id, [{ userId: id }]);
+      const [person] = await listRosters(env.DB, organizer, [short.id]);
+      assert.equal(person.userId, id);
+      await manageSignup(env.DB, organizer, person.id, undefined, "");
+    }
   } finally {
     clock.mockRestore();
   }
