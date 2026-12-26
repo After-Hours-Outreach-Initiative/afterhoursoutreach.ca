@@ -9,8 +9,6 @@ head:
 The After Hours Outreach website helps volunteers apply, prepare for patrols,
 and book events, and gives organizers tools to manage volunteers and activities.
 
-The documentation is separated into the following sections:
-
 ## Planning
 
 **What is ready, and what needs more thought?**
@@ -22,47 +20,18 @@ the specification.
 
 - [Ready](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/issues?q=is%3Aopen+is%3Aissue+-label%3A%22needs+thought%22) holds tasks that are ready to work on.
 - [Needs thought](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/issues?q=is%3Aopen+is%3Aissue+label%3A%22needs+thought%22) holds ideas, open questions, and proposals.
-- [Privacy planning](/planning/privacy/) tracks policy and code discrepancies.
+- [Privacy planning](/planning/privacy/) tracks where the policy and code disagree.
 
 ## Specification
 
 **What should the application do?**
 
-Workflows, permissions, and business rules, readable without knowing the stack.
-Agreed behavior that has not been built is explicitly marked as planned.
-
-- [Specification](/specification/) introduces the users and volunteer journey.
-- [Site map](/specification/site-map/) lists current website pages and their audience.
-- [Accounts](/specification/accounts/) covers applications, sign-in, profiles,
-  and organizer access.
-- [Events](/specification/events/) covers orientations, patrols, and sign-ups.
-- [Discord](/specification/discord/) defines linking, membership, and managed roles.
-- [Notifications](/specification/notifications/) defines when people receive email.
-- [Privacy](/specification/privacy/) records collection, access, deletion, and
-  the documented retention rules.
+[Workflows, permissions, and business rules](/specification/), readable without
+knowing the stack. Agreed behavior that has not been built is marked **Planned**.
 
 ## Implementation
 
 **How is it built and operated?**
 
-Architecture, code, data, integrations, local development, deployment, and testing.
-Technical guides link to the product rules they implement.
-
-- [Implementation](/implementation/) is the starting point for development.
-- [System architecture](/implementation/system-architecture/) contains the system
-  map, request flow, and environment boundaries.
-- [Local development](/implementation/development/) explains local accounts and
-  integration simulations.
-- [Deployment](/implementation/deployment/) covers previews and production.
-- [Email previews](/implementation/emails/) and the [Operations dashboard](/dashboard/)
-  provide local inspection tools.
-
-## Keeping the sections useful
-
-Discuss an idea in TBD and move it to TODO when ready. Record its agreed behavior
-in Specification, with a planned note if it is unbuilt. Explain the resulting
-technical design in Implementation. Link between the sections instead of repeating
-requirements.
-
-See [Maintaining these docs](/implementation/docs-site/) for authoring conventions
-and the local reader.
+[Architecture, integrations, development, deployment, and testing](/implementation/).
+These guides link to the product rules instead of repeating them.

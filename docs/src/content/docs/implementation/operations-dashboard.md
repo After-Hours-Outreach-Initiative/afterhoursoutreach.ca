@@ -3,171 +3,82 @@ title: Dashboard administration
 description: Use the local operations dashboard to administer D1 application data and monitor delivery, usage, and email sending.
 ---
 
-Open the [Operations dashboard](/dashboard/) in the local documentation site.
-This is a privileged local tool for **remote D1 databases**, not the app's local
-SQLite database. Ordinary documentation remains usable without credentials.
+The [Operations dashboard](/dashboard/) changes **real remote databases**, including
+production, from the local documentation site. It is not the app's local database.
 
 ## Setup
-
-From the repository root:
 
 ```sh
 pnpm exec wrangler login
 pnpm docs:dev
 ```
 
-Visit [http://127.0.0.1:4322/dashboard/](http://127.0.0.1:4322/dashboard/).
-The dashboard reuses the project's installed Wrangler and its existing login
-or environment credentials. It never displays those credentials in the browser.
-The Cloudflare account defaults to `account_id` in `wrangler.jsonc`.
+Then open [http://127.0.0.1:4322/dashboard/](http://127.0.0.1:4322/dashboard/). It uses
+your Wrangler login and the account in `wrangler.jsonc`. To use another account, set
+`DOCS_DASHBOARD_ACCOUNT_ID` in `docs/.env.local` and restart the docs server.
 
-For narrowly scoped automation credentials, D1 discovery/inspection requires
-**D1 Read**; mutations require **D1 Write** (or the corresponding current D1
-product role). D1 and email analytics additionally need **Account Analytics
-Read**. If analytics permission is missing, the other sections remain usable. Never paste
-credential values into chat, source files or a SQL command.
+A limited API token needs **D1 Read** to look, **D1 Write** to change anything, and
+**Account Analytics Read** for usage and email numbers.
 
-The selector discovers databases in the configured account. To use another
-account accessible to your credentials, set `DOCS_DASHBOARD_ACCOUNT_ID` in
-`docs/.env.local`, restart the docs server, then reconnect. This setting changes
-only the dashboard, not application bindings or deployments.
+## Safeguards
 
-## Email sending
+- Only the database in `wrangler.preview-migrations.jsonc` counts as preview, whatever
+  the others are called. Production and every other database start **read-only**. Type
+  the exact name to unlock writes for ten minutes.
+- Every change has a review showing the database, target, and consequences. Read the
+  database name before applying it. Reviews expire after two minutes and work once.
+- Deletions and event cancellations also need typed confirmation.
+- If the record changed since the review, the change is refused. Refresh and review
+  again.
+- There is no SQL console, migration, export, restore, or reset.
 
-The Email and jobs section reads Cloudflare's Email Sending analytics for the
-last 31 UTC dates, the most GraphQL allows. It shows emails sent today against
-the application's 200-a-day cap, the 31-day total against 3,000, and final
-delivery statuses. Counts are account-wide, can lag, and are cached for one
-minute. The dashboard cannot send or retry mail.
-
-## Database selection and write protection
-
-- Only IDs in the same-account `wrangler.preview-migrations.jsonc` preview
-  configuration are classified as preview. Names such as “test” or “staging”
-  alone never bypass protection.
-- Production and every unclassified database start **read-only**. Type its exact
-  name to unlock writes for ten minutes in the current local browser session.
-  **Lock now** immediately clears that session's pending reviews and unlock.
-- Every mutation, including preview changes, has a separate review showing the
-  exact database name/ID, target, consequences and applicable blockers.
-- Deletion and event cancellation require typed confirmation. Reviews expire
-  after two minutes, are single-use and are tied to the session and database.
-  Changing database closes the context; switching to a different target cannot
-  execute an old review there.
-- The server reloads the target and checks its version and deletion impact
-  before applying a parameterized D1 transaction. Concurrent application edits
-  can refuse the change; refresh and review again rather than forcing it.
-- Only dedicated operations are accepted. There is no arbitrary SQL console,
-  arbitrary row editing, schema migration, export, restore or reset control.
-
-The preview configuration can change over time. Always read the displayed
-account, database name and UUID before applying a change. The dashboard does
-not connect production to the Worker, migrate databases or deploy anything.
+**Never expose this server** through a tunnel, proxy, LAN address, or public hosting.
+Anyone who can use it is an administrator. Sessions end after 30 minutes without use,
+or eight hours in total.
 
 ## Users and approvals
 
-Search by name/email and filter awaiting approval, organizers or inactive users.
-Each account exposes reviewed controls for:
+Search and filter users, change application and patrol approvals, roles, and active
+status, sign someone out everywhere, or delete an account.
 
-- application and patrol approvals;
-- organizer/volunteer role changes;
-- deactivation/reactivation;
-- revoking all sign-in sessions;
-- permanent deletion with an affected-record summary.
-
-New organizers need verified email and a submitted, active, approved application.
-This also allows first-organizer provisioning after those steps, without
-creating a fake app login. The last usable organizer cannot be demoted,
-deactivated or deleted. Patrol approvals reference
-an existing active organizer, while the dashboard's local activity log records
-the administrative operation under the local OS operator. This is a privileged
-out-of-band operation, not a claim that the referenced organizer signed in.
-
-Deactivation signs the user out and cancels future registrations. Revoking
-application approval cancels future bookings for volunteers; organizer access
-retains the application's organizer exception. Revoking patrol approval cancels
-future non-orientation bookings. Neither reactivation nor reapproval restores
-cancelled registrations automatically.
-
-**Dashboard actions do not send notification emails.** Review affected bookings
-and arrange any necessary communication yourself.
+- **No action here sends an email.** Tell affected people yourself.
+- New organizers need a verified email and an active, approved application. This is
+  also how to make the first organizer. The last one cannot be demoted, deactivated,
+  or deleted.
+- Deactivating someone, or revoking an approval, cancels the future registrations it
+  affects. Restoring access does not bring them back.
+- Patrol approvals are recorded under an existing organizer. The local activity log
+  shows who really made them.
 
 ### Permanent deletion
 
-Prefer deactivation when historical records should remain. Permanent deletion
-removes owned application/profile, session/auth, registration, completion,
-delivery-ledger and subject-audit records shown in the review. Foreign-key
-constraints remain enabled. Authored events/series, approvals of other users,
-marks/audits on other people's records and unknown dependencies **block deletion**
-instead of being reassigned, silently erased or bypassed.
+Prefer deactivation when the history should remain. Deletion removes the records shown
+in its review, and is blocked if the person created events or approved other people.
 
-Deletion is not a complete privacy-erasure workflow: frozen event-email batch
-payloads, provider emails, short-lived verification records, backups and local
-administrative activity can persist. Handle those under the project's retention
-and privacy procedures. No provider API is called to erase external history.
+It is not a complete privacy erasure. Sent emails, stored event emails, backups, and
+the local activity log can still hold their details.
 
 ## Events and registrations
 
-The dashboard lists up to 60 occurrences (upcoming first, then recent history)
-and up to 50 recurring series. Inspect rosters and category/capacity counts;
-change an upcoming occurrence's registration state, visibility or capacity;
-cancel an event; or remove a registration.
-
-Capacity edits remain subject to the database's reservations for medics and new volunteers,
-total-capacity and existing-registration guards. Hiding/closing an event does
-not cancel bookings. Cancelling an event does; cancelled recurring dates are not
-regenerated. Actions affect **only the selected occurrence**, not future
-series defaults. Use the application's organizer interface for creating events,
-changing recurring schedules or edits to following or all events.
+Shows up to 60 events and 50 recurring series. You can change an upcoming event's
+visibility, registration, or capacity, cancel it, or remove a registration. Changes
+affect **only that event**, not its series. Use the website to create events or edit a
+series.
 
 ## Monitoring
 
-- **Overview:** users, active users, approvals, organizers, upcoming events and
-  confirmed upcoming registrations.
-- **Email and jobs:** bounded status/attempt/lease metadata from event,
-  application-submission and medic-reminder delivery ledgers; no message bodies,
-  frozen payloads or credentials are returned. “Sent” means provider acceptance,
-  not inbox delivery. A queue snapshot does not prove the Worker cron is running.
-- **Database health:** provider metadata, schema compatibility and seven UTC
-  dates of D1 read/write queries, rows read/written and p90 query latency when
-  available. These are not an integrity check or backup. Metrics can lag.
-- **Activity:** latest 100 local entries for the chosen database. The full local
-  log is at `.wrangler/docs-dashboard/activity.jsonl`, Git-ignored and mode 0600.
+- **Email and jobs:** delivery statuses, and Cloudflare's email numbers for the last 31
+  days against the 200-a-day and 3,000 limits. "Sent" means accepted by Cloudflare, not
+  delivered to an inbox.
+- **Database health:** seven days of D1 usage. This is not an integrity check or a
+  backup.
+- **Activity:** the latest 100 changes made from this computer. The full log is
+  `.wrangler/docs-dashboard/activity.jsonl`, and is not shared or tamper-proof.
 
-Unsupported D1 schemas can still be selected for metadata, schema and usage
-inspection. Application-specific controls are disabled; there is no attempt to
-guess user tables or mutate unrelated applications.
+Numbers can lag and are cached for a minute.
 
-Refresh is manual by default. Optional one-minute refresh pauses while the tab
-is hidden, a review is open, or a form control has focus. Email/D1 usage reads
-are cached for a minute. Dashboard reads contribute to D1 usage.
+## If the connection drops
 
-## Safety and operational limits
-
-The privileged endpoints are registered only by Astro's **development-server
-integration**. Builds and `astro preview` have no dashboard API. Requests require
-a loopback socket/host, the matching local server port and same-origin browser
-context. Mutations additionally require an exact Origin, a strict HttpOnly
-session cookie and a session-specific CSRF header. The page refuses framing;
-logs and secret files are denied by Vite's filesystem endpoint.
-
-Do not expose this server through a tunnel, reverse proxy, port-forward to other
-people, LAN binding or public hosting. Anyone trusted to use this local browser
-or the host's credentials is an administrator. Local sessions expire after
-30 minutes without API activity or eight hours total; restarts forget all
-sessions/unlocks/reviews. Close the dashboard or stop the server when finished.
-
-Mutations record intent locally **before** contacting D1, then success/failure.
-If the audit file is not writable, no mutation is submitted. Logs contain
-operation IDs, record IDs, target database, OS username and error codes, not
-SQL, emails, application answers, auth tokens or provider responses. This is
-local operational history, not a tamper-proof or centralized audit trail.
-
-Network errors can leave an **unknown** outcome: D1 may have committed even if
-the response was lost. There are no automatic mutation retries. Refresh the
-target and inspect state before reviewing a new action. An unmatched “started”
-log after a process crash has the same meaning. Check disk space and retain or
-rotate the local log under your own retention policy.
-
-No dashboard-specific tests should be written or run; the repository's
-`AGENTS.md` prohibits tests for `docs/`. Use `pnpm docs:check` for static diagnostics.
+A network error can leave the outcome **unknown**: the change may have been saved even
+if the response was lost. A "started" entry with no result means the same. Nothing is
+retried, so refresh and check before trying again.
