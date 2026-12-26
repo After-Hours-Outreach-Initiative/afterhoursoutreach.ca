@@ -36,7 +36,7 @@ test("each changed setting is listed from and to, and unchanged ones are left ou
       { label: "Event type", from: "Patrol", to: "Orientation + Patrol" },
       { label: "Volunteer spots", from: "8", to: "10" },
       {
-        label: "Unregister until",
+        label: "Registration closes",
         from: "30 minutes after start",
         to: "1 minute after start",
       },

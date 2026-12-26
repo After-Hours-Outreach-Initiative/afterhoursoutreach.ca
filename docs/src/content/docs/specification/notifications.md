@@ -27,12 +27,17 @@ link to their profile.
 Changing active status, roles, an event's time, type or meeting point, or event
 cancellation, approving patrols from an event roster, and moving or removing a
 volunteer's sign-up email the affected volunteers. Other event edits, such as
-spots, the unregister deadline, visibility or the map link, save at once without
+spots, the registration deadline, visibility or the map link, save at once without
 email. A reason may accompany relevant changes. If access
 revocation cancels future sign-ups, their cancellation emails are included.
 Delivery failure leaves the underlying change saved and exposes pending delivery
 for follow-up. Organizers can retry pending notifications; unresolved older
 deliveries require investigation.
+
+Adding volunteers with accounts to an upcoming event emails them unless the
+organizer clears the option. Names without an account, and additions to past
+events, send nothing. A waiting addition holds no place and blocks no other
+change to the event, so it can fail if the event fills up first.
 
 Volunteer self-service sign-ups and cancellations, event creation, and orientation
 completion confirm on screen without sending email.

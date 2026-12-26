@@ -15,6 +15,7 @@ import {
   listPatrolSeries,
   changeSignup,
   addManualSignup,
+  editManualSignup,
   ensurePatrolOccurrences,
   findEvent,
   findPatrolSeries,
@@ -175,7 +176,7 @@ beforeEach(async () => {
   const tables = (
     await db
       .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name='patrol_activity' DESC",
       )
       .all<{ name: string }>()
   ).results;
@@ -640,7 +641,7 @@ test("each series generates two months of dates and cancelled dates are not recr
   );
 });
 
-test("dates beyond two months are rejected by direct join, SQL reactivation/reassignment, and organizer moves, with rollback", async () => {
+test("dates beyond two months are rejected by direct join and SQL reactivation/reassignment, while organizers can move volunteers there", async () => {
   const data = input();
   const series = await savePatrolSeries(db, organizer, data);
   const first = (await all(series.id))[0];
@@ -657,17 +658,6 @@ test("dates beyond two months are rejected by direct join, SQL reactivation/reas
       "SELECT id FROM signup WHERE user_id='alice' AND status='confirmed'",
     )
     .first<string>("id");
-  await assert.rejects(
-    manageSignup(db, organizer, signupId!, fourth.id, "move"),
-    status(409),
-  );
-  assert.equal(
-    await db
-      .prepare("SELECT status FROM signup WHERE id=?")
-      .bind(signupId)
-      .first("status"),
-    "confirmed",
-  );
   await assert.rejects(
     db
       .prepare("UPDATE signup SET event_id=? WHERE id=?")
@@ -696,9 +686,16 @@ test("dates beyond two months are rejected by direct join, SQL reactivation/reas
       .run(),
     /recurring_signup_window/,
   );
+  await manageSignup(db, organizer, signupId!, fourth.id, "move");
+  assert.deepEqual(
+    (await listRosters(db, organizer, [first.id, fourth.id])).map(
+      ({ eventId, userId }) => [eventId, userId],
+    ),
+    [[fourth.id, "alice"]],
+  );
 });
 
-test("manual attendees obey recurring windows and keep their history when the series stops", async () => {
+test("organizers can add, edit and move manual attendees beyond the signup window, with history kept when the series stops", async () => {
   const data = { ...input(), includesOrientation: true, spots: 8 };
   const saved = await savePatrolSeries(db, organizer, data);
   const first = (await all(saved.id))[0];
@@ -707,22 +704,18 @@ test("manual attendees obey recurring windows and keep their history when the se
     addCalendarDays(data.firstDate, 84),
   );
   const attendee = { name: "Manual Medic", medic: true, newVolunteer: true };
-  await assert.rejects(
-    addManualSignup(db, organizer, fourth.id, attendee),
-    status(409),
-  );
-  await addManualSignup(db, organizer, first.id, attendee);
+  await addManualSignup(db, organizer, fourth.id, attendee);
+  const early = (await listRosters(db, organizer, [fourth.id]))[0];
+  await editManualSignup(db, organizer, early.id, early.signupVersion, {
+    ...attendee,
+    medic: false,
+  });
+  await manageSignup(db, organizer, early.id, first.id, "");
+  assert.deepEqual(await listRosters(db, organizer, [fourth.id]), []);
   const signup = (await listRosters(db, organizer, [first.id]))[0];
-  await assert.rejects(
-    manageSignup(db, organizer, signup.id, fourth.id, ""),
-    status(409),
-  );
-  assert.equal(
-    await db
-      .prepare("SELECT status FROM signup WHERE id=?")
-      .bind(signup.id)
-      .first("status"),
-    "confirmed",
+  assert.deepEqual(
+    [signup.fullName, signup.category, signup.medicMark],
+    ["Manual Medic", "new-volunteer", 0],
   );
   const series = await findPatrolSeries(db, organizer, saved.id);
   await stopPatrolSeries(
@@ -741,7 +734,7 @@ test("manual attendees obey recurring windows and keep their history when the se
       .first("status"),
     "cancelled",
   );
-  assert.equal(await count("signup"), 1);
+  assert.equal(await count("signup"), 2);
   assert.equal(await count("event_notification"), 0);
 });
 
@@ -1626,7 +1619,8 @@ test("existing capacity, approvals, sessions and standalone behavior remain enfo
 test("patrols allow past creation dates and standalone rescheduling without reopening history or registration", async () => {
   const data = {
     includesOrientation: false,
-    startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+    // A patrol that started an hour ago may still be running until midnight.
+    startsAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
     meetingPoint: "Past event",
     meetingPointUrl: "",
     spots: 2,
@@ -1651,7 +1645,10 @@ test("patrols allow past creation dates and standalone rescheduling without reop
     ...data,
     startsAt: new Date(Date.now() + 86_400_000).toISOString(),
   });
-  const [future] = await listEvents(db, organizer);
+  const future = (await listEvents(db, organizer)).find(
+    (event) => event.startsAt > Date.now(),
+  );
+  assert.ok(future);
   await saveEvent(db, organizer, data, future.id, future.updatedAt);
   assert.equal(
     (await findEvent(db, future.id)).startsAt,

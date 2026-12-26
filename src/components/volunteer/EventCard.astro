@@ -1,6 +1,7 @@
 ---
 import type { Actor } from "@/server/db/access";
 import type {
+  PatrolChange,
   EventRow,
   RosterRow,
   PublicRosterRow,
@@ -8,12 +9,14 @@ import type {
 } from "@/server/db/events";
 import { eventSignupBlockReason } from "@/server/db/policy";
 import {
+  patrolEnd,
   formatEventDate,
   formatEventDay,
   formatEventTime,
   vancouverInput,
 } from "@/data/event-time";
-import { eventUnregisterDeadline } from "@/data/event-unregistration";
+import { signupDeadline } from "@/data/event-unregistration";
+import PatrolActivity from "../PatrolActivity.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 import RestoreIcon from "@/components/icons/RestoreIcon.astro";
@@ -24,12 +27,13 @@ import PublicEventRoster from "./PublicEventRoster.astro";
 import AddAttendee from "./AddAttendee.astro";
 
 interface Props {
-  event: EventRow;
+  event: EventRow & { changes?: PatrolChange[] };
   // The caller must gate access with canViewEvents.
   actor: Actor;
   organizer: boolean;
   roster: RosterRow[];
-  destinations: EventRow[];
+  /** Whether another event exists to move a volunteer to. */
+  movable?: boolean;
   series?: PatrolSeriesRow;
   publicRoster?: PublicRosterRow[];
   /** An organizer's preview of another viewer: show controls, never submit. */
@@ -40,28 +44,31 @@ const {
   actor,
   organizer,
   roster,
-  destinations,
+  movable = false,
   series,
   publicRoster = [],
   preview = false,
 } = Astro.props;
-const future = event.startsAt > Date.now();
+const changes = event.changes ?? [];
+const now = Date.now();
+const future = event.startsAt > now;
+const endsAt = patrolEnd(event);
+const ongoing = !future && endsAt > now && !event.cancelledAt;
+const closesAt = signupDeadline(event, actor?.role === "organizer");
+const signupsShown = closesAt > now;
 const cadence = seriesCadence(event);
 const unregisterOpen =
-  Boolean(event.signedUp) &&
-  !event.cancelledAt &&
-  eventUnregisterDeadline(event) > Date.now();
+  Boolean(event.signedUp) && !event.cancelledAt && signupsShown;
+// Kept in place but unavailable for the rest of a running patrol.
+const unregisterClosed = Boolean(event.signedUp) && ongoing && !signupsShown;
 const registrationOpen =
-  future &&
+  signupsShown &&
   Boolean(event.open) &&
   !event.hidden &&
   !event.cancelledAt &&
-  Boolean(event.inSignupWindow);
+  (!future || Boolean(event.inSignupWindow));
 const canAddAttendee =
-  organizer &&
-  !event.cancelledAt &&
-  (!future || registrationOpen) &&
-  event.confirmed < event.spots;
+  organizer && !event.cancelledAt && event.confirmed < event.spots;
 const blocked =
   future && event.seriesId && !event.inSignupWindow && !event.cancelledAt
     ? "Registration opens two months before each patrol in this series."
@@ -70,6 +77,7 @@ const blocked =
         {
           ...event,
           startsAt: new Date(event.startsAt),
+          closesAt: new Date(closesAt),
           open: Boolean(event.open) && !event.hidden && !event.cancelledAt,
         },
         event.confirmed,
@@ -80,11 +88,15 @@ const blocked =
   id={`event-${event.id}`}
   class="volunteer-event-card"
   tabindex="-1"
+  data-ongoing={ongoing || undefined}
   data-live-event={event.id}
   data-pending-target={`event:${event.id}`}
   data-event-series={event.seriesId ?? undefined}
   data-event-start={event.startsAt}
-  data-event-label={`${event.includesOrientation ? "Orientation + Patrol" : "Patrol"} at ${event.meetingPoint}`}
+  data-event-label={
+    event.title ||
+    `${event.includesOrientation ? "Orientation + Patrol" : "Patrol"} at ${event.meetingPoint}`
+  }
   data-event-type="patrol"
   data-event-cancelled={event.cancelledAt && event.seriesId ? "" : undefined}
   data-includes-orientation={String(Boolean(event.includesOrientation))}
@@ -127,12 +139,21 @@ const blocked =
             </span>
           </label>
         )}
-        <h3>{formatEventDate(event.startsAt)}</h3>
+        {ongoing && <span class="patrol-ongoing">Ongoing</span>}
+        <h3>{event.title || formatEventDate(event.startsAt)}</h3>
       </div>
       <p>
-        {!future && "Past event · "}
+        {event.title && (
+          <time datetime={new Date(event.startsAt).toISOString()}>
+            {formatEventDate(event.startsAt)} ·{" "}
+          </time>
+        )}
+        {!future && !ongoing && "Past event · "}
         {event.includesOrientation ? "Orientation + Patrol" : "Patrol"}
       </p>
+      {organizer && !preview && changes.length > 0 && (
+        <PatrolActivity changes={changes} eventId={event.id} />
+      )}
       {cadence && (
         <p class="volunteer-event-cadence">
           <RecurringIcon class="volunteer-event-cadence-icon" />
@@ -153,7 +174,7 @@ const blocked =
         )}
       </p>
       <p data-event-availability aria-live="polite" aria-atomic="true">
-        {!future ? (
+        {!signupsShown ? (
           <>
             {event.signedUp ? "You registered · " : ""}
             {event.confirmed}{" "}
@@ -179,7 +200,7 @@ const blocked =
           `${Math.max(0, event.spots - event.confirmed)} of ${event.spots} spots remaining`
         )}
       </p>
-      {future &&
+      {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&
         !event.hidden &&
@@ -189,12 +210,21 @@ const blocked =
         blocked !== "This event is full." && <p>{blocked}</p>}
     </div>
     <div class="volunteer-actions">
-      {preview ? (
+      {unregisterClosed ? (
+        <button
+          class="btn btn-red"
+          type="button"
+          disabled
+          title={`Unregistering closed at ${formatEventTime(closesAt)}`}
+        >
+          Unregister
+        </button>
+      ) : preview ? (
         unregisterOpen ? (
           <button class="btn btn-red" type="button" disabled data-preview>
             Unregister
           </button>
-        ) : future && !event.signedUp && !blocked ? (
+        ) : signupsShown && !event.signedUp && !blocked ? (
           <button class="btn btn-green" type="button" disabled data-preview>
             Register
           </button>
@@ -213,7 +243,7 @@ const blocked =
           </button>
           <p data-form-message role="status" hidden />
         </form>
-      ) : future && !event.signedUp && !blocked ? (
+      ) : signupsShown && !event.signedUp && !blocked ? (
         <form data-live-signup action="/api/v1/events/action" method="post">
           <input name="id" type="hidden" value={event.id} />
           <input name="action" type="hidden" value="join" />
@@ -245,7 +275,7 @@ const blocked =
             <p data-form-message role="status" hidden />
           </form>
         ) : null
-      ) : organizer && future ? (
+      ) : organizer && (future || ongoing) ? (
         <button
           class="btn btn-quiet"
           type="button"
@@ -259,7 +289,7 @@ const blocked =
       ) : null}
     </div>
   </div>
-  {!organizer && future && publicRoster.length > 0 && (
+  {!organizer && endsAt > now && publicRoster.length > 0 && (
     <PublicEventRoster event={event} roster={publicRoster} />
   )}
   {organizer && roster.length > 0 && (
@@ -267,7 +297,7 @@ const blocked =
       event={event}
       roster={roster}
       future={future}
-      destinations={destinations.filter((other) => other.id !== event.id)}
+      movable={movable}
     />
   )}
   {canAddAttendee && (
@@ -275,7 +305,7 @@ const blocked =
       <AddAttendee event={event} />
     </div>
   )}
-  {organizer && future && !event.cancelledAt && (
-    <EventEditor event={event} series={series} />
+  {organizer && (future || ongoing) && !event.cancelledAt && (
+    <EventEditor event={event} series={ongoing ? undefined : series} />
   )}
 </li>

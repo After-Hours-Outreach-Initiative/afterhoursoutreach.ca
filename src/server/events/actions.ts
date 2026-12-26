@@ -10,6 +10,7 @@ import {
   deletePatrolSeries,
   changeSignup,
   addManualSignup,
+  editManualSignup,
   addEventVolunteers,
   addVolunteersSchema,
   manualSignupSchema,
@@ -83,10 +84,16 @@ export const eventActionSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.enum(["join", "cancel"]), id }),
   manualSignupSchema.extend({ action: z.literal("add-attendee"), id }),
+  manualSignupSchema.extend({
+    action: z.literal("edit-attendee"),
+    id,
+    version: z.number().int().nonnegative(),
+  }),
   z.strictObject({
     action: z.literal("add-volunteers"),
     id,
     volunteers: addVolunteersSchema,
+    notify: z.boolean().default(false),
   }),
   z.strictObject({
     action: z.literal("manage-signup"),
@@ -211,6 +218,13 @@ export async function runEventAction(
         input.notify,
       );
       break;
+    case "edit-attendee":
+      result = await editManualSignup(db, actor, input.id, input.version, {
+        name: input.name,
+        medic: input.medic,
+        newVolunteer: input.newVolunteer,
+      });
+      break;
     case "add-attendee":
       result = await addManualSignup(db, actor, input.id, {
         name: input.name,
@@ -219,7 +233,13 @@ export async function runEventAction(
       });
       break;
     case "add-volunteers":
-      result = await addEventVolunteers(db, actor, input.id, input.volunteers);
+      result = await addEventVolunteers(
+        db,
+        actor,
+        input.id,
+        input.volunteers,
+        input.notify,
+      );
       break;
     case "retry-notifications":
       requireOrganizer(actor);

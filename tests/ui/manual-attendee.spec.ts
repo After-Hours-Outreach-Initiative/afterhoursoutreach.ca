@@ -242,6 +242,11 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
       })),
     ).toEqual({ form: false, page: false });
   }
+  const email = form.getByRole("checkbox", {
+    name: "Email newly added volunteers with accounts",
+  });
+  await expect(email).toBeChecked();
+  await email.uncheck();
   const fail = (route: Route) =>
     route.fulfill({ status: 409, json: { message: "This event is full." } });
   await page.route("**/api/v1/events/action", fail);
@@ -304,6 +309,9 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
     const addedBy = row.getByRole("menuitem", { name: "Added by Robin V." });
     await expect(addedBy).toBeFocused();
     await addedBy.press("ArrowDown");
+    const edit = row.getByRole("menuitem", { name: "Edit volunteer" });
+    await expect(edit).toBeFocused();
+    await edit.press("ArrowDown");
     await expect(
       row.getByRole("menuitem", { name: "Move volunteer", exact: true }),
     ).toBeFocused();

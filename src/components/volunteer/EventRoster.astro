@@ -8,9 +8,9 @@ interface Props {
   event: EventRow;
   roster: RosterRow[];
   future: boolean;
-  destinations: EventRow[];
+  movable: boolean;
 }
-const { event, roster, future, destinations } = Astro.props;
+const { event, roster, future, movable } = Astro.props;
 const registrationDateOptions: Intl.DateTimeFormatOptions = {
   timeZone: "America/Vancouver",
   month: "short",
@@ -138,8 +138,8 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
           <SignupEditor
             signup={person}
             event={event}
-            destinations={destinations}
-            movable={future}
+            movable={movable}
+            future={future}
           />
         </div>
       </li>

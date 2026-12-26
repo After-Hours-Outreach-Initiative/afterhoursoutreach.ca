@@ -1,3 +1,4 @@
+import { readPatrolActivity } from "./patrol-activity";
 import { updateLocalUrl } from "./local-history";
 import { vancouverInstant } from "../data/event-time";
 import { savedFormValues, trackUnsavedChanges } from "./unsaved-changes";
@@ -21,6 +22,7 @@ import {
 } from "./volunteer-profile-contents";
 import { initSignupMenus } from "./signup-menu";
 import {
+  fillSignupDestinations,
   initSignupMoveCalendars,
   syncSignupMoveCalendar,
 } from "./signup-move-calendar";
@@ -63,6 +65,16 @@ function eventChangeEmails(form: HTMLFormElement, values: FormData) {
         JSON.stringify(saved.getAll(key)),
     ),
   );
+}
+
+/** Moving an account from a past event to an upcoming one books that event, so
+ * the volunteer is told. */
+function destinationEmailPrompt(form: HTMLFormElement) {
+  if (!form.matches("[data-destination-email]")) return undefined;
+  const select = form.querySelector('select[name="destination"]');
+  if (!(select instanceof HTMLSelectElement)) return undefined;
+  const startsAt = Number(select.selectedOptions[0]?.dataset.startsAt);
+  return startsAt > Date.now() ? "signup" : undefined;
 }
 
 onPageLoad((page) => {
@@ -265,7 +277,9 @@ onPageLoad((page) => {
     let added: HTMLElement | undefined;
     const protectedEvent = (card: HTMLElement) =>
       Boolean(
-        card.querySelector("dialog[open], [data-signup-menu]:popover-open") ||
+        card.querySelector(
+          "dialog[open], [data-signup-menu]:popover-open, [data-patrol-changes][open]",
+        ) ||
         [
           ...card.querySelectorAll<HTMLFormElement>(
             'form[data-submitting="true"], add-attendee[data-expanded] form',
@@ -273,7 +287,7 @@ onPageLoad((page) => {
         ].some((form) => form !== element),
       );
     const key = (card: HTMLElement) => `event:${card.dataset.liveEvent}`;
-    // A date can move between upcoming events and history as it starts.
+    // A date can move between upcoming events and history as it ends.
     // Reuse its roster expansion state, and never duplicate an open editor.
     const existingEvents = new Map(
       [...root.querySelectorAll<HTMLElement>("[data-live-event]")].map(
@@ -365,28 +379,57 @@ onPageLoad((page) => {
       }
     };
     syncList(list, refreshed.querySelector("[data-event-list]")!);
-    let pastList = root.querySelector<HTMLElement>("[data-past-event-list]");
-    const nextPastList = refreshed.querySelector<HTMLElement>(
-      "[data-past-event-list]",
+    let history = root.querySelector<HTMLElement>("[data-event-history]");
+    const nextHistory = refreshed.querySelector<HTMLElement>(
+      "[data-event-history]",
     );
-    // History is omitted when empty, but can appear or disappear during polling.
-    if (!pastList && nextPastList) {
+    if (!history && nextHistory) {
       const section = document.importNode(
-        nextPastList.closest("section")!,
+        nextHistory.closest("section")!,
         true,
       );
-      pastList = section.querySelector<HTMLElement>("[data-past-event-list]")!;
-      // Reconcile cards normally so an occurrence keeps its expanded roster.
-      pastList.replaceChildren();
+      history = section.querySelector<HTMLElement>("[data-event-history]")!;
+      history.replaceChildren();
       root.insertBefore(section, list.closest("section")!.nextSibling);
-    } else if (pastList && !nextPastList) {
-      pastList.closest("section")!.remove();
+    } else if (history && !nextHistory) {
+      history.closest("section")!.remove();
     }
-    if (pastList && nextPastList) syncList(pastList, nextPastList);
+    if (history && nextHistory) {
+      // Keep each month's disclosure and its roster controls alive across polls.
+      const groups = new Map(
+        [
+          ...history.querySelectorAll<HTMLDetailsElement>(
+            "[data-history-month]",
+          ),
+        ].map((group) => [group.dataset.historyMonth, group]),
+      );
+      let position = history.firstElementChild;
+      for (const next of nextHistory.querySelectorAll<HTMLDetailsElement>(
+        "[data-history-month]",
+      )) {
+        const key = next.dataset.historyMonth;
+        let group = groups.get(key);
+        groups.delete(key);
+        if (!group) {
+          group = document.importNode(next, true);
+          group.querySelector("[data-past-event-list]")!.replaceChildren();
+        }
+        if (group !== position) history.insertBefore(group, position);
+        position = group.nextElementSibling;
+        group.querySelector("[data-month-count]")!.textContent =
+          next.querySelector("[data-month-count]")!.textContent;
+        syncList(
+          group.querySelector("[data-past-event-list]")!,
+          next.querySelector("[data-past-event-list]")!,
+        );
+      }
+      for (const obsolete of groups.values()) obsolete.remove();
+    }
     for (const selector of [
       "[data-empty-events]",
       "[data-event-limit]",
       "[data-past-event-limit]",
+      "[data-signup-destinations]",
     ]) {
       const target = root.querySelector(selector);
       if (target) target.replaceWith(actionFragment(page, selector));
@@ -545,7 +588,7 @@ onPageLoad((page) => {
           const needsDeferredRefresh =
             deferredEventRefresh &&
             !eventBrowser.querySelector(
-              'dialog[open], add-attendee[data-expanded], [data-signup-menu]:popover-open, form[data-submitting="true"]',
+              'dialog[open], add-attendee[data-expanded], [data-signup-menu]:popover-open, [data-patrol-changes][open], form[data-submitting="true"]',
             );
           if (
             !forceRefresh &&
@@ -632,9 +675,16 @@ onPageLoad((page) => {
       "toggle",
       (event) => {
         if (
+          event.target instanceof HTMLDetailsElement &&
+          event.target.matches("[data-patrol-changes]")
+        )
+          void readPatrolActivity(event.target);
+        if (
           deferredEventRefresh &&
           event.target instanceof HTMLElement &&
-          event.target.matches("[data-signup-menu]:not(:popover-open)")
+          event.target.matches(
+            "[data-signup-menu]:not(:popover-open), [data-patrol-changes]:not([open])",
+          )
         )
           refreshDeferredEvents();
       },
@@ -729,7 +779,7 @@ onPageLoad((page) => {
             ? "Event saved"
             : element.matches("[data-event-cancel]")
               ? "Event cancelled"
-              : element.matches("[data-manage-signup]")
+              : element.matches("[data-manage-signup], [data-edit-manual]")
                 ? "Registration changed"
                 : element.matches("[data-add-attendee]")
                   ? "Volunteers added"
@@ -758,10 +808,15 @@ onPageLoad((page) => {
           return;
         const notify =
           element.matches("[data-organizer-rejection], [data-notify]") ||
+          (element.matches("[data-add-attendee]") &&
+            Boolean(element.querySelector("[data-email-added]:checked")) &&
+            Boolean(
+              element.querySelector("[data-staged-row][data-user-id]"),
+            )) ||
           (Boolean(
             eventEmailPrompt(
               values,
-              element.dataset.emailPrompt,
+              element.dataset.emailPrompt ?? destinationEmailPrompt(element),
               element.dataset.futureEmailPrompt,
               element.dataset.allEmailPrompt,
             ),
@@ -812,13 +867,18 @@ onPageLoad((page) => {
         document.dispatchEvent(new Event("app-data-changed"));
         if (result.pendingAction) {
           pendingForms.set(result.pendingAction.id, formSelector(element));
-          // Undo reopens a dialog form with what was entered, like a draft.
+          // Undo reopens a dialog form with what was entered, like a draft, and
+          // an access decision with a typed message or reason.
           // Its "id" field hides element.id.
           const formId = element.getAttribute("id");
           if (
             formId &&
-            element.closest("dialog") &&
-            !element.matches("[data-bulk-event-save]")
+            (element.closest("access-decision")
+              ? ["approvalMessage", "reason"].some((name) =>
+                  String(values.get(name) ?? "").trim(),
+                )
+              : element.closest("dialog") &&
+                !element.matches("[data-bulk-event-save]"))
           )
             pendingDrafts.set(result.pendingAction.id, {
               formId,
@@ -973,6 +1033,15 @@ onPageLoad((page) => {
     version: Number(v.get("version")),
   }));
 
+  form("[data-edit-manual]", "/api/v1/events/action", (v) => ({
+    action: "edit-attendee",
+    id: str(v, "id"),
+    version: Number(v.get("version")),
+    name: str(v, "name"),
+    medic: v.has("medic"),
+    newVolunteer: v.has("newVolunteer"),
+  }));
+
   form("[data-manage-signup]", "/api/v1/events/action", (v) => ({
     action: "manage-signup",
     id: str(v, "id"),
@@ -997,6 +1066,9 @@ onPageLoad((page) => {
             active: v.has("active"),
             applicationApproved: v.has("applicationApproved"),
             patrolApproved: v.has("patrolApproved"),
+            ...(v.has("approvalMessage")
+              ? { approvalMessage: str(v, "approvalMessage") }
+              : {}),
             ...(v.has("reason") ? { reason: str(v, "reason") } : {}),
           },
     refreshVolunteer,
@@ -1077,6 +1149,7 @@ onPageLoad((page) => {
       const dialog = document.getElementById(button.dataset.showDialog ?? "");
       if (dialog instanceof HTMLDialogElement) {
         initEventDates(dialog);
+        fillSignupDestinations(dialog);
         syncSignupMoveCalendar(dialog);
         dialog.showModal();
       }
@@ -1114,13 +1187,18 @@ onPageLoad((page) => {
     { formId: string; values: [string, string][] }
   >();
 
-  /** Put an undone change back in its dialog, as the organizer entered it. */
+  /** Put an undone change back in its form, as the organizer entered it. */
   function restoreDraft(draft: { formId: string; values: [string, string][] }) {
     const form = document.getElementById(draft.formId);
-    const dialog = form?.closest("dialog");
-    if (!(form instanceof HTMLFormElement) || !dialog || dialog.open) return;
-    initEventDates(dialog);
-    syncSignupMoveCalendar(dialog);
+    if (!(form instanceof HTMLFormElement)) return;
+    const decision = form.closest("access-decision");
+    const dialog = form.closest("dialog");
+    if (!decision) {
+      if (!dialog || dialog.open) return;
+      initEventDates(dialog);
+      fillSignupDestinations(dialog);
+      syncSignupMoveCalendar(dialog);
+    }
     for (const control of form.elements) {
       if (
         !(
@@ -1147,7 +1225,11 @@ onPageLoad((page) => {
       control.dispatchEvent(new Event("input", { bubbles: true }));
       control.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    dialog.showModal();
+    if (decision)
+      decision
+        .querySelector<HTMLButtonElement>("[data-decision-open]")
+        ?.click();
+    else dialog?.showModal();
   }
 
   function formSelector(element: HTMLFormElement) {
