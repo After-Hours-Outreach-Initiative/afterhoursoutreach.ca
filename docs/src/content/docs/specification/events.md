@@ -35,7 +35,8 @@ see it when editing.
 
 Volunteers can register and unregister until each event's registration deadline,
 set in minutes after the start (30 by default), or until the event ends if that
-is sooner. Organizers can register and unregister themselves until it ends. Volunteers can
+is sooner. After that, a registered volunteer's **Unregister** button stays greyed
+out until the event ends. Organizers can register and unregister themselves until it ends. Volunteers can
 see who else is registered until then too.
 
 Event cards update when events or application approval change. Updates preserve
