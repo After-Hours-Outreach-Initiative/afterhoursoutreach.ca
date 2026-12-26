@@ -67,14 +67,15 @@ const roles = [
             aria-describedby={`${id}-search-help`}
             maxlength="100"
             autocomplete="off"
-            placeholder="Search by name"
+            placeholder="Search or type a new name"
             data-attendee-search
           />
           <SearchClearButton />
         </label>
         <span id={`${id}-search-help`} class="sr-only">
-          Use arrow keys or Tab to choose a result, Enter to add it to the list,
-          and Escape to close suggestions.
+          Search for a volunteer or type a name to add manually. Use arrow keys
+          or Tab to choose a result, Enter to add it to the list, and Escape to
+          close suggestions.
         </span>
         <ul
           id={`${id}-suggestions`}
@@ -101,13 +102,6 @@ const roles = [
         data-attendee-staged
         hidden
       ></ul>
-      <button
-        class="btn btn-outline attendee-manual"
-        type="button"
-        data-attendee-manual
-      >
-        <PlusIcon class="btn-icon" /> Add volunteer manually
-      </button>
       <span class="sr-only" role="status" data-staged-message></span>
       {roles.map(({ medic, newVolunteer }) => (
         <template
@@ -311,11 +305,6 @@ const roles = [
     background: #213653;
     box-shadow: inset 3px 0 var(--color-blue);
   }
-  .attendee-manual.btn {
-    justify-self: start;
-    text-align: left;
-    white-space: normal;
-  }
   .attendee-form :global(.attendee-manual-fields) {
     display: grid;
     flex: 1 1 100%;
@@ -339,11 +328,6 @@ const roles = [
     cursor: pointer;
   }
   @media (width < 40rem) {
-    .attendee-form > .attendee-manual.btn {
-      align-self: stretch;
-      justify-content: center;
-      text-align: center;
-    }
     .attendee-actions {
       flex-direction: column;
     }
