@@ -127,6 +127,12 @@ hidden, and after it has passed. Cancelled events can't change. Adding or moving
 someone still needs a free spot, and upcoming events keep their medic and new
 volunteer places.
 
+While registration is open, the row of avatars covers every spot: people who
+registered are filled in, open spots are grey outlines, spots reserved for medics
+have a cross, and spots reserved for new volunteers are green. An event nobody has
+registered for shows only the outlines. The outlines go away once registration
+closes.
+
 **Edit volunteer** corrects the name, New volunteer, and Medic badges of someone
 an organizer added by name. People with accounts edit their own details. A move
 can go to any other listed event, upcoming or past.
