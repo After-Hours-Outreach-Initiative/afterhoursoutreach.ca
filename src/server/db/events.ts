@@ -294,8 +294,6 @@ export async function searchSignupCandidates(
     JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
     WHERE ${signupCandidateSql} AND ${writePermission(true)}
       AND e.cancelled_at IS NULL
-      AND (e.starts_at <= ${nowMsSql} OR
-        (e.open = 1 AND e.hidden = 0 AND ${recurringSignupWindowSql()}))
       AND NOT EXISTS(SELECT 1 FROM event_audit a WHERE a.event_id = e.id AND a.action = 'deleted')
       AND NOT EXISTS(SELECT 1 FROM patrol_series_audit a WHERE a.series_id = e.series_id AND a.action = 'deleted')
       AND u.id NOT IN (SELECT value FROM json_each(?))
@@ -1242,7 +1240,16 @@ export async function editManualSignup(
   if (medic !== Boolean(row.medic)) fields.push("medic");
   if (newVolunteer !== Boolean(row.newVolunteer)) fields.push("newVolunteer");
   if (!fields.length) return { message: "No changes to save." };
-  // Only badge edits trigger the database's open-patrol and capacity checks.
+  if (
+    fields.includes("newVolunteer") &&
+    newVolunteer &&
+    !(await findEvent(db, row.eventId)).includesOrientation
+  )
+    throw new RequestError(
+      409,
+      "New volunteers need an event with orientation.",
+    );
+  // Only badge edits trigger the database's capacity checks.
   const badges = fields.includes("medic") || fields.includes("newVolunteer");
   const operation = crypto.randomUUID();
   try {
@@ -1476,8 +1483,6 @@ export async function manageSignup(
     }>();
   if (!row) throw new RequestError(404, "Registration not found.");
   const old = await findEvent(db, row.eventId);
-  if (destination && old.startsAt <= Date.now())
-    throw new RequestError(409, "Past registrations cannot be moved.");
   if (destination === row.eventId)
     throw new RequestError(400, "Choose a different event.");
   const next = destination ? await findEvent(db, destination) : null;
@@ -1492,11 +1497,6 @@ export async function manageSignup(
           SET status = 'cancelled', updated_at = ?
           WHERE id = ?
             AND status = 'confirmed'
-            AND EXISTS(
-              SELECT 1 FROM event e
-              WHERE e.id = signup.event_id
-                ${next ? `AND e.starts_at > ${nowMsSql}` : ""}
-            )
             AND ${writePermission(true)}`,
         )
         .bind(now, signupId, ...permissionValues(actor)),
@@ -1512,9 +1512,10 @@ export async function manageSignup(
       statements.push(
         db
           .prepare(
-            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, status, created_at, updated_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?
-            WHERE EXISTS(SELECT 1 FROM event_audit WHERE id = ?)`,
+            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, status, created_at, updated_at,
+              patrol_approved_by, patrol_approved_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, moved.patrol_approved_by, moved.patrol_approved_at
+            FROM signup moved WHERE EXISTS(SELECT 1 FROM event_audit WHERE id = ?) AND moved.id = ?`,
           )
           .bind(
             crypto.randomUUID(),
@@ -1527,6 +1528,7 @@ export async function manageSignup(
             now,
             now,
             operation,
+            signupId,
           ),
       );
     statements.push(
@@ -1535,7 +1537,7 @@ export async function manageSignup(
           `INSERT INTO event_notification (id, operation_id, user_id, subject, body, created_at, delivery_to)
           SELECT ?, ?, ?, ?, ?, ?, email FROM user
           WHERE id=? AND email_verified=1 AND EXISTS(SELECT 1 FROM event_audit WHERE id = ?) AND ? = 1
-            AND EXISTS(SELECT 1 FROM event e WHERE e.id = ? AND e.starts_at > ${nowMsSql})`,
+            AND EXISTS(SELECT 1 FROM event e WHERE e.id IN (?, ?) AND e.starts_at > ${nowMsSql})`,
         )
         .bind(
           crypto.randomUUID(),
@@ -1548,6 +1550,7 @@ export async function manageSignup(
           operation,
           Number(notify),
           row.eventId,
+          next?.id ?? row.eventId,
         ),
     );
     const results = await db.batch(statements);

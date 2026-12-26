@@ -2,7 +2,26 @@ import type { PageScope } from "./page-lifecycle";
 import { signupMoveCalendar } from "../data/signup-move-calendar";
 import { vancouverInput } from "../data/event-time";
 
-/** Read the same server-rendered options used by the submitted select. */
+/** Every event on the page is a possible destination, except the current one.
+ * One shared list keeps long rosters from repeating it for each person. */
+export function fillSignupDestinations(dialog: HTMLElement) {
+  const select = dialog.querySelector('select[name="destination"]');
+  const shared = document.querySelector("select[data-signup-destinations]");
+  if (!(select instanceof HTMLSelectElement) || !shared) return;
+  const chosen = select.value;
+  const current =
+    dialog.closest<HTMLElement>("[data-live-event]")?.dataset.liveEvent;
+  const groups = [...shared.children].map((group) => group.cloneNode(true));
+  select.replaceChildren(select.options[0], ...groups);
+  for (const option of [...select.options])
+    if (option.value && option.value === current) option.remove();
+  for (const group of select.querySelectorAll("optgroup"))
+    if (!group.childElementCount) group.remove();
+  select.value = chosen;
+  if (select.selectedIndex < 0) select.value = "";
+}
+
+/** Read the options used by the submitted select. */
 export function syncSignupMoveCalendar(dialog: HTMLElement, month?: string) {
   const calendar = dialog.querySelector<HTMLElement>(
     "[data-signup-move-calendar]",

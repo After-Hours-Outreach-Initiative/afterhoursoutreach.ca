@@ -30,7 +30,8 @@ interface Props {
   actor: Actor;
   organizer: boolean;
   roster: RosterRow[];
-  destinations: EventRow[];
+  /** Whether another event exists to move a volunteer to. */
+  movable?: boolean;
   series?: PatrolSeriesRow;
   publicRoster?: PublicRosterRow[];
   /** An organizer's preview of another viewer: show controls, never submit. */
@@ -41,7 +42,7 @@ const {
   actor,
   organizer,
   roster,
-  destinations,
+  movable = false,
   series,
   publicRoster = [],
   preview = false,
@@ -62,10 +63,7 @@ const registrationOpen =
   !event.cancelledAt &&
   (!future || Boolean(event.inSignupWindow));
 const canAddAttendee =
-  organizer &&
-  !event.cancelledAt &&
-  (!future || registrationOpen) &&
-  event.confirmed < event.spots;
+  organizer && !event.cancelledAt && event.confirmed < event.spots;
 const blocked =
   future && event.seriesId && !event.inSignupWindow && !event.cancelledAt
     ? "Registration opens two months before each patrol in this series."
@@ -282,7 +280,7 @@ const blocked =
       event={event}
       roster={roster}
       future={future}
-      destinations={destinations.filter((other) => other.id !== event.id)}
+      movable={movable}
     />
   )}
   {canAddAttendee && (

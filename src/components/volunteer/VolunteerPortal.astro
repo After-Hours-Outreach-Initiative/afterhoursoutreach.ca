@@ -1,4 +1,5 @@
 ---
+import { formatEventDate } from "@/data/event-time";
 import { env } from "cloudflare:workers";
 import {
   accountContext,
@@ -137,14 +138,14 @@ const eventVersion = await eventViewVersion(
   series,
   publicRoster,
 );
-const destinations = events.filter(
-  (event) =>
-    event.startsAt > Date.now() &&
-    event.open &&
-    !event.hidden &&
-    event.inSignupWindow &&
-    !event.cancelledAt,
-);
+// Organizers can move volunteers between any listed events, past ones included.
+const destinations = manage
+  ? [
+      { label: "Upcoming", events: events.filter((e) => !e.cancelledAt) },
+      { label: "Past", events: pastEvents.filter((e) => !e.cancelledAt) },
+    ]
+  : [];
+const movable = destinations.flatMap(({ events }) => events).length > 1;
 ---
 
 <AccountLayout
@@ -344,7 +345,7 @@ const destinations = events.filter(
                   roster={rosters.filter(
                     (person) => person.eventId === event.id,
                   )}
-                  destinations={destinations}
+                  movable={movable}
                   series={series.find((item) => item.id === event.seriesId)}
                 />
               ))}
@@ -381,7 +382,7 @@ const destinations = events.filter(
               organizer={manage}
               preview={Boolean(viewer)}
               roster={rosters.filter((person) => person.eventId === event.id)}
-              destinations={[]}
+              movable={movable}
             />
           ))}
         </ul>
@@ -393,6 +394,23 @@ const destinations = events.filter(
           Showing the 100 most recent past events.
         </p>
       </section>
+    )}
+    {manage && (
+      <select data-signup-destinations hidden disabled aria-hidden="true">
+        {destinations.map(({ label, events }) => (
+          <optgroup label={label}>
+            {events.map((event) => (
+              <option
+                value={event.id}
+                data-starts-at={event.startsAt}
+                data-calendar-label={`Patrol${event.includesOrientation ? " (includes orientation)" : ""} at ${event.meetingPoint}`}
+              >
+                {`Patrol${event.includesOrientation ? " (includes orientation)" : ""} · ${formatEventDate(event.startsAt)}`}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
     )}
     {manage && <EventEditor />}
   </div>

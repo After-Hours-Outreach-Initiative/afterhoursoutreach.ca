@@ -12,11 +12,12 @@ import SignupMoveCalendar from "./SignupMoveCalendar.astro";
 interface Props {
   signup: RosterRow;
   event: EventRow;
-  destinations: EventRow[];
-  movable?: boolean;
+  /** Whether another event exists to move this volunteer to. */
+  movable: boolean;
+  future: boolean;
 }
-const { signup, event, destinations, movable = true } = Astro.props;
-const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
+const { signup, event, movable, future } = Astro.props;
+const actions = ["move", "remove"] as const;
 ---
 
 <button
@@ -67,21 +68,17 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
       </button>
     )
   }
-  {
-    movable && (
-      <button
-        type="button"
-        role="menuitem"
-        tabindex="-1"
-        data-show-dialog={`signup-move-${signup.id}`}
-        data-signup-change="move"
-        disabled={destinations.length === 0}
-      >
-        <ArrowRightIcon class="size-5" />
-        Move volunteer
-      </button>
-    )
-  }
+  <button
+    type="button"
+    role="menuitem"
+    tabindex="-1"
+    data-show-dialog={`signup-move-${signup.id}`}
+    data-signup-change="move"
+    disabled={!movable}
+  >
+    <ArrowRightIcon class="size-5" />
+    Move volunteer
+  </button>
   <button
     type="button"
     role="menuitem"
@@ -115,24 +112,14 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
             Name
             <input type="text" name="name" required maxlength="200" value={signup.fullName} />
           </label>
-          {movable && event.open ? (
-            <>
-              <label class="volunteer-check">
-                <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} disabled={!event.includesOrientation} />
-                New volunteer
-              </label>
-              <label class="volunteer-check">
-                <input type="checkbox" name="medic" checked={Boolean(signup.medicMark)} />
-                Medic
-              </label>
-            </>
-          ) : (
-            <>
-              {signup.category === "new-volunteer" && <input type="hidden" name="newVolunteer" />}
-              {Boolean(signup.medicMark) && <input type="hidden" name="medic" />}
-              <p class="volunteer-help">Badges can only change while registration is open.</p>
-            </>
-          )}
+          <label class="volunteer-check">
+            <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} disabled={!event.includesOrientation} />
+            New volunteer
+          </label>
+          <label class="volunteer-check">
+            <input type="checkbox" name="medic" checked={Boolean(signup.medicMark)} />
+            Medic
+          </label>
           <p data-form-message role="status" hidden />
         </form>
       </div>
@@ -164,7 +151,8 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
           id={`signup-${action}-form-${signup.id}`}
           class="volunteer-form"
           data-manage-signup
-          data-email-prompt={signup.userId && movable ? "signup" : undefined}
+          data-email-prompt={signup.userId && future ? "signup" : undefined}
+          data-destination-email={signup.userId && !future && action === "move" ? "" : undefined}
           action="/api/v1/events/action"
           method="post"
         >
@@ -174,7 +162,6 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
               <SignupMoveCalendar
                 id={`signup-calendar-${signup.id}`}
                 event={event}
-                destinations={destinations}
               />
               <div class="volunteer-field">
                 <label for={`signup-destination-${signup.id}`}>
@@ -186,20 +173,11 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
                   required
                 >
                   <option value="">Choose a destination</option>
-                  {destinations.map((event) => (
-                    <option
-                      value={event.id}
-                      data-starts-at={event.startsAt}
-                      data-calendar-label={`Patrol${event.includesOrientation ? " (includes orientation)" : ""} at ${event.meetingPoint}`}
-                    >
-                      {`Patrol${event.includesOrientation ? " (includes orientation)" : ""} · ${formatEventDate(event.startsAt)}`}
-                    </option>
-                  ))}
                 </select>
               </div>
             </>
           )}
-          {signup.userId && movable && (
+          {signup.userId && future && (
             <div class="volunteer-field">
               <label for={`signup-${action}-reason-${signup.id}`}>
                 Reason (optional)
@@ -217,7 +195,7 @@ const actions = movable ? (["move", "remove"] as const) : (["remove"] as const);
               />
             </div>
           )}
-          {signup.userId && movable && !import.meta.env.DEV && (
+          {signup.userId && future && !import.meta.env.DEV && (
             <p class="volunteer-help">
               Included in the email if you choose to send one. Do not include
               medical or other sensitive information.

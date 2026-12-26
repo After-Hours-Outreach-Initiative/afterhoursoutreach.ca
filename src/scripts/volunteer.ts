@@ -21,6 +21,7 @@ import {
 } from "./volunteer-profile-contents";
 import { initSignupMenus } from "./signup-menu";
 import {
+  fillSignupDestinations,
   initSignupMoveCalendars,
   syncSignupMoveCalendar,
 } from "./signup-move-calendar";
@@ -63,6 +64,16 @@ function eventChangeEmails(form: HTMLFormElement, values: FormData) {
         JSON.stringify(saved.getAll(key)),
     ),
   );
+}
+
+/** Moving an account from a past event to an upcoming one books that event, so
+ * the volunteer is told. */
+function destinationEmailPrompt(form: HTMLFormElement) {
+  if (!form.matches("[data-destination-email]")) return undefined;
+  const select = form.querySelector('select[name="destination"]');
+  if (!(select instanceof HTMLSelectElement)) return undefined;
+  const startsAt = Number(select.selectedOptions[0]?.dataset.startsAt);
+  return startsAt > Date.now() ? "signup" : undefined;
 }
 
 onPageLoad((page) => {
@@ -387,6 +398,7 @@ onPageLoad((page) => {
       "[data-empty-events]",
       "[data-event-limit]",
       "[data-past-event-limit]",
+      "[data-signup-destinations]",
     ]) {
       const target = root.querySelector(selector);
       if (target) target.replaceWith(actionFragment(page, selector));
@@ -761,7 +773,7 @@ onPageLoad((page) => {
           (Boolean(
             eventEmailPrompt(
               values,
-              element.dataset.emailPrompt,
+              element.dataset.emailPrompt ?? destinationEmailPrompt(element),
               element.dataset.futureEmailPrompt,
               element.dataset.allEmailPrompt,
             ),
@@ -1086,6 +1098,7 @@ onPageLoad((page) => {
       const dialog = document.getElementById(button.dataset.showDialog ?? "");
       if (dialog instanceof HTMLDialogElement) {
         initEventDates(dialog);
+        fillSignupDestinations(dialog);
         syncSignupMoveCalendar(dialog);
         dialog.showModal();
       }
@@ -1129,6 +1142,7 @@ onPageLoad((page) => {
     const dialog = form?.closest("dialog");
     if (!(form instanceof HTMLFormElement) || !dialog || dialog.open) return;
     initEventDates(dialog);
+    fillSignupDestinations(dialog);
     syncSignupMoveCalendar(dialog);
     for (const control of form.elements) {
       if (
