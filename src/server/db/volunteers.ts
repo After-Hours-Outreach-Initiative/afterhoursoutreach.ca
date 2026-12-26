@@ -477,10 +477,13 @@ export async function setVolunteerStatus(
     parsed.data.registrationApproved ??
     Boolean(old.applicationApproved);
   const approvalMessage = parsed.data.approvalMessage;
-  if (
-    approvalMessage &&
-    (!applicationApproved || old.applicationApproved || !notify)
-  )
+  // Another organizer approved first, so this form is out of date.
+  if (approvalMessage && applicationApproved && old.applicationApproved)
+    throw new RequestError(
+      409,
+      "This volunteer's status changed. Reload before saving.",
+    );
+  if (approvalMessage && (!applicationApproved || !notify))
     throw new RequestError(
       400,
       "A welcome message requires an application approval email.",

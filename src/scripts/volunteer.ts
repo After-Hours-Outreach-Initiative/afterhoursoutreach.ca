@@ -812,13 +812,18 @@ onPageLoad((page) => {
         document.dispatchEvent(new Event("app-data-changed"));
         if (result.pendingAction) {
           pendingForms.set(result.pendingAction.id, formSelector(element));
-          // Undo reopens a dialog form with what was entered, like a draft.
+          // Undo reopens a dialog form with what was entered, like a draft, and
+          // an access decision with a typed message or reason.
           // Its "id" field hides element.id.
           const formId = element.getAttribute("id");
           if (
             formId &&
-            element.closest("dialog") &&
-            !element.matches("[data-bulk-event-save]")
+            (element.closest("access-decision")
+              ? ["approvalMessage", "reason"].some((name) =>
+                  String(values.get(name) ?? "").trim(),
+                )
+              : element.closest("dialog") &&
+                !element.matches("[data-bulk-event-save]"))
           )
             pendingDrafts.set(result.pendingAction.id, {
               formId,
@@ -1117,13 +1122,17 @@ onPageLoad((page) => {
     { formId: string; values: [string, string][] }
   >();
 
-  /** Put an undone change back in its dialog, as the organizer entered it. */
+  /** Put an undone change back in its form, as the organizer entered it. */
   function restoreDraft(draft: { formId: string; values: [string, string][] }) {
     const form = document.getElementById(draft.formId);
-    const dialog = form?.closest("dialog");
-    if (!(form instanceof HTMLFormElement) || !dialog || dialog.open) return;
-    initEventDates(dialog);
-    syncSignupMoveCalendar(dialog);
+    if (!(form instanceof HTMLFormElement)) return;
+    const decision = form.closest("access-decision");
+    const dialog = form.closest("dialog");
+    if (!decision) {
+      if (!dialog || dialog.open) return;
+      initEventDates(dialog);
+      syncSignupMoveCalendar(dialog);
+    }
     for (const control of form.elements) {
       if (
         !(
@@ -1150,7 +1159,11 @@ onPageLoad((page) => {
       control.dispatchEvent(new Event("input", { bubbles: true }));
       control.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    dialog.showModal();
+    if (decision)
+      decision
+        .querySelector<HTMLButtonElement>("[data-decision-open]")
+        ?.click();
+    else dialog?.showModal();
   }
 
   function formSelector(element: HTMLFormElement) {
