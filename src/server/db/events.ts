@@ -1270,6 +1270,9 @@ export async function listPublicRosters(
   requireVolunteer(actor);
   const ids = eventIds.slice(0, 100);
   if (!ids.length) return { people: [], version: "" };
+  const now = Date.now();
+  // A running patrol keeps its roster until it moves to past events.
+  const running = await runningPatrolIds(db, now);
   const rows = await db
     .prepare(
       `SELECT s.id AS membership, s.user_id AS attendeeIdentity, s.event_id AS eventId,
@@ -1279,18 +1282,18 @@ export async function listPublicRosters(
     FROM signup s JOIN event e ON e.id = s.event_id
     LEFT JOIN profile p ON p.user_id = s.user_id LEFT JOIN user u ON u.id = s.user_id
      WHERE s.status = 'confirmed' AND e.id IN (SELECT value FROM json_each(?))
-      AND e.starts_at > ${nowMsSql} AND e.cancelled_at IS NULL
+      AND e.cancelled_at IS NULL
       AND ${volunteerEventVisibilitySql(actor)}
-      AND (${recurringSignupWindowSql()} OR EXISTS(
+      AND (e.id IN (SELECT value FROM json_each(?)) OR (e.starts_at > ? AND (${recurringSignupWindowSql()} OR EXISTS(
         SELECT 1 FROM signup own WHERE own.event_id = e.id AND own.user_id = ? AND own.status = 'confirmed'
-      ))
+      ))))
       AND (e.series_id IS NULL OR e.hidden = 0)
       AND ((e.series_id IS NOT NULL AND e.hidden = 0) OR (e.open = 1 AND e.hidden = 0)
         OR EXISTS (SELECT 1 FROM signup own WHERE own.event_id = e.id AND own.user_id = ? AND own.status = 'confirmed'))
     ORDER BY s.event_id, s.created_at, s.id LIMIT 10000`,
     )
     // One JSON binding keeps a full 100-event page below D1's 100-parameter limit.
-    .bind(JSON.stringify(ids), actor.id, actor.id)
+    .bind(JSON.stringify(ids), running, now, actor.id, actor.id)
     .all<
       PublicRosterRow & {
         membership: string;
