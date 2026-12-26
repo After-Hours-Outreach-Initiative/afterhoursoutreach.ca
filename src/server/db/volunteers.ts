@@ -62,6 +62,7 @@ export interface VolunteerRow {
   id: string;
   name: string;
   role: "volunteer" | "organizer";
+  developerLabel?: number;
   active: number;
   applicationApproved: number;
   applicationReadyForReview: number;
@@ -159,7 +160,7 @@ async function listPeople(
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
-         ${applicationStatusSql} AS status, u.role, u.two_factor_enabled AS twoFactorEnabled,
+         ${applicationStatusSql} AS status, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview,
         ${applicationCompletedAtSql} AS applicationCompletedAt,
@@ -185,7 +186,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
   requireOrganizer(actor);
   return db
     .prepare(
-      `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.two_factor_enabled AS twoFactorEnabled,
+      `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
@@ -788,13 +789,15 @@ export async function setRole(
   db: Env["DB"],
   actor: Actor,
   userId: string,
-  role: "volunteer" | "organizer",
+  label: "volunteer" | "organizer" | "developer",
   notify = false,
 ) {
   requireOrganizer(actor);
+  const developer = Number(label === "developer");
+  const role = label === "developer" ? "organizer" : label;
   const target = await db
     .prepare(
-      `SELECT u.role, u.email_verified AS verified, v.active, v.registration_approved AS applicationApproved
+      `SELECT u.role, u.developer_label AS developerLabel, u.email_verified AS verified, v.active, v.registration_approved AS applicationApproved
       FROM user u
       JOIN profile p ON p.user_id = u.id
       JOIN volunteer_status v ON v.user_id = u.id
@@ -803,16 +806,18 @@ export async function setRole(
     .bind(userId)
     .first<{
       role: string;
+      developerLabel: number;
       verified: number;
       active: number;
       applicationApproved: number;
     }>();
   if (!target) throw new RequestError(404, "Volunteer applicant not found.");
-  if (target.role === role)
+  if (target.role === role && target.developerLabel === developer)
     return { operation: crypto.randomUUID(), message: "Role is unchanged." };
-  const email = roleChangedEmail(role);
+  const email = roleChangedEmail(label, target.role === role);
   if (
     role === "organizer" &&
+    target.role !== role &&
     (!target.verified || !target.active || !target.applicationApproved)
   )
     throw new RequestError(
@@ -826,20 +831,23 @@ export async function setRole(
       db
         .prepare(
           `UPDATE user
-          SET role = ?, updated_at = ?
+          SET role = ?, developer_label = ?, updated_at = ?
           WHERE id = ?
-            AND role = ?
+            AND role = ? AND developer_label = ?
             AND ${writePermission(true)}
-            AND (? = 'volunteer' OR (email_verified = 1 AND EXISTS(
+            AND (role = ? OR ? = 'volunteer' OR (email_verified = 1 AND EXISTS(
               SELECT 1 FROM volunteer_status WHERE user_id = ? AND active = 1 AND registration_approved = 1
             )))`,
         )
         .bind(
           role,
+          developer,
           now,
           userId,
           target.role,
+          target.developerLabel,
           ...permissionValues(actor),
+          role,
           role,
           userId,
         ),

@@ -212,9 +212,19 @@ test("full, closed, started and invalid-date events reject signups", () => {
   for (const startsAt of [now, new Date(0), new Date("invalid")]) {
     assert.equal(
       signupBlockReason(volunteer, { ...event, startsAt }, 0, now)!,
-      "Registration closes when the event starts.",
+      "Registration has closed for this event.",
     );
   }
+  const started = { ...event, startsAt: new Date(now.getTime() - 60_000) };
+  const closesAt = new Date(now.getTime() + 1);
+  assert.equal(
+    signupBlockReason(volunteer, { ...started, closesAt }, 0, now),
+    null,
+  );
+  assert.match(
+    signupBlockReason(volunteer, { ...started, closesAt: now }, 0, now)!,
+    /has closed/,
+  );
 });
 
 test("organizer profile access requires two-factor only when enabled", () => {

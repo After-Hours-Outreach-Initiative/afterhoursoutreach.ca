@@ -24,7 +24,11 @@ export const eventSettingInputFields = {
 
 export function withEventSettings(
   input: unknown,
-  saved?: EventLimits & { unregisterMinutes: number },
+  saved?: EventLimits & {
+    endTime?: string;
+    title?: string;
+    unregisterMinutes: number;
+  },
 ) {
   if (!saved || !input || typeof input !== "object" || Array.isArray(input))
     return input;
@@ -35,6 +39,8 @@ export function withEventSettings(
     unregisterMinutes,
   } = saved;
   return {
+    title: saved.title,
+    endTime: saved.endTime,
     minMedicSpots,
     minNewVolunteerSpots,
     maxNewVolunteers,

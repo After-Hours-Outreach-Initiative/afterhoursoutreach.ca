@@ -273,7 +273,7 @@ onPageLoad((page) => {
         ].some((form) => form !== element),
       );
     const key = (card: HTMLElement) => `event:${card.dataset.liveEvent}`;
-    // A date can move between upcoming events and history as it starts.
+    // A date can move between upcoming events and history as it ends.
     // Reuse its roster expansion state, and never duplicate an open editor.
     const existingEvents = new Map(
       [...root.querySelectorAll<HTMLElement>("[data-live-event]")].map(

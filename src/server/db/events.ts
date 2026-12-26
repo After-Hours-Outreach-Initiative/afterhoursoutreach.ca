@@ -44,8 +44,13 @@ import {
   withEventSettings,
 } from "./event-settings";
 import type { EventLimits } from "../../data/event-limits";
-import { eventUnregisterDeadline } from "../../data/event-unregistration";
-import { vancouverInput, vancouverInstant } from "../../data/event-time";
+import { signupDeadline } from "../../data/event-unregistration";
+import {
+  defaultEndTime,
+  patrolEnd,
+  vancouverInput,
+  vancouverInstant,
+} from "../../data/event-time";
 import {
   ensurePatrolOccurrences,
   recurringSignupWindowSql,
@@ -78,6 +83,11 @@ const eventFieldsSchema = z.strictObject({
   type: z.enum(["patrol", "orientation"]).optional(),
   includesOrientation: z.boolean().optional(),
   startsAt: z.iso.datetime({ offset: true }),
+  title: z.string().trim().max(100).optional(),
+  endTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
   meetingPoint: z.string().trim().min(1).max(500),
   meetingPointUrl: z.union([
     z.literal(""),
@@ -145,6 +155,8 @@ export const bulkEventSchema = z.strictObject({
     ),
 });
 export interface EventRow extends EventLimits {
+  endTime?: string;
+  title?: string;
   id: string;
   type: "patrol" | "orientation";
   includesOrientation: number;
@@ -213,7 +225,7 @@ const eventColumns = `
   ${includesOrientationSql()} AS includesOrientation, e.starts_at AS startsAt,
   e.series_id AS seriesId, e.occurrence_date AS occurrenceDate,
   ${recurringSignupWindowSql()} AS inSignupWindow,
-  e.meeting_point AS meetingPoint, e.meeting_point_url AS meetingPointUrl,
+  e.title AS title,   e.end_time AS endTime,   e.meeting_point AS meetingPoint, e.meeting_point_url AS meetingPointUrl,
   e.spots, e.min_medic_spots AS minMedicSpots,
   e.min_new_volunteer_spots AS minNewVolunteerSpots,
   e.max_new_volunteers AS maxNewVolunteers,
@@ -246,6 +258,7 @@ export const addVolunteersSchema = z
   }, "Each volunteer can only be added once.");
 
 export interface SignupCandidate {
+  developerLabel?: number;
   id: string;
   name: string;
   role: "volunteer" | "organizer";
@@ -275,7 +288,7 @@ export async function searchSignupCandidates(
   if (!search.trim()) return [];
   const rows = await db
     .prepare(
-      `SELECT u.id, u.role, ${profileDisplayNameSql} AS name,
+      `SELECT u.id, u.role, u.developer_label AS developerLabel, ${profileDisplayNameSql} AS name,
     ${attendeeCategorySql("u.id")} AS category, ${medicMarkSql("u.id")} AS medicMark
     FROM user u JOIN profile p ON p.user_id = u.id
     JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
@@ -424,21 +437,39 @@ export async function addEventVolunteers(
   }
 }
 
+/** Only starts within the last Vancouver calendar day can still be running.
+ * Resolve wall times with the same timezone rules as the editor, before the
+ * separate current/history limits. Signup eligibility still uses starts_at.
+ */
+async function runningPatrolIds(db: Env["DB"], now: number) {
+  const { results } = await db
+    .prepare(
+      "SELECT id, starts_at AS startsAt, end_time AS endTime FROM event WHERE starts_at BETWEEN ? AND ? AND cancelled_at IS NULL",
+    )
+    .bind(now - 25 * 60 * 60 * 1000, now)
+    .all<{ id: string; startsAt: number; endTime: string }>();
+  return JSON.stringify(
+    results.filter((e) => patrolEnd(e) > now).map((e) => e.id),
+  );
+}
+
 /** Anonymous homepage summary: no locations, rosters, IDs or viewer state. */
 export async function listUpcomingPublicEvents(db: Env["DB"]) {
   await ensurePatrolOccurrences(db);
+  const now = Date.now();
+  const running = await runningPatrolIds(db, now);
   const rows = await db
     .prepare(
-      `SELECT e.starts_at AS startsAt, e.spots, ${confirmedSignupsSql} AS confirmed
+      `SELECT e.starts_at AS startsAt, e.end_time AS endTime, e.spots, ${confirmedSignupsSql} AS confirmed
       FROM event e
-      WHERE e.starts_at > ${nowMsSql} AND e.cancelled_at IS NULL
+      WHERE ((e.starts_at > ? AND ${recurringSignupWindowSql()}) OR e.id IN (SELECT value FROM json_each(?))) AND e.cancelled_at IS NULL
         AND e.hidden = 0 AND (e.series_id IS NOT NULL OR e.open = 1)
-        AND ${recurringSignupWindowSql()}
         AND NOT EXISTS(SELECT 1 FROM event_audit a WHERE a.event_id = e.id AND a.action = 'deleted')
         AND NOT EXISTS(SELECT 1 FROM patrol_series_audit a WHERE a.series_id = e.series_id AND a.action = 'deleted')
       ORDER BY e.starts_at ASC, e.id ASC LIMIT 2`,
     )
-    .all<Pick<EventRow, "startsAt" | "spots" | "confirmed">>();
+    .bind(now, running)
+    .all<Pick<EventRow, "startsAt" | "endTime" | "spots" | "confirmed">>();
   return rows.results;
 }
 
@@ -486,7 +517,12 @@ export async function listEvents(
       WHERE t.series_id = e.series_id AND t.effective_date <= e.occurrence_date AND t.interval_weeks IS NOT NULL
       ORDER BY t.effective_date DESC LIMIT 1),
     (SELECT ps.interval_weeks FROM patrol_series ps WHERE ps.id = e.series_id))`;
-  const select = `SELECT ${eventColumns},
+  const now = Date.now();
+  const running = await runningPatrolIds(db, now);
+  const current =
+    "(e.starts_at > (SELECT instant FROM clock) OR e.id IN (SELECT value FROM running))";
+  const phase = past ? `NOT ${current}` : current;
+  const select = `WITH clock AS (SELECT ? AS instant), running AS (SELECT value FROM json_each(?)) SELECT ${eventColumns},
     ${confirmedSignupsSql} AS confirmed,
     (SELECT count(*) FROM signup s WHERE s.event_id = e.id AND s.status = 'confirmed'
       AND ${signupNewVolunteerSql()}) AS newVolunteerConfirmed,
@@ -513,23 +549,29 @@ export async function listEvents(
         .prepare(
           `${select} WHERE ${notDeleted}
           AND (e.cancelled_at IS NULL${view === "manage-upcoming" ? ` OR ${restorableEventSql()}` : ""})
-          ${view === "manage" ? "" : `AND e.starts_at ${past ? "<=" : ">"} ${nowMsSql}`}
+          ${view === "manage" ? "" : `AND ${phase}`}
         ORDER BY
           (e.id = ?) DESC,
-          (e.starts_at > ${nowMsSql}) DESC,
-          CASE WHEN e.starts_at > ${nowMsSql}
+          ${current} DESC,
+          CASE WHEN ${current}
             THEN e.starts_at END ASC,
           e.starts_at DESC
         LIMIT 100`,
         )
-        .bind(actor?.id ?? "", actor?.id ?? "", selectedOccurrence ?? "")
+        .bind(
+          now,
+          running,
+          actor?.id ?? "",
+          actor?.id ?? "",
+          selectedOccurrence ?? "",
+        )
     : db
         .prepare(
           `${select}
-        WHERE ${notDeleted} AND e.starts_at ${past ? "<=" : ">"} ${nowMsSql}
+        WHERE ${notDeleted} AND ${phase}
           AND e.cancelled_at IS NULL
           AND ${volunteerEventVisibilitySql(actor)}
-          AND (${past ? "1" : recurringSignupWindowSql()} OR EXISTS(
+          AND (${past ? "1" : recurringSignupWindowSql()} OR e.id IN (SELECT value FROM running) OR EXISTS(
             SELECT 1 FROM signup own WHERE own.event_id = e.id AND own.user_id = ? AND own.status = 'confirmed'
           ))
           AND (e.series_id IS NULL OR e.hidden = 0)
@@ -542,6 +584,8 @@ export async function listEvents(
         LIMIT 100`,
         )
         .bind(
+          now,
+          running,
           actor?.id ?? "",
           actor?.id ?? "",
           actor?.id ?? "",
@@ -638,7 +682,11 @@ export async function saveEvent(
       )?.message ??
         "Check the event type, date, capacity (1–100), volunteer limits (0–100), meeting point, and HTTPS map link.",
     );
-  const data = parsed.data;
+  const data = {
+    ...parsed.data,
+    title: parsed.data.title ?? "",
+    endTime: parsed.data.endTime ?? defaultEndTime,
+  };
   const startsAt = new Date(data.startsAt).getTime();
   if (!Number.isFinite(startsAt))
     throw new RequestError(400, "Choose a valid event date.");
@@ -651,17 +699,19 @@ export async function saveEvent(
         db
           .prepare(
             `INSERT INTO event (
-              id, type, includes_orientation, starts_at, meeting_point, meeting_point_url,
+              id, type, includes_orientation, starts_at, title, end_time, meeting_point, meeting_point_url,
               spots, min_medic_spots, min_new_volunteer_spots, max_new_volunteers, unregister_minutes,
               open, hidden, created_by, created_at, updated_at
             )
-            SELECT ?, 'patrol', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            SELECT ?, 'patrol', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             WHERE ${writePermission(true)}`,
           )
           .bind(
             id,
             Number(data.includesOrientation),
             startsAt,
+            data.title,
+            data.endTime,
             data.meetingPoint,
             data.meetingPointUrl || null,
             data.spots,
@@ -687,7 +737,7 @@ export async function saveEvent(
       if (!old) throw new RequestError(404, "Event not found.");
       if (old.cancelledAt)
         throw new RequestError(409, "Cancelled events cannot be edited.");
-      if (old.startsAt <= now)
+      if (patrolEnd(old) <= now)
         throw new RequestError(409, "Past events cannot be edited.");
       const fields = Object.keys(data).filter((key) => {
         const expected =
@@ -710,6 +760,8 @@ export async function saveEvent(
           .prepare(
             `UPDATE event
             SET includes_orientation = ?, starts_at = ?,
+                title = ?,
+                end_time = ?,
                 meeting_point = ?,
                 meeting_point_url = ?,
                 spots = ?,
@@ -723,12 +775,14 @@ export async function saveEvent(
             WHERE id = ?
               AND updated_at = ?
               AND cancelled_at IS NULL
-              AND starts_at > ${nowMsSql}
+              AND starts_at = ? AND end_time = ? AND ? > ${nowMsSql}
               AND ${writePermission(true)}`,
           )
           .bind(
             Number(data.includesOrientation),
             startsAt,
+            data.title,
+            data.endTime,
             data.meetingPoint,
             data.meetingPointUrl || null,
             data.spots,
@@ -741,6 +795,9 @@ export async function saveEvent(
             Math.max(now, old.updatedAt + 1),
             id,
             version ?? -1,
+            old.startsAt,
+            old.endTime ?? defaultEndTime,
+            patrolEnd(old),
             ...permissionValues(actor),
           ),
         eventAudit(db, operation, id, actor.id, "updated", fields),
@@ -1064,28 +1121,48 @@ export async function changeSignup(
   requireVolunteer(actor);
   if (action === "join") await ensurePatrolOccurrences(db);
   const event = await findEvent(db, eventId);
-  if (action === "join" && event.startsAt <= Date.now())
-    throw new RequestError(409, "Registration closes when the event starts.");
-  if (action === "cancel" && eventUnregisterDeadline(event) <= Date.now())
-    throw new RequestError(409, "Unregistering has closed for this event.");
-  const operation = crypto.randomUUID();
   const now = Date.now();
+  const closesAt = signupDeadline(event, actor.role === "organizer");
+  if (closesAt <= now)
+    throw new RequestError(
+      409,
+      action === "join"
+        ? "Registration has closed for this event."
+        : "Unregistering has closed for this event.",
+    );
+  // Past the volunteers' deadline, only an organizer can still be here.
+  const late = signupDeadline(event) <= now;
+  // Once started, guard the deadline against concurrent edits and the clock.
+  const openSql = `(e.starts_at > ${nowMsSql} OR (e.starts_at = ? AND e.end_time = ?
+    AND e.unregister_minutes = ? AND ? > ${nowMsSql}))`;
+  const openArgs = [
+    event.startsAt,
+    event.endTime ?? defaultEndTime,
+    event.unregisterMinutes,
+    closesAt,
+  ];
+  const operation = crypto.randomUUID();
   try {
     if (action === "join") {
       const results = await db.batch([
         db
           .prepare(
-            `INSERT INTO signup (id, event_id, user_id, status, created_at, updated_at)
-            SELECT ?, ?, ?, 'confirmed', ?, ?
-            WHERE ${writePermission()}`,
+            // After the volunteers' deadline the database requires an organizer's added_by.
+            `INSERT INTO signup (id, event_id, user_id, added_by, status, created_at, updated_at)
+            SELECT ?, ?, ?, ?, 'confirmed', ?, ?
+            WHERE ${writePermission(late)}
+              AND EXISTS(SELECT 1 FROM event e WHERE e.id = ? AND ${openSql})`,
           )
           .bind(
             crypto.randomUUID(),
             eventId,
             actor.id,
+            late ? actor.id : null,
             now,
             now,
             ...permissionValues(actor),
+            eventId,
+            ...openArgs,
           ),
         eventAudit(db, operation, eventId, actor.id, "signup_joined"),
       ]);
@@ -1102,12 +1179,17 @@ export async function changeSignup(
               AND status = 'confirmed'
               AND EXISTS(
                 SELECT 1 FROM event e
-                WHERE e.id = signup.event_id
-                  AND e.starts_at + e.unregister_minutes * 60000 > ${nowMsSql}
+                WHERE e.id = signup.event_id AND ${openSql}
               )
-              AND ${writePermission()}`,
+              AND ${writePermission(late)}`,
           )
-          .bind(now, eventId, actor.id, ...permissionValues(actor)),
+          .bind(
+            now,
+            eventId,
+            actor.id,
+            ...openArgs,
+            ...permissionValues(actor),
+          ),
         eventAudit(db, operation, eventId, actor.id, "signup_cancelled"),
       ]);
       if (!results[0].meta.changes)

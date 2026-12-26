@@ -13,6 +13,7 @@ interface Props {
     id: string;
     name: string;
     searchName: string;
+    developerLabel?: number;
     role: "volunteer" | "organizer";
     category: AttendeeCategory;
     medicMark: boolean;
@@ -115,7 +116,9 @@ const searchId = `view-as-search-${crypto.randomUUID()}`;
                   medicMark={person.medicMark}
                 >
                   {person.role === "organizer" && (
-                    <VolunteerRoleBadge role="organizer" />
+                    <VolunteerRoleBadge
+                      role={person.developerLabel ? "developer" : "organizer"}
+                    />
                   )}
                   {(person.category === "medic" || person.medicMark) && (
                     <VolunteerRoleBadge role="medic" />

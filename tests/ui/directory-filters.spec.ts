@@ -103,6 +103,7 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "Outreach Volunteer",
     "Medic",
     "Organizer",
+    "Developer",
   ]);
   const organizer = panel.locator('[data-sort-order-item="organizer"]');
   await organizer.focus();
@@ -113,8 +114,11 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "Outreach Volunteer",
     "Organizer",
     "Medic",
+    "Developer",
   ]);
-  await expect(page).toHaveURL(/order=new%2Cvolunteer%2Corganizer%2Cmedic/);
+  await expect(page).toHaveURL(
+    /order=new%2Cvolunteer%2Corganizer%2Cmedic%2Cdeveloper/,
+  );
 
   const outreach = panel.locator('[data-sort-order-item="volunteer"]');
   const from = (await outreach.boundingBox())!;
@@ -128,8 +132,11 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "New volunteer",
     "Organizer",
     "Medic",
+    "Developer",
   ]);
-  await expect(page).toHaveURL(/order=volunteer%2Cnew%2Corganizer%2Cmedic/);
+  await expect(page).toHaveURL(
+    /order=volunteer%2Cnew%2Corganizer%2Cmedic%2Cdeveloper/,
+  );
   expect(await firstPerson()).toBe("outreach-volunteer");
 
   // Sorting by name hides the role order until Role is chosen again.
@@ -148,6 +155,7 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "Outreach Volunteer",
     "Medic",
     "Organizer",
+    "Developer",
   ]);
   await expect(page).not.toHaveURL(/order=/);
   await expect(reset).toBeHidden();

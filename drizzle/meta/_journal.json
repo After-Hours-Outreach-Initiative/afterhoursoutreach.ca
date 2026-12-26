@@ -302,6 +302,27 @@
       "when": 1794554435893,
       "tag": "0042_database",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797811978942,
+      "tag": "0043_developer_label",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1797812125366,
+      "tag": "0044_event_titles",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1797812320112,
+      "tag": "0045_patrol_end_times",
+      "breakpoints": true
     }
   ]
 }

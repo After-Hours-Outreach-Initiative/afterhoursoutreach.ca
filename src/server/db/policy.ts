@@ -41,6 +41,8 @@ export interface SignupEvent extends Partial<EventLimits> {
   type?: "patrol" | "orientation";
   includesOrientation?: boolean | number;
   startsAt: Date;
+  // Defaults to the start.
+  closesAt?: Date;
   open: boolean;
   spots: number;
   newVolunteerConfirmed?: number;
@@ -144,8 +146,9 @@ export function eventSignupBlockReason(
   now = new Date(),
 ): string | null {
   if (!event.open) return "This event is closed.";
-  if (!Number.isFinite(event.startsAt.getTime()) || event.startsAt <= now)
-    return "Registration closes when the event starts.";
+  const closesAt = event.closesAt ?? event.startsAt;
+  if (!Number.isFinite(closesAt.getTime()) || closesAt <= now)
+    return "Registration has closed for this event.";
   const includesOrientation = eventIncludesOrientation(event);
   if (!includesOrientation && !volunteer.patrolApproved)
     return "Organizer approval is required to register for patrols.";

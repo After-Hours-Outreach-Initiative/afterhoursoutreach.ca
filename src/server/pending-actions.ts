@@ -82,6 +82,8 @@ interface EventSummary {
   startsAt: number;
   updatedAt: number;
   cancelledAt: number | null;
+  title?: string;
+  endTime?: string;
   meetingPoint: string;
   meetingPointUrl: string | null;
   open: number;
@@ -336,7 +338,7 @@ async function findEvents(db: Env["DB"], ids: string[]) {
     .prepare(
       `SELECT id, type, includes_orientation AS includesOrientation, starts_at AS startsAt,
         updated_at AS updatedAt, cancelled_at AS cancelledAt, spots,
-        meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl, open, hidden,
+        title AS title, end_time AS endTime, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl, open, hidden,
         unregister_minutes AS unregisterMinutes,
         min_medic_spots AS minMedicSpots, min_new_volunteer_spots AS minNewVolunteerSpots,
         max_new_volunteers AS maxNewVolunteers
@@ -364,13 +366,15 @@ const earliest = (times: (number | undefined)[]) => {
 const fieldNames: Record<string, string> = {
   startsAt: "start time",
   startTime: "start time",
+  title: "event title",
+  endTime: "end time",
   meetingPoint: "meeting point",
   meetingPointUrl: "map link",
   spots: "spots",
   minMedicSpots: "medic spots",
   minNewVolunteerSpots: "new volunteer spots",
   maxNewVolunteers: "new volunteer limit",
-  unregisterMinutes: "unregister deadline",
+  unregisterMinutes: "registration deadline",
   includesOrientation: "event type",
   type: "event type",
   open: "visibility",
@@ -395,6 +399,8 @@ function savedFields(
     startsAt:
       Math.floor(Date.parse(next.startsAt) / 60_000) !==
       Math.floor(old.startsAt / 60_000),
+    title: next.title !== undefined && next.title !== old.title,
+    endTime: next.endTime !== undefined && next.endTime !== old.endTime,
     meetingPoint: next.meetingPoint !== old.meetingPoint,
     meetingPointUrl: next.meetingPointUrl !== (old.meetingPointUrl ?? ""),
     spots: next.spots !== old.spots,
@@ -627,7 +633,7 @@ async function describe(
       };
     if (organizer.action === "role")
       return {
-        summary: `Making ${name} ${organizer.role === "organizer" ? "an organizer" : "a volunteer"}`,
+        summary: `Making ${name} ${organizer.role === "developer" ? "a developer" : organizer.role === "organizer" ? "an organizer" : "a volunteer"}`,
         area: "access",
         verb: "Make",
         targets,

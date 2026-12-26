@@ -18,6 +18,7 @@ export const directoryRoles = {
   volunteer: "Outreach Volunteer",
   medic: "Medic",
   organizer: "Organizer",
+  developer: "Developer",
 } as const;
 export type DirectoryRole = keyof typeof directoryRoles;
 
@@ -25,16 +26,21 @@ export type DirectoryRole = keyof typeof directoryRoles;
 export function directoryRoleKeys(kind: DirectoryKind): DirectoryRole[] {
   return kind === "applications"
     ? ["volunteer", "medic"]
-    : ["new", "volunteer", "medic", "organizer"];
+    : ["new", "volunteer", "medic", "organizer", "developer"];
 }
 
 export function directoryRole(
-  person: Pick<DirectoryPerson, "role" | "category" | "medicMark">,
+  person: Pick<
+    DirectoryPerson,
+    "role" | "developerLabel" | "category" | "medicMark"
+  >,
   kind: DirectoryKind,
 ): DirectoryRole {
   if (kind === "applications") return person.medicMark ? "medic" : "volunteer";
   return person.role === "organizer"
-    ? "organizer"
+    ? person.developerLabel
+      ? "developer"
+      : "organizer"
     : person.category === "new-volunteer"
       ? "new"
       : person.category === "medic"
@@ -109,6 +115,7 @@ export interface DirectoryPerson {
   name: string;
   searchName: string;
   role: "volunteer" | "organizer";
+  developerLabel?: number;
   category: AttendeeCategory;
   medicMark: number;
   status: ApplicationStatus;

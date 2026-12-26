@@ -33,10 +33,11 @@ requests. Edits use version checks to reject stale writes rather than overwrite
 another organizer's changes.
 
 Each event, recurring series, and series template stores `unregister_minutes`
-(0 to 10080, default 30). A volunteer's own cancellation succeeds only while
-`starts_at + unregister_minutes` is in the future, checked in the same `UPDATE`.
-Started events stay in the past list, where the unregister button remains until
-that time. Organizer roster removals are unaffected.
+(0 to 10080, default 30). `signupDeadline` closes a volunteer's own registering and
+unregistering that long after the start, capped at the event's end; organizers
+have until the end. The write rechecks it. An organizer registering after the
+volunteers' deadline is recorded in `added_by`. Organizer roster removals are
+unaffected.
 
 Recurring series generate their dates two months ahead, and volunteers can
 register for any of them.

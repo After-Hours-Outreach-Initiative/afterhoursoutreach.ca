@@ -1626,7 +1626,8 @@ test("existing capacity, approvals, sessions and standalone behavior remain enfo
 test("patrols allow past creation dates and standalone rescheduling without reopening history or registration", async () => {
   const data = {
     includesOrientation: false,
-    startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+    // A patrol that started an hour ago may still be running until midnight.
+    startsAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
     meetingPoint: "Past event",
     meetingPointUrl: "",
     spots: 2,
@@ -1651,7 +1652,10 @@ test("patrols allow past creation dates and standalone rescheduling without reop
     ...data,
     startsAt: new Date(Date.now() + 86_400_000).toISOString(),
   });
-  const [future] = await listEvents(db, organizer);
+  const future = (await listEvents(db, organizer)).find(
+    (event) => event.startsAt > Date.now(),
+  );
+  assert.ok(future);
   await saveEvent(db, organizer, data, future.id, future.updatedAt);
   assert.equal(
     (await findEvent(db, future.id)).startsAt,
