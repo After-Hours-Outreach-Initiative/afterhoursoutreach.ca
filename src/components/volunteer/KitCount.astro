@@ -6,24 +6,12 @@ import { kitsDistributed, maxKits } from "@/data/kit-counts";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 interface Props {
   event: EventRow;
-  started: boolean;
-  ended: boolean;
 }
-const { event, started, ended } = Astro.props;
+const { event } = Astro.props;
 const id = "kits-" + event.id;
 const start = event.kitsStart ?? null;
 const left = event.kitsLeft ?? null;
 const distributed = kitsDistributed({ kitsStart: start, kitsLeft: left });
-// Recorded early, then moved to a later date: keep both counts correctable.
-const showLeft = started || left !== null;
-const summary =
-  distributed !== null
-    ? `Naloxone kits: ${distributed} distributed`
-    : start !== null
-      ? `Naloxone kits: ${start} at start${ended ? ", left not recorded" : ""}`
-      : ended
-        ? "Naloxone kits: not recorded"
-        : "Record naloxone kits";
 ---
 
 <button
@@ -32,7 +20,19 @@ const summary =
   data-show-dialog={id}
   aria-haspopup="dialog"
 >
-  {summary}
+  <span>
+    {distributed !== null ? (
+      <>
+        Naloxone kits distributed: <strong>{distributed}</strong>
+      </>
+    ) : start !== null ? (
+      <>
+        Naloxone kits: <strong>{start}</strong> before patrol
+      </>
+    ) : (
+      "Record naloxone kits"
+    )}
+  </span>
   <PencilIcon class="volunteer-event-kits-icon" />
 </button>
 <dialog
@@ -56,7 +56,7 @@ const summary =
       <input type="hidden" name="previousStart" value={start ?? ""} />
       <input type="hidden" name="previousLeft" value={left ?? ""} />
       <label class="volunteer-field">
-        Kits at the start
+        Kits before patrol
         <input
           name="start"
           type="number"
@@ -67,26 +67,26 @@ const summary =
           value={start ?? ""}
         />
       </label>
-      {showLeft && (
-        <>
-          <label class="volunteer-field">
-            Kits left after patrol
-            <input
-              name="left"
-              type="number"
-              inputmode="numeric"
-              min="0"
-              max={maxKits}
-              step="1"
-              value={left ?? ""}
-            />
-          </label>
-          <p aria-live="polite">
-            Kits distributed:{" "}
-            <strong data-kits-distributed>{distributed ?? "–"}</strong>
-          </p>
-        </>
-      )}
+      <label class="volunteer-field">
+        Kits after patrol
+        <input
+          name="left"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max={maxKits}
+          step="1"
+          value={left ?? ""}
+        />
+      </label>
+      <p
+        class="empty:hidden"
+        aria-live="polite"
+        data-kits-distributed
+        set:text={
+          distributed === null ? "" : `Kits distributed: ${distributed}`
+        }
+      />
       <p data-form-message role="status" hidden></p>
     </form>
   </div>

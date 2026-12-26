@@ -999,9 +999,9 @@ onPageLoad((page) => {
     };
     const error = kitCountError(counts);
     left.setCustomValidity(error);
-    element.querySelector("[data-kits-distributed]")!.textContent = error
-      ? "–"
-      : String(kitsDistributed(counts) ?? "–");
+    const distributed = error ? null : kitsDistributed(counts);
+    element.querySelector("[data-kits-distributed]")!.textContent =
+      distributed === null ? "" : `Kits distributed: ${distributed}`;
   });
 
   form("[data-live-signup]", "/api/v1/events/action", (v) => ({

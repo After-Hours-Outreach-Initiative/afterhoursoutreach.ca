@@ -4755,9 +4755,6 @@ test("kit counts take the start and what is left, protect corrections and stay w
   await assert.rejects(recordKits(env.DB, volunteer, id, counts(20), none), {
     status: 403,
   });
-  await assert.rejects(recordKits(env.DB, actor, id, counts(20, 14), none), {
-    status: 409,
-  });
   await recordKits(env.DB, actor, id, counts(20), none);
   assert.deepEqual(await read(), counts(20));
 

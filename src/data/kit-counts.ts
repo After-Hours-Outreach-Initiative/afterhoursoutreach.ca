@@ -20,8 +20,8 @@ export function kitsDistributed({ kitsStart, kitsLeft }: KitCounts) {
 
 export function kitCountError({ kitsStart, kitsLeft }: KitCounts) {
   if (kitsLeft === null) return "";
-  if (kitsStart === null) return "Enter the kits at the start first.";
+  if (kitsStart === null) return "Enter the kits before patrol too.";
   if (kitsLeft > kitsStart)
-    return "Kits left can’t be more than the kits at the start.";
+    return "Kits after patrol can’t be more than before.";
   return "";
 }

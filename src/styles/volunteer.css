@@ -2574,6 +2574,9 @@ body:has(
   color: #fff;
   text-decoration: underline;
 }
+.volunteer-event-kits strong {
+  color: #fff;
+}
 .volunteer-event-kits-icon {
   flex-shrink: 0;
 }

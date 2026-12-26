@@ -207,9 +207,7 @@ const blocked =
       {organizer &&
         !preview &&
         !event.cancelledAt &&
-        kitCountsOpen(event.startsAt, now) && (
-          <KitCount event={event} started={!future} ended={endsAt <= now} />
-        )}
+        kitCountsOpen(event.startsAt, now) && <KitCount event={event} />}
       {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&

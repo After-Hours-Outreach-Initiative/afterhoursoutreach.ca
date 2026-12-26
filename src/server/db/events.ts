@@ -716,12 +716,6 @@ export async function recordKits(
       409,
       "Record kits from 12 hours before the patrol starts.",
     );
-  if (
-    counts.kitsLeft !== null &&
-    counts.kitsLeft !== previous.kitsLeft &&
-    event.startsAt > Date.now()
-  )
-    throw new RequestError(409, "Record kits left once the patrol starts.");
   const fields = [
     ...(counts.kitsStart !== previous.kitsStart ? ["kitsStart"] : []),
     ...(counts.kitsLeft !== previous.kitsLeft ? ["kitsLeft"] : []),
