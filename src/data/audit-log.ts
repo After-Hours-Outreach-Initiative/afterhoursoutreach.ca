@@ -153,6 +153,13 @@ export const auditActions: AuditAction[] = [
   ),
   entry("event", "cancelled", "Cancelled event", "remove", "cancelled"),
   entry("event", "restored", "Restored event", "create", "restored"),
+  entry(
+    "event",
+    "kits_recorded",
+    "Recorded naloxone kits",
+    "update",
+    "recorded naloxone kits for",
+  ),
   entry("event", "deleted", "Removed event", "remove", "removed"),
   entry(
     "event",
@@ -312,6 +319,8 @@ const fieldLabels: Record<string, string> = {
   seriesTemplate: "Series details",
   seriesId: "Recurring event",
   occurrenceDate: "Patrol date",
+  kitsStart: "Naloxone kits before",
+  kitsLeft: "Naloxone kits after",
 };
 
 function humanize(value: string) {

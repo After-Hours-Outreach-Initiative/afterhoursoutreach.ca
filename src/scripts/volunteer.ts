@@ -1,6 +1,7 @@
 import { readPatrolActivity } from "./patrol-activity";
 import { updateLocalUrl } from "./local-history";
 import { vancouverInstant } from "../data/event-time";
+import { kitCountError, kitsDistributed } from "../data/kit-counts";
 import { savedFormValues, trackUnsavedChanges } from "./unsaved-changes";
 import { chooseSeriesScope, type SaveScope } from "./series-scope-prompt";
 import {
@@ -985,6 +986,37 @@ onPageLoad((page) => {
       root.querySelector<HTMLButtonElement>("[data-bulk-select-mode]")?.focus();
     },
   );
+
+  const kits = (v: FormData, name: string) =>
+    str(v, name) === "" ? null : Number(str(v, name));
+  form("[data-record-kits]", "/api/v1/events/action", (v) => ({
+    action: "record-kits",
+    id: str(v, "id"),
+    start: kits(v, "start"),
+    left: kits(v, "left"),
+    previousStart: kits(v, "previousStart"),
+    previousLeft: kits(v, "previousLeft"),
+  }));
+  page.onDocument("input", (event) => {
+    const element =
+      event.target instanceof HTMLInputElement &&
+      event.target.closest<HTMLFormElement>("[data-record-kits]");
+    if (!element) return;
+    const left = element.elements.namedItem("left");
+    if (!(left instanceof HTMLInputElement)) return;
+    const values = new FormData(element);
+    const counts = {
+      kitsStart: kits(values, "start"),
+      kitsLeft: kits(values, "left"),
+    };
+    const error = kitCountError(counts);
+    left.setCustomValidity(error);
+    const distributed = error ? null : kitsDistributed(counts);
+    element.querySelector("[data-kits-distributed]")!.textContent =
+      distributed === null
+        ? ""
+        : `# of naloxone kits distributed: ${distributed}`;
+  });
 
   form("[data-live-signup]", "/api/v1/events/action", (v) => ({
     action: str(v, "action"),

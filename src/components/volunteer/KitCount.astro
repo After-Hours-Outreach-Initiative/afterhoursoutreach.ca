@@ -1,0 +1,108 @@
+---
+import DialogHeader from "@/components/DialogHeader.astro";
+import type { EventRow } from "@/server/db/events";
+import { formatEventDate } from "@/data/event-time";
+import { kitsDistributed, maxKits } from "@/data/kit-counts";
+import PencilIcon from "@/components/icons/PencilIcon.astro";
+interface Props {
+  event: EventRow;
+}
+const { event } = Astro.props;
+const id = "kits-" + event.id;
+const start = event.kitsStart ?? null;
+const left = event.kitsLeft ?? null;
+const distributed = kitsDistributed({ kitsStart: start, kitsLeft: left });
+---
+
+<button
+  type="button"
+  class="volunteer-event-kits"
+  data-show-dialog={id}
+  aria-haspopup="dialog"
+>
+  <span>
+    {distributed !== null ? (
+      <>
+        Naloxone kits distributed: <strong>{distributed}</strong>
+      </>
+    ) : start !== null ? (
+      <>
+        Naloxone kits: <strong>{start}</strong> before
+      </>
+    ) : (
+      "Record naloxone kits"
+    )}
+  </span>
+  <PencilIcon class="volunteer-event-kits-icon" />
+</button>
+<dialog
+  class="dialog-pop dialog-frame volunteer-dialog"
+  id={id}
+  aria-labelledby={id + "-heading"}
+>
+  <DialogHeader id={id + "-heading"} title="Naloxone kits" />
+  <div class="dialog-body">
+    <p class="mb-4">
+      {formatEventDate(event.startsAt)} · {event.meetingPoint}
+    </p>
+    <form
+      class="volunteer-form"
+      id={id + "-form"}
+      data-record-kits
+      action="/api/v1/events/action"
+      method="post"
+    >
+      <input type="hidden" name="id" value={event.id} />
+      <input type="hidden" name="previousStart" value={start ?? ""} />
+      <input type="hidden" name="previousLeft" value={left ?? ""} />
+      <label class="volunteer-field">
+        # of naloxone kits before
+        <input
+          name="start"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max={maxKits}
+          step="1"
+          value={start ?? ""}
+        />
+      </label>
+      <label class="volunteer-field">
+        # of naloxone kits after
+        <input
+          name="left"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max={maxKits}
+          step="1"
+          value={left ?? ""}
+        />
+      </label>
+      <p
+        class="empty:hidden"
+        aria-live="polite"
+        data-kits-distributed
+        set:text={
+          distributed === null
+            ? ""
+            : `# of naloxone kits distributed: ${distributed}`
+        }
+      />
+      <p data-form-message role="status" hidden></p>
+    </form>
+  </div>
+  <div class="dialog-footer">
+    <button type="button" class="btn btn-quiet" data-dismiss-dialog>
+      Cancel
+    </button>
+    <button
+      type="submit"
+      class="btn btn-primary"
+      form={id + "-form"}
+      data-loading-label="Saving…"
+    >
+      Save
+    </button>
+  </div>
+</dialog>

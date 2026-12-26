@@ -16,7 +16,9 @@ import {
   vancouverInput,
 } from "@/data/event-time";
 import { signupDeadline } from "@/data/event-unregistration";
+import { kitCountsOpen } from "@/data/kit-counts";
 import PatrolActivity from "../PatrolActivity.astro";
+import KitCount from "./KitCount.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 import RestoreIcon from "@/components/icons/RestoreIcon.astro";
@@ -200,6 +202,10 @@ const blocked =
           `${Math.max(0, event.spots - event.confirmed)} of ${event.spots} spots remaining`
         )}
       </p>
+      {organizer &&
+        !preview &&
+        !event.cancelledAt &&
+        kitCountsOpen(event.startsAt, now) && <KitCount event={event} />}
       {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&

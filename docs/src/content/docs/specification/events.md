@@ -39,6 +39,11 @@ is sooner. After that, a registered volunteer's **Unregister** button stays grey
 out until the event ends. Organizers can register and unregister themselves until it ends. Volunteers can
 see who else is registered until then too.
 
+From 12 hours before a patrol, organizers can record the naloxone kits before and
+after it in one form on its card, the same at any time. Once both are in, the card
+shows the difference as the kits distributed. Either count can be corrected later.
+Volunteers don't see these counts.
+
 Event cards update when events or application approval change. Updates preserve
 filters, focus, and unsaved editor drafts.
 
