@@ -648,3 +648,38 @@ test("an approval keeps its welcome message until it runs, and a second approval
     statusError(409),
   );
 });
+
+test("a waiting addition is refused at once when it cannot fit, and blocks no other change", async () => {
+  const actor = await organizer();
+  const volunteer = await organizer("waiting-account");
+  const other = await organizer("other-account");
+  await patrol(actor, "roster", 3, 1);
+  const manual = { name: "Walk-in", medic: false, newVolunteer: false };
+  const add = (volunteers: unknown[]) =>
+    eventActionSchema.parse({
+      action: "add-volunteers",
+      id: "roster",
+      volunteers,
+      notify: true,
+    });
+  const schedule = (volunteers: unknown[]) =>
+    schedulePendingAction(bindings, actor, "events", add(volunteers));
+  // Already registered, then one more than the two free places.
+  await assert.rejects(schedule([{ userId: actor.id }]), statusError(409));
+  await assert.rejects(
+    schedule([{ userId: volunteer.id }, manual, manual]),
+    statusError(409),
+  );
+  const first = await schedule([{ userId: volunteer.id }]);
+  assert.ok(first);
+  await assertUnlocked(env.DB, "events", add([manual]));
+  await assertUnlocked(env.DB, "events", save("roster", 3));
+  const second = await schedule([{ userId: other.id }]);
+  assert.ok(second);
+  for (const { action } of [first, second])
+    assert.equal(
+      (await runPendingAction(bindings, action.id, actor))?.status,
+      "done",
+    );
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 2);
+});

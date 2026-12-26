@@ -119,7 +119,6 @@ function lockedTargets(endpoint: Endpoint, input: Input): string[] {
     return "userId" in input ? [`user:${input.userId}`] : [];
   const event = input as EventActionInput;
   switch (event.action) {
-    case "add-volunteers":
     case "save":
     case "cancel-event":
     case "delete-event":
@@ -677,6 +676,8 @@ async function describe(
   const event = input as EventActionInput;
   switch (event.action) {
     case "add-volunteers": {
+      // Show the change on the event without blocking its other changes.
+      targets.push({ target: `event:${event.id}`, locked: false });
       const target = (await findEvents(db, [event.id])).get(event.id);
       const count = event.volunteers.length;
       const inline =
