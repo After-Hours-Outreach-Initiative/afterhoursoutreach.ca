@@ -2559,6 +2559,24 @@ body:has(
   flex-shrink: 0;
   align-self: center;
 }
+/* Reads as another line of the card's details, and opens the counts. */
+.volunteer-event-kits {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375em;
+  padding: 0.25rem 0;
+  color: #a1a1aa;
+  line-height: 1.5;
+  text-align: start;
+  cursor: pointer;
+}
+.volunteer-event-kits:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.volunteer-event-kits-icon {
+  flex-shrink: 0;
+}
 .volunteer-event-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

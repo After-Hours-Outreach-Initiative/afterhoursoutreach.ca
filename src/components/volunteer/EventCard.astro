@@ -204,6 +204,12 @@ const blocked =
           `${Math.max(0, event.spots - event.confirmed)} of ${event.spots} spots remaining`
         )}
       </p>
+      {organizer &&
+        !preview &&
+        !event.cancelledAt &&
+        kitCountsOpen(event.startsAt, now) && (
+          <KitCount event={event} started={!future} ended={endsAt <= now} />
+        )}
       {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&
@@ -296,12 +302,6 @@ const blocked =
   {!organizer && endsAt > now && publicRoster.length > 0 && (
     <PublicEventRoster event={event} roster={publicRoster} />
   )}
-  {organizer &&
-    !preview &&
-    !event.cancelledAt &&
-    kitCountsOpen(event.startsAt, now) && (
-      <KitCount event={event} started={!future} />
-    )}
   {organizer && roster.length > 0 && (
     <EventRoster
       event={event}
