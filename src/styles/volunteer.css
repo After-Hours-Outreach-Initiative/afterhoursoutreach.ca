@@ -1367,6 +1367,20 @@ body:has(
   line-height: 1.6;
   color: #a1a1aa;
 }
+/* Native calendars can emit provisional dates when navigating months.
+   Keep the dialog still until the picker closes and its date is committed. */
+.volunteer-portal
+  [data-date-input]:has([data-native-date]:open)
+  p.volunteer-date-warning {
+  display: none;
+}
+@supports not selector(input:open) {
+  .volunteer-portal
+    [data-date-input]:has([data-native-date]:focus)
+    p.volunteer-date-warning {
+    display: none;
+  }
+}
 .volunteer-portal p.volunteer-date-warning {
   display: flex;
   align-items: flex-start;

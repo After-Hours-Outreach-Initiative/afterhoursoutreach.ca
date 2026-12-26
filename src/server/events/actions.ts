@@ -93,6 +93,7 @@ export const eventActionSchema = z.discriminatedUnion("action", [
     action: z.literal("add-volunteers"),
     id,
     volunteers: addVolunteersSchema,
+    notify: z.boolean().default(false),
   }),
   z.strictObject({
     action: z.literal("manage-signup"),
@@ -232,7 +233,13 @@ export async function runEventAction(
       });
       break;
     case "add-volunteers":
-      result = await addEventVolunteers(db, actor, input.id, input.volunteers);
+      result = await addEventVolunteers(
+        db,
+        actor,
+        input.id,
+        input.volunteers,
+        input.notify,
+      );
       break;
     case "retry-notifications":
       requireOrganizer(actor);
