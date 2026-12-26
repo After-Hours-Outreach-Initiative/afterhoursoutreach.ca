@@ -1710,7 +1710,38 @@ test("legacy combined training round-trips through an unrelated profile edit wit
   assert.deepEqual((await loadProfile(bindings.DB, id))?.training, []);
 });
 
-test("certification expiry is required only for Medic", () => {
+test("Other requires a description and accepts only blank or valid expiry dates", () => {
+  const other = {
+    ...answers,
+    teams: ["outreach", "medic"],
+    certifications: ["other"],
+    experience: "Community first aid",
+  };
+  for (const certificationExpiry of [undefined, "", "2029-04-12"])
+    assert.ok(
+      profileSchema.safeParse({ ...other, certificationExpiry }).success,
+    );
+  assert.equal(
+    profileSchema.safeParse({ ...other, experience: "  " }).success,
+    false,
+  );
+  assert.equal(
+    profileSchema.safeParse({ ...other, certificationExpiry: "2029-02-30" })
+      .success,
+    false,
+  );
+  for (const { value } of certificationOptions)
+    assert.equal(
+      profileSchema.safeParse({
+        ...other,
+        certifications: [value],
+        certificationExpiry: "",
+      }).success,
+      value === "other",
+    );
+});
+
+test("named certifications require an expiry date for Medic", () => {
   for (const teams of [
     ["outreach"],
     ["outreach", "medic"],
