@@ -11,6 +11,7 @@ import {
 } from "../src/server/db/events";
 import { eventActionSchema } from "../src/server/events/actions";
 import { RequestError } from "../src/server/http";
+import { organizerActionSchema } from "../src/server/organizer-actions";
 import {
   assertUnlocked,
   listPendingActions,
@@ -606,4 +607,44 @@ test("organizer additions wait for undo and email only newly booked accounts", a
   assert.equal(await schedule({ ...data, id: "history" }), null);
   await addEventVolunteers(env.DB, actor, "history", data.volunteers, true);
   assert.equal(await count("SELECT count(*) n FROM event_notification"), 1);
+});
+
+test("an approval keeps its welcome message until it runs, and a second approval with one is out of date", async () => {
+  const actor = await organizer();
+  await organizer("applicant");
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved = 0, patrol_approved = 0, approved_by = NULL, approved_at = NULL WHERE user_id = 'applicant'",
+  ).run();
+  await env.DB.prepare(
+    "UPDATE user SET role = 'volunteer' WHERE id = 'applicant'",
+  ).run();
+  const approval = organizerActionSchema.parse({
+    action: "status",
+    userId: "applicant",
+    version: 0,
+    active: true,
+    applicationApproved: true,
+    patrolApproved: false,
+    notify: true,
+    approvalMessage: "Welcome aboard!",
+  });
+  const pending = await schedulePendingAction(
+    bindings,
+    actor,
+    "organizer",
+    approval,
+  );
+  assert.ok(pending);
+  assert.ok(!JSON.stringify(pending).includes("Welcome aboard!"));
+  await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(
+    await count(
+      "SELECT count(*) AS n FROM event_notification WHERE user_id = 'applicant' AND body LIKE '%Welcome aboard!%'",
+    ),
+    1,
+  );
+  await assert.rejects(
+    schedulePendingAction(bindings, actor, "organizer", approval),
+    statusError(409),
+  );
 });

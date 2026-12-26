@@ -427,6 +427,7 @@ export const statusSchema = z.strictObject({
   version: z.number().int().nonnegative(),
   active: z.boolean(),
   applicationApproved: z.boolean().optional(),
+  approvalMessage: z.string().trim().max(2000).optional(),
   // Accept older open organizer forms; new clients use applicationApproved.
   registrationApproved: z.boolean().optional(),
   patrolApproved: z.boolean(),
@@ -475,6 +476,18 @@ export async function setVolunteerStatus(
     parsed.data.applicationApproved ??
     parsed.data.registrationApproved ??
     Boolean(old.applicationApproved);
+  const approvalMessage = parsed.data.approvalMessage;
+  // Another organizer approved first, so this form is out of date.
+  if (approvalMessage && applicationApproved && old.applicationApproved)
+    throw new RequestError(
+      409,
+      "This volunteer's status changed. Reload before saving.",
+    );
+  if (approvalMessage && (!applicationApproved || !notify))
+    throw new RequestError(
+      400,
+      "A welcome message requires an application approval email.",
+    );
   if (applicationApproved && !old.applicationApproved) {
     const blocked = await db
       .prepare(
@@ -518,6 +531,7 @@ export async function setVolunteerStatus(
     fields,
     actor.name,
     reason,
+    approvalMessage,
   );
   const notice =
     staffNotice && applicationApproved && !old.applicationApproved
