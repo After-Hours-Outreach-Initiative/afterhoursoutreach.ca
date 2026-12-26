@@ -67,16 +67,16 @@ const roles = [
             aria-describedby={`${id}-search-help`}
             maxlength="100"
             autocomplete="off"
-            placeholder="Search by name"
+            placeholder="Search or type a new name"
             data-attendee-search
           />
           <SearchClearButton />
         </label>
-        <span id={`${id}-search-help`} class="sr-only"
-          >Search for a volunteer or type a name to add manually. Use arrow
-          keys or Tab to choose a result, Enter to add it to the list, and
-          Escape to close suggestions.</span
-        >
+        <span id={`${id}-search-help`} class="sr-only">
+          Search for a volunteer or type a name to add manually. Use arrow keys
+          or Tab to choose a result, Enter to add it to the list, and Escape to
+          close suggestions.
+        </span>
         <ul
           id={`${id}-suggestions`}
           class="event-roster-list attendee-suggestions"
@@ -101,8 +101,7 @@ const roles = [
         aria-label="Volunteers to add"
         data-attendee-staged
         hidden
-      >
-      </ul>
+      ></ul>
       <span class="sr-only" role="status" data-staged-message></span>
       {roles.map(({ medic, newVolunteer }) => (
         <template
@@ -296,10 +295,6 @@ const roles = [
   .attendee-suggestions :global([aria-selected="true"]) {
     background: #213653;
     box-shadow: inset 3px 0 var(--color-blue);
-  }
-  .attendee-suggestions :global([data-manual-option]) {
-    overflow-wrap: anywhere;
-    color: #bfdbfe;
   }
   .attendee-form :global(.attendee-manual-fields) {
     display: grid;

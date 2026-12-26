@@ -249,15 +249,32 @@ class AddAttendee extends HTMLElement {
     const option = document.createElement("li");
     option.className = "event-roster-row";
     option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
     option.dataset.manualOption = "";
     option.dataset.candidateIndex = String(this.candidates.length);
     option.id = `${this.search.id}-option-manual`;
-    option.textContent = `Manually add “${this.search.value.trim()}”`;
+    // Same row as the other results, with the avatar this person starts with.
+    const person = this.person({
+      name: "",
+      category: manualAttendeeCategory(false, false),
+      medicMark: 0,
+    });
+    person
+      .querySelector(".attendee-avatar")!
+      .setAttribute("aria-hidden", "true");
+    person.querySelector(".compact-person-name")!.textContent =
+      `Manually add “${this.search.value.trim()}”`;
+    const details = document.createElement("div");
+    details.className = "event-roster-details";
+    details.appendChild(person);
+    option.appendChild(details);
     this.suggestions.appendChild(option);
     this.suggestions.hidden = false;
     this.search.setAttribute("aria-expanded", "true");
-    this.selected = 0;
-    this.selectOption();
+    // Only a real match starts highlighted, so Enter never adds a typed name
+    // the organizer hasn't chosen.
+    this.selected = this.candidates.length ? 0 : -1;
+    if (this.candidates.length) this.selectOption();
   }
 
   private selectOption() {

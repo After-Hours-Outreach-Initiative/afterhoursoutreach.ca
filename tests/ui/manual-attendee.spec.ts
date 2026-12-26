@@ -85,7 +85,10 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect(form).toHaveAccessibleName("Add volunteers");
   await expect(form).toBeFocused();
   await expect(search).not.toBeFocused();
-  await expect(search).toHaveAttribute("placeholder", "Search by name");
+  await expect(search).toHaveAttribute(
+    "placeholder",
+    "Search or type a new name",
+  );
   await expect(form.locator(".volunteer-search-icon")).toBeVisible();
   await expect(form.locator('label[for$="-search"] > span')).toHaveClass(
     "sr-only",
@@ -156,6 +159,13 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect(options).toHaveCount(1);
   await search.fill("Avery Example");
   await expect(addManual).toHaveText("Manually add “Avery Example”");
+  await expect(addManual.locator(".attendee-avatar")).toBeVisible();
+  // Without a match, Enter adds nothing until the option is chosen.
+  await expect(addManual).toHaveAttribute("aria-selected", "false");
+  await search.press("Enter");
+  await expect(addManual).toBeVisible();
+  await search.press("ArrowDown");
+  await expect(addManual).toHaveAttribute("aria-selected", "true");
   await search.press("Enter");
   const name = staged
     .getByRole("textbox", { name: "Name", exact: true })
@@ -196,7 +206,6 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
     staged.locator('[data-avatar-decoration="medic-cross"]'),
   ).toHaveCount(1);
   await search.fill("Discard me");
-  await search.fill("Temporary");
   await addManual.click();
   await staged
     .getByRole("button", { name: "Remove Discard me from list" })
@@ -205,6 +214,7 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect(
     staged.getByRole("button", { name: "Remove Avery Example from list" }),
   ).toBeFocused();
+  await search.fill("Temporary");
   await addManual.click();
   await staged
     .getByRole("textbox", { name: "Name", exact: true })
