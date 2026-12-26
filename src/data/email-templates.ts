@@ -543,7 +543,7 @@ export function applicationReminderEmail(
   }).format(new Date(`${step.finishBy}T00:00:00Z`));
   return emailContent(
     "Finish your volunteer application",
-    `You started an application to volunteer with After Hours Outreach. Your answers are saved, so you can pick up where you left off.\n\nIf you don't make any changes by ${day}, we'll delete your unfinished answers to protect your privacy. You can always start again.`,
+    `You started an application to volunteer with After Hours Outreach. Your answers are saved, so you can pick up where you left off.\n\nIf you don't finish or update your application by ${day}, we'll delete your unfinished answers to protect your privacy. You can always start again.`,
     action("/apply"),
   );
 }
