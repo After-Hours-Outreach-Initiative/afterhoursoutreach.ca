@@ -1,0 +1,114 @@
+---
+import DialogHeader from "@/components/DialogHeader.astro";
+import type { EventRow } from "@/server/db/events";
+import { formatEventDate } from "@/data/event-time";
+import { kitsDistributed, maxKits } from "@/data/kit-counts";
+interface Props {
+  event: EventRow;
+  started: boolean;
+}
+const { event, started } = Astro.props;
+const id = "kits-" + event.id;
+const start = event.kitsStart ?? null;
+const left = event.kitsLeft ?? null;
+const distributed = kitsDistributed({ kitsStart: start, kitsLeft: left });
+// Recorded early, then moved to a later date: keep both counts correctable.
+const showLeft = started || left !== null;
+---
+
+<div class="mt-3 flex flex-wrap items-center gap-3">
+  <span>
+    {distributed !== null ? (
+      <>
+        Naloxone kits distributed <strong>{distributed}</strong> · {start} at
+        start, {left} left
+      </>
+    ) : (
+      <>
+        Naloxone kits at start <strong>{start ?? "Not recorded"}</strong>
+        {start !== null && started && " · Kits left not recorded"}
+      </>
+    )}
+  </span>
+  <button
+    type="button"
+    class="btn btn-quiet"
+    data-show-dialog={id}
+    aria-haspopup="dialog"
+  >
+    {start === null
+      ? "Record kits"
+      : distributed === null && started
+        ? "Record kits left"
+        : "Edit kits"}
+  </button>
+</div>
+<dialog
+  class="dialog-pop dialog-frame volunteer-dialog"
+  id={id}
+  aria-labelledby={id + "-heading"}
+>
+  <DialogHeader id={id + "-heading"} title="Naloxone kits" />
+  <div class="dialog-body">
+    <p class="mb-4">
+      {formatEventDate(event.startsAt)} · {event.meetingPoint}
+    </p>
+    <form
+      class="volunteer-form"
+      id={id + "-form"}
+      data-record-kits
+      action="/api/v1/events/action"
+      method="post"
+    >
+      <input type="hidden" name="id" value={event.id} />
+      <input type="hidden" name="previousStart" value={start ?? ""} />
+      <input type="hidden" name="previousLeft" value={left ?? ""} />
+      <label class="volunteer-field">
+        Kits at the start
+        <input
+          name="start"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max={maxKits}
+          step="1"
+          value={start ?? ""}
+        />
+      </label>
+      {showLeft && (
+        <>
+          <label class="volunteer-field">
+            Kits left after patrol
+            <input
+              name="left"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max={maxKits}
+              step="1"
+              value={left ?? ""}
+            />
+          </label>
+          <p aria-live="polite">
+            Kits distributed:{" "}
+            <strong data-kits-distributed>{distributed ?? "–"}</strong>
+          </p>
+        </>
+      )}
+      <p data-form-message role="status" hidden></p>
+    </form>
+  </div>
+  <div class="dialog-footer">
+    <button type="button" class="btn btn-quiet" data-dismiss-dialog>
+      Cancel
+    </button>
+    <button
+      type="submit"
+      class="btn btn-primary"
+      form={id + "-form"}
+      data-loading-label="Saving…"
+    >
+      Save
+    </button>
+  </div>
+</dialog>

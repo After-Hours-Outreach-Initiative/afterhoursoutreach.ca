@@ -16,7 +16,9 @@ import {
   vancouverInput,
 } from "@/data/event-time";
 import { signupDeadline } from "@/data/event-unregistration";
+import { kitCountsOpen } from "@/data/kit-counts";
 import PatrolActivity from "../PatrolActivity.astro";
+import KitCount from "./KitCount.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 import RestoreIcon from "@/components/icons/RestoreIcon.astro";
@@ -294,6 +296,12 @@ const blocked =
   {!organizer && endsAt > now && publicRoster.length > 0 && (
     <PublicEventRoster event={event} roster={publicRoster} />
   )}
+  {organizer &&
+    !preview &&
+    !event.cancelledAt &&
+    kitCountsOpen(event.startsAt, now) && (
+      <KitCount event={event} started={!future} />
+    )}
   {organizer && roster.length > 0 && (
     <EventRoster
       event={event}

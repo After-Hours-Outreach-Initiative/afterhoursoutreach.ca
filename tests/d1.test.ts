@@ -12,6 +12,7 @@ import { createDatabase } from "../src/server/db";
 import { event } from "../src/server/db/schema";
 import {
   changeSignup,
+  recordKits,
   readPatrolChanges,
   patrolActivity,
   addManualSignup,
@@ -4713,4 +4714,83 @@ test("each organizer reads only the displayed changes for the selected patrol", 
   );
   await readPatrolChanges(env.DB, organizer, "next", [cancel.operation]);
   assert.deepEqual(await get("next"), []);
+});
+
+test("kit counts take the start and what is left, protect corrections and stay with organizers", async () => {
+  const actor = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("kit-volunteer", "volunteer");
+  const id = "kit-patrol";
+  const hour = 3600000;
+  const none = { kitsStart: null, kitsLeft: null };
+  const counts = (
+    kitsStart: number | null,
+    kitsLeft: number | null = null,
+  ) => ({
+    kitsStart,
+    kitsLeft,
+  });
+  const moveTo = (startsAt: number) =>
+    env.DB.prepare("UPDATE event SET starts_at=? WHERE id=?")
+      .bind(startsAt, id)
+      .run();
+  const read = async () => {
+    const rows = [
+      ...(await listEvents(env.DB, actor, undefined, "manage-upcoming")),
+      ...(await listEvents(env.DB, actor, undefined, "manage-past")),
+    ];
+    const row = rows.find((event) => event.id === id)!;
+    return counts(row.kitsStart ?? null, row.kitsLeft);
+  };
+  await env.DB.prepare(
+    "INSERT INTO event(id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at) VALUES(?,'patrol',?,'Point',8,?,0,0)",
+  )
+    .bind(id, Date.now() + 24 * hour, actor.id)
+    .run();
+
+  // Too early, then packing on the day: the start count only.
+  await assert.rejects(recordKits(env.DB, actor, id, counts(20), none), {
+    status: 409,
+  });
+  await moveTo(Date.now() + 2 * hour);
+  await assert.rejects(recordKits(env.DB, volunteer, id, counts(20), none), {
+    status: 403,
+  });
+  await assert.rejects(recordKits(env.DB, actor, id, counts(20, 14), none), {
+    status: 409,
+  });
+  await recordKits(env.DB, actor, id, counts(20), none);
+  assert.deepEqual(await read(), counts(20));
+
+  // After the patrol.
+  await moveTo(Date.now() - 48 * hour);
+  for (const invalid of [counts(20, 21), counts(null, 5)])
+    await assert.rejects(recordKits(env.DB, actor, id, invalid, counts(20)), {
+      status: 400,
+    });
+  await recordKits(env.DB, actor, id, counts(20, 20), counts(20));
+  assert.deepEqual(await read(), counts(20, 20));
+  await assert.rejects(
+    recordKits(env.DB, actor, id, counts(20, 7), counts(20)),
+    { status: 409 },
+  );
+  await recordKits(env.DB, actor, id, counts(22, 14), counts(20, 20));
+  await recordKits(env.DB, actor, id, counts(22, 14), counts(22, 14));
+  const audit = await env.DB.prepare(
+    "SELECT changed_fields FROM event_audit WHERE event_id=? AND action='kits_recorded' ORDER BY rowid",
+  )
+    .bind(id)
+    .all<{ changed_fields: string }>();
+  assert.deepEqual(
+    audit.results.map((row) => JSON.parse(row.changed_fields)),
+    [["kitsStart"], ["kitsLeft"], ["kitsStart", "kitsLeft"]],
+  );
+  const seen = (await listEvents(env.DB, volunteer, undefined, "past")).find(
+    (row) => row.id === id,
+  )!;
+  assert.equal(seen.kitsStart, undefined);
+  assert.equal(seen.kitsLeft, undefined);
+
+  // A count put on the wrong patrol can be taken off again.
+  await recordKits(env.DB, actor, id, none, counts(22, 14));
+  assert.deepEqual(await read(), none);
 });

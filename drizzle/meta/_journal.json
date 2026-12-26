@@ -330,6 +330,13 @@
       "when": 1798185644929,
       "tag": "0046_patrol_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1798272797898,
+      "tag": "0047_patrol_kit_counts",
+      "breakpoints": true
     }
   ]
 }

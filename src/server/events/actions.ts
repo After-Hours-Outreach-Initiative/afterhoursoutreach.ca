@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { requireOrganizer, type Actor } from "@/server/db/access";
+import { maxKits } from "@/data/kit-counts";
 import { RequestError } from "@/server/http";
 import {
+  recordKits,
   saveEvent,
   bulkSaveEvents,
   bulkEventSchema,
@@ -25,8 +27,17 @@ import {
 
 const id = z.string().min(1).max(200);
 const reason = z.string().trim().max(1000).default("");
+const kitCount = z.int().min(0).max(maxKits).nullable();
 const seriesScope = z.enum(["future", "all"]).default("future");
 export const eventActionSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("record-kits"),
+    id,
+    start: kitCount,
+    left: kitCount,
+    previousStart: kitCount,
+    previousLeft: kitCount,
+  }),
   bulkEventSchema.extend({
     action: z.literal("bulk-save"),
     notify: z.boolean().default(false),
@@ -111,6 +122,15 @@ export async function runEventAction(
 ) {
   let result: { operation?: string; message: string; id?: string };
   switch (input.action) {
+    case "record-kits":
+      result = await recordKits(
+        db,
+        actor,
+        input.id,
+        { kitsStart: input.start, kitsLeft: input.left },
+        { kitsStart: input.previousStart, kitsLeft: input.previousLeft },
+      );
+      break;
     case "bulk-save":
       result = await bulkSaveEvents(
         db,

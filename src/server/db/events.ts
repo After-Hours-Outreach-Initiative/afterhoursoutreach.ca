@@ -8,6 +8,11 @@ import {
   type EmailContent,
 } from "../../data/email-templates";
 import { emailsEventChange } from "../../data/event-change-emails";
+import {
+  kitCountError,
+  kitCountsOpen,
+  type KitCounts,
+} from "../../data/kit-counts";
 import type { AttendeeCategory } from "../../data/event-roster";
 import type { Actor } from "./access";
 import {
@@ -156,6 +161,9 @@ export const bulkEventSchema = z.strictObject({
     ),
 });
 export interface EventRow extends EventLimits {
+  /** Organizer views only. */
+  kitsStart?: number | null;
+  kitsLeft?: number | null;
   endTime?: string;
   title?: string;
   id: string;
@@ -581,7 +589,7 @@ export async function listEvents(
     ${organizer ? `(${futureSignups(true)})` : "0"} AS futureConfirmed,
     ${
       organizer
-        ? `(SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
+        ? `e.kits_start AS kitsStart, e.kits_left AS kitsLeft, (SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
           WHERE a.event_id=e.id AND inbox.organizer_id=?) AS unreadChanges,`
         : ""
     }
@@ -690,6 +698,64 @@ function eventAudit(
       Date.now(),
     );
 }
+export async function recordKits(
+  db: Env["DB"],
+  actor: Actor,
+  id: string,
+  counts: KitCounts,
+  previous: KitCounts,
+) {
+  requireOrganizer(actor);
+  const error = kitCountError(counts);
+  if (error) throw new RequestError(400, error);
+  const event = await findEvent(db, id);
+  if (event.cancelledAt !== null)
+    throw new RequestError(409, "This patrol was cancelled.");
+  if (!kitCountsOpen(event.startsAt))
+    throw new RequestError(
+      409,
+      "Record kits from 12 hours before the patrol starts.",
+    );
+  if (
+    counts.kitsLeft !== null &&
+    counts.kitsLeft !== previous.kitsLeft &&
+    event.startsAt > Date.now()
+  )
+    throw new RequestError(409, "Record kits left once the patrol starts.");
+  const fields = [
+    ...(counts.kitsStart !== previous.kitsStart ? ["kitsStart"] : []),
+    ...(counts.kitsLeft !== previous.kitsLeft ? ["kitsLeft"] : []),
+  ];
+  if (!fields.length) return { message: "No changes to save." };
+  const operation = crypto.randomUUID();
+  const [saved] = await db.batch([
+    db
+      .prepare(
+        `UPDATE event SET kits_start=?, kits_left=? WHERE id=? AND kits_start IS ? AND kits_left IS ?
+ AND starts_at=? AND cancelled_at IS NULL AND ${writePermission(true)}
+ AND NOT EXISTS(SELECT 1 FROM event_audit WHERE event_id=? AND action='deleted')
+ AND NOT EXISTS(SELECT 1 FROM patrol_series_audit WHERE series_id=event.series_id AND action='deleted')`,
+      )
+      .bind(
+        counts.kitsStart,
+        counts.kitsLeft,
+        id,
+        previous.kitsStart,
+        previous.kitsLeft,
+        event.startsAt,
+        ...permissionValues(actor),
+        id,
+      ),
+    eventAudit(db, operation, id, actor.id, "kits_recorded", fields),
+  ]);
+  if (!saved.meta.changes)
+    throw new RequestError(
+      409,
+      "This patrol changed. Refresh and check the counts.",
+    );
+  return { operation, message: "Naloxone kits saved." };
+}
+
 function notifyRoster(
   db: Env["DB"],
   operation: string,

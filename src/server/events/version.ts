@@ -6,6 +6,7 @@ import type {
   PublicRoster,
 } from "../db/events";
 import { patrolEnd } from "../../data/event-time";
+import { kitCountsOpen } from "../../data/kit-counts";
 import { signupDeadline } from "../../data/event-unregistration";
 
 // Only an opaque view version is returned by polling. The normal page rendering
@@ -24,6 +25,7 @@ export async function eventViewVersion(
     // Crossing the start time changes the controls even if no database row changes.
     ended: events.map((e) => e.startsAt <= now && patrolEnd(e) <= now),
     started: events.map((event) => event.startsAt <= now),
+    kitCounts: events.map((event) => kitCountsOpen(event.startsAt, now)),
     signupClosed: events.map((event) => signupDeadline(event) <= now),
     // Counts alone miss attendee swaps, renamed volunteers and marked attendance.
     // Privileged data remains organizer-only. The public projection/digest is
