@@ -442,6 +442,44 @@ test("other viewers see signups and cancellations through polling without losing
   }
 });
 
+test("past patrol months keep their disclosure state through a live refresh", async ({
+  page,
+  baseURL,
+}) => {
+  await signInLocalAuthenticatorAccount(page.request, baseURL!);
+  await page.goto("/events");
+  const browser = page.locator("[data-event-browser]");
+  const months = browser.locator("[data-history-month]");
+  const newest = months.first();
+  const summary = newest.locator(":scope > summary");
+  const cards = newest.locator("[data-past-event-list] > [data-live-event]");
+  await expect(cards.first()).toBeVisible();
+  const count = await cards.count();
+  await expect(summary.locator("[data-month-count]")).toHaveText(
+    `${count} ${count === 1 ? "patrol" : "patrols"}`,
+  );
+  await expect(browser.locator("[data-history-month][open]")).toHaveCount(1);
+  await summary.click();
+  await expect(cards.first()).toBeHidden();
+
+  // Force the next check to fetch fresh markup without modifying any patrols.
+  await browser.evaluate((root) =>
+    root.setAttribute("data-event-version", "stale"),
+  );
+  await expect(browser).toHaveAttribute(
+    "data-event-version",
+    /^[a-f0-9]{64}$/,
+    {
+      timeout: 15_000,
+    },
+  );
+  await expect(newest).toBeVisible();
+  await expect(cards).toHaveCount(count);
+  await expect(cards.first()).toBeHidden();
+  await summary.click();
+  await expect(cards.first()).toBeVisible();
+});
+
 // It counts every listed event card, so it needs fresh data.
 test("Unregister is greyed out for the rest of a patrol once its deadline passes", async ({
   page,
