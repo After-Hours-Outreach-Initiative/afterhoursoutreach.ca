@@ -60,20 +60,24 @@ this shows the waiting change as a toast. Undoing an edit reopens its form as it
 was entered. A change that fails when its timer ends stays in its organizer's
 toasts with the reason.
 
-## Reminders to finish an application
+## Unfinished applications
 
-- Send one reminder when a draft has had no answer edit for 7 days. It gives the
-  last date to finish before the draft is deleted, and includes no answers.
-- That date is 30 days after the last edit, and never sooner than 23 days after
-  the reminder, including for drafts that were already older. A later edit starts
-  a new wait with its own reminder and date.
-- Send one reminder when a submitted application has waited 7 days for Naloxone
-  101 (**In Progress** on the Applications page). It is never deleted automatically.
-- Rejected, approved, inactive and deleted accounts, and applications ready for
-  review, get neither.
+An application is unfinished while its form is an unsent draft, or while it is sent
+but still waiting on an applicant step (**In Progress** on the Applications page).
 
-Local development and hosted branch previews do not send these reminders or
-delete drafts.
+- Send one reminder after 3 days without a change. It gives the last date to finish
+  before the application is deleted, and includes no answers.
+- That date is 30 days after the last change, and never sooner than 27 days after the
+  reminder, including for applications that were already older. A later change
+  starts a new wait with its own reminder and date.
+- After that date, delete the application and its answers and email the person to
+  say so. Their sign-in account stays, so they can apply again.
+- Never include anyone ready for review, rejected, approved, inactive or an
+  organizer, or anyone an organizer has made a decision on or who has ever had a
+  sign-up.
+
+Local development and hosted branch previews send none of these emails and delete
+nothing.
 
 ## Medic certification reminders
 

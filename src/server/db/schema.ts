@@ -217,16 +217,17 @@ export const applicationDraftGeneration = sqliteTable(
 );
 
 // One reminder per wait, never answers. `waiting_since` ties it to the exact
-// draft edit (or submission) it was about, so a newer edit starts a new wait.
+// change it was about, so a newer change starts a new wait. A `deleted` row is the
+// unsent message that an application was deleted, and is removed once sent.
 export const applicationReminder = sqliteTable(
   "application_reminder",
   {
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    step: text({ enum: ["answers", "naloxone"] }).notNull(),
+    step: text({ enum: ["draft", "submitted", "deleted"] }).notNull(),
     waiting_since: timestamp().notNull(),
-    // Last Vancouver date to finish, as promised in the email. Drafts only.
+    // Last Vancouver date to finish, as promised in the reminder.
     finish_by: text(),
     status: text({ enum: ["pending", "sending", "sent", "expired"] })
       .notNull()
@@ -241,7 +242,7 @@ export const applicationReminder = sqliteTable(
     uniqueIndex("application_reminder_step").on(table.user_id, table.step),
     check(
       "application_reminder_step_value",
-      sql`${table.step} IN ('answers','naloxone')`,
+      sql`${table.step} IN ('draft','submitted','deleted')`,
     ),
     check(
       "application_reminder_status",

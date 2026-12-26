@@ -6,7 +6,7 @@ import {
 import { buildMode, developmentBuild } from "./build-env";
 import {
   claimApplicationReminder,
-  deleteExpiredDrafts,
+  deleteUnfinishedApplications,
   finishApplicationReminder,
   pendingApplicationReminders,
   queueApplicationReminders,
@@ -37,7 +37,7 @@ export async function processApplicationReminders(
   if (protocol !== "https:")
     throw new Error("Application reminder email requires HTTPS");
   const db = bindings.DB;
-  const deleted = daily ? await deleteExpiredDrafts(db, now) : 0;
+  const deleted = daily ? await deleteUnfinishedApplications(db, now) : 0;
   const queued = daily ? await queueApplicationReminders(db, now) : 0;
   let sent = 0;
   let failed = 0;
@@ -57,10 +57,7 @@ export async function processApplicationReminders(
     const outcome = await sendEmail(sender, {
       from: emailSenders.notifications,
       to: [row.email],
-      ...applicationReminderEmail(
-        claimed.finishBy ? { finishBy: claimed.finishBy } : "naloxone",
-        origin,
-      ),
+      ...applicationReminderEmail(row.step, claimed.finishBy ?? "", origin),
     });
     await finishApplicationReminder(db, row, token, outcome, now);
     if (outcome === "sent") sent++;

@@ -37,8 +37,9 @@ answers and account email separately from later profile changes.
 - Keep drafts out of organizer views. Submitting makes the profile available for
   authorized organizer review.
 - Successful submission removes the account draft and the current browser's copy.
-- Drafts are deleted automatically after 30 days without an answer edit, and at
-  least 23 days after a [reminder](/specification/notifications/#reminders-to-finish-an-application).
+- Unfinished applications, including a sent form still waiting on Naloxone 101, are
+  deleted automatically after 30 days without a change, and at least 27 days after a
+  [reminder](/specification/notifications/#unfinished-applications).
 - Discard removes unsubmitted account/browser draft answers, with clear failure
   or retry feedback. It does not delete the account or a submitted application.
 - Other tabs/devices must not silently restore discarded answers. Answer-free
@@ -89,12 +90,12 @@ separate attention.
 ## Retention rules
 
 These periods are documented in the current public policy. They are administered
-by **manual reviews and deletion**, except draft answers, which are deleted
-automatically.
+by **manual reviews and deletion**, except unfinished applications, which are
+deleted automatically.
 
 | Information                                                        | Documented rule                                                                                                                                                      |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unsubmitted draft answers                                          | Delete automatically after 30 days without an answer edit; offline browser copies need separate handling.                                                            |
+| Unfinished applications                                            | Delete automatically after 30 days without a change, following a reminder; offline browser copies need separate handling.                                            |
 | Accounts without a submitted application                           | Delete after 90 days without sign-in; the shorter draft-answer period still applies.                                                                                 |
 | Volunteer profiles                                                 | Keep for active participation. Review after 24 months without sign-in or event participation; give 30 days' notice before deleting an inactive profile.              |
 | Event, registration, profile-view, edit, and access-change records | Normally retain identifiable records for 12 months after the event/action. Preserve minimum current orientation/eligibility records while needed for participation.  |

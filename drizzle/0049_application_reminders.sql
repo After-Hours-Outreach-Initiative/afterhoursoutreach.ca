@@ -101,7 +101,7 @@ CREATE TABLE `application_reminder` (
 	`created_at` integer NOT NULL,
 	`sent_at` integer,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "application_reminder_step_value" CHECK("application_reminder"."step" IN ('answers','naloxone')),
+	CONSTRAINT "application_reminder_step_value" CHECK("application_reminder"."step" IN ('draft','submitted','deleted')),
 	CONSTRAINT "application_reminder_status" CHECK("application_reminder"."status" IN ('pending','sending','sent','expired'))
 );
 --> statement-breakpoint

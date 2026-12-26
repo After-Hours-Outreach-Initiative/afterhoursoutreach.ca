@@ -311,7 +311,7 @@
       "checkConstraints": {
         "application_reminder_step_value": {
           "name": "application_reminder_step_value",
-          "value": "\"application_reminder\".\"step\" IN ('answers','naloxone')"
+          "value": "\"application_reminder\".\"step\" IN ('draft','submitted','deleted')"
         },
         "application_reminder_status": {
           "name": "application_reminder_status",
@@ -3344,6 +3344,6 @@
       }
     }
   },
-  "id": "4dadf10d-4f8b-4c85-97e9-fcec83211e77",
+  "id": "8e374733-cb68-4453-ae3b-b637d41ef303",
   "prevId": "67fd26e4-0652-440b-9c5e-044af46e7a57"
 }

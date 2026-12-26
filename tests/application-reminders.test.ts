@@ -4,7 +4,9 @@ import { env } from "cloudflare:workers";
 import { addCalendarDays, vancouverInput } from "../src/data/event-time";
 import { applicationDraftAnswersSchema } from "../src/data/application-draft";
 import { processApplicationReminders } from "../src/server/application-reminders";
-import { deleteExpiredDrafts } from "../src/server/db/application-reminders";
+import { deleteUnfinishedApplications } from "../src/server/db/application-reminders";
+import { listAuditLog } from "../src/server/db/audit-log";
+import type { Actor } from "../src/server/db/access";
 import { emailError, emailSender } from "./helpers/email-sender";
 
 const day = 86_400_000;
@@ -31,6 +33,10 @@ async function runDay(now: number) {
 }
 const recipients = () =>
   provider.messages.map((message) => String(message.to)).sort();
+const subjects = () =>
+  provider.messages.map((message) => String(message.subject));
+const count = (table: string) =>
+  env.DB.prepare(`SELECT count(*) AS count FROM ${table}`).first("count");
 const drafts = async () =>
   (
     await env.DB.prepare(
@@ -79,9 +85,10 @@ async function addApplication(
     rejected?: string;
     editedAt?: number;
     role?: string;
+    existing?: boolean;
   } = {},
 ) {
-  await addUser(id, status.role);
+  if (!status.existing) await addUser(id, status.role);
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO profile (user_id, preferred_name, phone, birth_date, emergency_contact_name,
@@ -112,123 +119,182 @@ beforeEach(() => {
   });
 });
 
-test("a draft is reminded once after 7 days and deleted only after the promised date", async () => {
+test("a draft is reminded once after 3 days, then deleted after the promised date with one email", async () => {
   await addDraft("robin", start);
-  await runDay(start + 6 * day);
+  await runDay(start + 2 * day);
   assert.deepEqual(recipients(), []);
-  for (let days = 7; days <= 30; days++) await run(start + days * day);
-  assert.deepEqual(recipients(), ["robin@example.org"]);
-  const { subject, text } = provider.messages[0];
-  assert.equal(subject, "Finish your volunteer application");
+  for (let days = 3; days <= 30; days++) await run(start + days * day);
+  assert.deepEqual(subjects(), ["Finish your volunteer application"]);
+  const { text } = provider.messages[0];
   assert.match(String(text), /by December 20, 2026/);
   assert.match(String(text), /https:\/\/afterhoursoutreach\.ca\/apply$/);
-  assert.doesNotMatch(JSON.stringify(provider.messages), /Private/);
   // December 20 itself still belongs to the applicant.
   assert.equal(date(start + 30 * day), "2026-12-20");
   assert.deepEqual(await drafts(), ["robin"]);
   assert.equal((await run(start + 31 * day)).deleted, 1);
   assert.deepEqual(await drafts(), []);
+  assert.deepEqual(subjects().slice(1), [
+    "Your volunteer application was deleted",
+  ]);
+  assert.deepEqual(recipients(), ["robin@example.org", "robin@example.org"]);
+  assert.doesNotMatch(JSON.stringify(provider.messages), /Private/);
   // Old tabs and devices see the same marker as a discard, with no answers left.
   const marker = await env.DB.prepare(
     "SELECT generation FROM application_draft_generation WHERE user_id = 'robin'",
   ).first<string>("generation");
   assert.match(marker!, /^[0-9a-f-]{36}$/);
-  assert.equal(
-    await env.DB.prepare(
-      "SELECT count(*) AS count FROM application_reminder",
-    ).first("count"),
-    0,
-  );
+  assert.equal(await count("application_reminder"), 0);
   // The account remains, and starting again starts a new wait.
   await addDraft("robin", start + 32 * day, true);
-  await runDay(start + 33 * day);
-  assert.equal(provider.messages.length, 1);
-  await runDay(start + 39 * day);
+  await runDay(start + 34 * day);
   assert.equal(provider.messages.length, 2);
+  await runDay(start + 35 * day);
+  assert.equal(provider.messages.length, 3);
 });
 
-test("drafts already older than a month are reminded first and keep the full 23 days", async () => {
-  for (let index = 0; index < 7; index++)
+test("applications already older than a month are reminded first and keep the full 27 days", async () => {
+  for (let index = 0; index < 4; index++) {
     await addDraft(`old-${index}`, start - (31 + index * 60) * day);
+    await addApplication(`sent-${index}`, start - (31 + index * 60) * day);
+  }
   const first = await run(start);
   assert.deepEqual(
     [first.queued, first.sent, first.deleted],
-    [7, 5, 0], // The rest follow in the hourly runs.
+    [8, 5, 0], // The rest follow in the hourly runs.
   );
   await run(start + 3_600_000, false);
-  assert.equal(provider.messages.length, 7);
-  const lastDate = addCalendarDays(date(start), 23);
-  assert.equal(lastDate, "2026-12-13");
+  assert.equal(provider.messages.length, 8);
+  assert.equal(addCalendarDays(date(start), 27), "2026-12-17");
   for (const { text } of provider.messages)
-    assert.match(String(text), /by December 13, 2026/);
-  for (let days = 1; days <= 23; days++) {
+    assert.match(String(text), /by December 17, 2026/);
+  for (const days of [1, 10, 26, 27]) {
     const result = await run(start + days * day);
     assert.deepEqual([result.sent, result.deleted], [0, 0]);
   }
-  assert.equal((await run(start + 24 * day)).deleted, 7);
+  assert.equal((await runDay(start + 28 * day)).deleted, 8);
+  assert.equal(provider.messages.length, 16);
+  assert.equal(await count("profile"), 0);
+  assert.deepEqual(await drafts(), []);
 });
 
-test("editing or submitting after the reminder cancels the deletion", async () => {
+test("changing or submitting after the reminder cancels the deletion", async () => {
   await addDraft("edited", start);
   await addDraft("submitted", start);
-  await runDay(start + 7 * day);
+  await runDay(start + 3 * day);
   await editDraft("edited", start + 29 * day);
-  // Even if a draft row were left behind, a submitted application is never expired.
   await env.DB.prepare(
-    `INSERT INTO profile (user_id, preferred_name, phone, birth_date, emergency_contact_name,
-      emergency_contact_phone, emergency_contact_relationship, heard_about_us, motivation, teams,
-      medical_certification, training_experience, registered_at, updated_at)
-    VALUES ('submitted', 'Sample', '555', '2000-01-01', 'Contact', '555', 'Friend', 'Friend', 'Help', '[]', '', '', ?, ?)`,
-  )
-    .bind(start + 29 * day, start + 29 * day)
-    .run();
-  for (const days of [31, 35, 60])
+    "DELETE FROM application_draft WHERE user_id = 'submitted'",
+  ).run();
+  await addApplication("submitted", start + 29 * day, {
+    naloxone: start + 29 * day,
+    existing: true,
+  });
+  for (const days of [31, 35, 60, 400])
     assert.equal(
-      await deleteExpiredDrafts(env.DB, start + days * day),
+      await deleteUnfinishedApplications(env.DB, start + days * day),
       0,
       `${days} days`,
     );
-  assert.deepEqual(await drafts(), ["edited", "submitted"]);
   // The edit starts a new wait with its own reminder and date.
-  await runDay(start + 36 * day);
+  await runDay(start + 32 * day);
   assert.equal(recipients().filter((to) => to.startsWith("edited")).length, 2);
   assert.match(String(provider.messages.at(-1)!.text), /by January 18, 2027/);
+  assert.equal((await runDay(start + 60 * day)).deleted, 1);
+  assert.equal(await count("profile"), 1);
 });
 
-test("a submitted application waiting on Naloxone 101 is reminded once and never deleted", async () => {
+test("a sent form still waiting on Naloxone 101 is deleted by the same rule, and nothing else is", async () => {
   const old = start - 60 * day;
   await addApplication("waiting", old);
+  await addApplication("confirmed", old);
   await addApplication("ready", old, { naloxone: old });
   await addApplication("approved", old, { approved: 1 });
   await addApplication("rejected", old, { rejected: "Not yet." });
+  await addApplication("resubmitted", old, { naloxone: old, editedAt: old });
   await addApplication("inactive", old, { active: 0 });
   await addApplication("organizer", old, { role: "organizer" });
-  await addApplication("resubmitted", old, { editedAt: start - day });
-  await addApplication("recent", start - 6 * day);
+  await addApplication("revoked", old);
+  await addApplication("registered", old);
+  await addApplication("recent", start - 2 * day);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE user SET name = 'Waiting W.' WHERE id = 'waiting'"),
+    // An organizer once decided on this one, so it is a volunteer record.
+    env.DB.prepare(
+      `INSERT INTO audit_log (id, actor_id, subject_id, action, changed_fields, created_at)
+      VALUES ('decision', 'organizer', 'revoked', 'approval_changed', '["applicationApproved"]', 0),
+        ('view', 'organizer', 'waiting', 'profile_viewed', NULL, 0)`,
+    ),
+    env.DB.prepare(
+      `INSERT INTO event (id, type, starts_at, meeting_point, spots, created_by, created_at, updated_at)
+      VALUES ('past', 'patrol', 0, 'Sample', 10, 'organizer', 0, 0)`,
+    ),
+    env.DB.prepare(
+      `INSERT INTO signup (id, event_id, user_id, status, created_at, updated_at)
+      VALUES ('signup', 'past', 'registered', 'cancelled', 0, 0)`,
+    ),
+    env.DB.prepare(
+      `INSERT INTO medic_certification_notification (id, user_id, expiry, kind, created_at)
+      VALUES ('medic', 'waiting', '2026-11-30', 'warning', 0)`,
+    ),
+  ]);
   await runDay(start);
-  assert.deepEqual(recipients(), ["waiting@example.org"]);
+  assert.deepEqual(recipients(), [
+    "confirmed@example.org",
+    "waiting@example.org",
+  ]);
   const { subject, text } = provider.messages[0];
   assert.equal(subject, "One step left in your volunteer application");
-  assert.match(String(text), /Naloxone 101/);
-  assert.doesNotMatch(String(text), /delete/);
+  assert.match(String(text), /don't confirm it by December 17, 2026/);
   assert.match(String(text), /https:\/\/afterhoursoutreach\.ca\/volunteer$/);
   await env.DB.prepare(
-    "UPDATE profile SET updated_at = ? WHERE user_id = 'waiting'",
+    "UPDATE profile SET naloxone_completed_at = ? WHERE user_id = 'confirmed'",
   )
-    .bind(start + day)
+    .bind(start + 27 * day)
     .run();
-  for (const days of [31, 60, 400])
-    assert.equal((await run(start + days * day)).deleted, 0);
-  assert.equal(recipients().filter((to) => to.startsWith("waiting")).length, 1);
+  assert.equal((await run(start + 27 * day)).deleted, 0);
+  assert.equal((await run(start + 28 * day)).deleted, 1);
+  assert.deepEqual(subjects().slice(-1), [
+    "Your volunteer application was deleted",
+  ]);
+  assert.equal(await count("profile WHERE user_id = 'waiting'"), 0);
+  assert.equal(await count("profile"), 10);
+  assert.equal(await count("volunteer_status"), 10);
+  assert.equal(await count("medic_certification_notification"), 0);
+  // The sign-in account stays, without the name that came from the answers.
   assert.equal(
-    await env.DB.prepare("SELECT count(*) AS count FROM profile").first(
-      "count",
+    await env.DB.prepare("SELECT name FROM user WHERE id = 'waiting'").first(
+      "name",
     ),
-    8,
+    "",
+  );
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE profile SET naloxone_completed_at = 0 WHERE user_id = 'organizer'",
+    ),
+    env.DB.prepare(
+      `INSERT INTO session (id, user_id, token, expires_at, created_at, updated_at)
+      VALUES ('session', 'organizer', 'token', ?, 0, 0)`,
+    ).bind(Date.now() + day),
+  ]);
+  const organizer = {
+    id: "organizer",
+    role: "organizer",
+    sessionId: "session",
+    active: true,
+    applicationSubmitted: true,
+    applicationApproved: true,
+    applicationComplete: true,
+    twoFactorEnabled: false,
+    twoFactorVerified: false,
+  } as Actor;
+  const { entries } = await listAuditLog(env.DB, organizer);
+  assert.equal(
+    entries.find((entry) => entry.id === "view")?.subjectName,
+    "Deleted application",
   );
 });
 
-test("no draft is deleted without a sent reminder, and unclear or concurrent sends never repeat", async () => {
+test("no application is deleted without a sent reminder, and unclear or concurrent sends never repeat", async () => {
   await addDraft("robin", start - 90 * day);
   failure = "E_EMAIL_SENDING_NOT_READY";
   await runDay(start);
@@ -239,23 +305,40 @@ test("no draft is deleted without a sent reminder, and unclear or concurrent sen
   failure = undefined;
   await Promise.all([run(start + 41 * day), run(start + 41 * day)]);
   assert.equal(provider.messages.length, 1);
-  const promised = addCalendarDays(date(start + 41 * day), 23);
-  assert.equal(
-    await env.DB.prepare("SELECT finish_by FROM application_reminder").first(
-      "finish_by",
-    ),
-    promised,
-  );
-  assert.equal((await run(start + 64 * day)).deleted, 0);
-  assert.equal((await run(start + 65 * day)).deleted, 1);
+  assert.equal((await run(start + 68 * day)).deleted, 0);
+  // Two overlapping runs delete once and send one message.
+  await Promise.all([run(start + 69 * day), run(start + 69 * day)]);
+  assert.deepEqual(await drafts(), []);
+  assert.equal(provider.messages.length, 2);
 
-  await addDraft("sam", start);
+  await addDraft("sam", start + 40 * day);
   failure = "E_INTERNAL_SERVER_ERROR"; // It may have been delivered.
-  await run(start + 70 * day);
+  await run(start + 71 * day);
   failure = undefined;
-  await runDay(start + 72 * day);
-  assert.equal(provider.messages.length, 1);
+  await runDay(start + 73 * day);
+  assert.equal(provider.messages.length, 2);
   assert.deepEqual(await drafts(), ["sam"]);
+});
+
+test("a deletion message is retried when rejected, sent once, and never kept", async () => {
+  for (const id of ["robin", "sam", "casey"])
+    await addDraft(id, start - 90 * day);
+  await runDay(start);
+  assert.equal(provider.messages.length, 3);
+  failure = "E_RECIPIENT_SUPPRESSED";
+  assert.equal((await run(start + 28 * day)).deleted, 3);
+  assert.equal(await count("application_reminder"), 3);
+  await env.DB.prepare(
+    "UPDATE user SET deleted_at = 1, email = 'gone@account.invalid' WHERE id = 'casey'",
+  ).run();
+  failure = undefined;
+  await runDay(start + 29 * day);
+  await runDay(start + 30 * day);
+  assert.deepEqual(recipients().slice(-2).length, 2);
+  assert.equal(provider.messages.length, 5);
+  assert.equal(await count("application_reminder WHERE user_id <> 'casey'"), 0);
+  await run(start + 36 * day);
+  assert.equal(await count("application_reminder"), 0);
 });
 
 test("reminders leave email for sign-in codes and never run outside production", async () => {

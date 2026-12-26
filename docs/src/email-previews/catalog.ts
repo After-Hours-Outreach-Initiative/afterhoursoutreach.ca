@@ -482,18 +482,34 @@ export const emailPreviews: EmailPreview[] = [
     name: "Reminder to finish an application",
     group: "Applications and access",
     trigger:
-      "The daily job finds a draft unchanged for 7 days, or a submitted application still waiting on Naloxone 101 after 7 days.",
+      "The daily job finds an unsent form, or a sent one still waiting on Naloxone 101, with no change for 3 days.",
     delivery:
       "Automatic production-only reminder, sent once per wait. Local development and branch previews do not run these sends.",
     source: source.reminders,
     examples: [
       example(
-        "Unfinished answers",
-        applicationReminderEmail({ finishBy: "2026-11-15" }, origin),
+        "Unfinished form",
+        applicationReminderEmail("draft", "2026-11-15", origin),
       ),
       example(
         "Waiting on Naloxone 101",
-        applicationReminderEmail("naloxone", origin),
+        applicationReminderEmail("submitted", "2026-11-15", origin),
+      ),
+    ],
+  },
+  {
+    id: "application-deleted",
+    name: "Unfinished application deleted",
+    group: "Applications and access",
+    trigger:
+      "The daily job deletes an application after the date given in its reminder.",
+    delivery:
+      "Automatic production-only message, sent once. Local development and branch previews delete nothing.",
+    source: source.reminders,
+    examples: [
+      example(
+        "Application deleted",
+        applicationReminderEmail("deleted", "", origin),
       ),
     ],
   },

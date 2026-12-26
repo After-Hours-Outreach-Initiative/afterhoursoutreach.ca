@@ -42,13 +42,14 @@ export interface AuditEntry {
   changedFields: string[];
 }
 
+// Deleting an unfinished application also removes the name that came with it.
 const displayName = (user: string, profile: string) =>
-  personDisplayNameSql({
+  `coalesce(nullif(${personDisplayNameSql({
     firstName: `${profile}.first_name`,
     lastName: `${profile}.last_name`,
     preferredName: `${profile}.preferred_name`,
     legacyName: `${user}.name`,
-  });
+  })}, ''), 'Deleted application')`;
 
 /** Only field names enter the log; private profile answers are never selected. */
 export async function listAuditLog(
