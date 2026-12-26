@@ -96,6 +96,33 @@ for (const width of [390, 1280]) {
   }
 }
 
+test("a tapped contents link works when the browser focuses the page instead", async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(!baseURL?.startsWith("http://localhost:"));
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await createLocalAccount(page.request, baseURL!, true);
+  await page.goto("/volunteer/account");
+  const contents = page.locator("[data-page-contents]:visible");
+  const menu = contents.locator("[data-contents-menu]");
+  await menu.locator("summary").click();
+  await expect(menu).toHaveAttribute("open");
+  // Safari moves focus from the menu to `main` when a link is pressed.
+  await page.evaluate(() =>
+    document.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      document.querySelector("main")!.focus({ preventScroll: true });
+    }),
+  );
+  const id = "account-profile-emergency-contact";
+  await contents.locator(`a[href="#${id}"]:visible`).click();
+  await expect(page).toHaveURL(`${baseURL}/volunteer/account#${id}`);
+  await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 1 });
+  await expect(menu).not.toHaveAttribute("open");
+});
+
 test("application reviews link to the overview, form sections and naloxone on mobile and desktop", async ({
   page,
   baseURL,

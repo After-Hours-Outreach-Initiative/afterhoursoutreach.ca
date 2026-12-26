@@ -252,10 +252,13 @@ export function initPageContents(
   );
   contents.addEventListener(
     "focusout",
-    (event) => {
+    ({ relatedTarget }) => {
+      // Safari doesn't focus a tapped link. It focuses the nearest focusable
+      // ancestor (`main`), and closing the menu then would lose the tap.
       if (
-        event.relatedTarget instanceof Node &&
-        !contents.contains(event.relatedTarget)
+        relatedTarget instanceof Node &&
+        !contents.contains(relatedTarget) &&
+        !relatedTarget.contains(contents)
       )
         menu.open = false;
     },
