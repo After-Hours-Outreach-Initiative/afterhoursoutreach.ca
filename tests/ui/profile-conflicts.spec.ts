@@ -59,7 +59,16 @@ test("profile different-field merges, explicit same-field choices, and pending t
   await expect(
     personal.getByRole("button", { name: "Save", exact: true }),
   ).toBeDisabled();
-  await conflict.getByRole("button", { name: "Keep my answers" }).click();
+  await conflict
+    .getByRole("button", {
+      name: "Keep this: Phone number, on this page",
+      exact: true,
+    })
+    .click();
+  await expect(form.locator("[data-form-message]")).toBeHidden();
+  await expect(
+    personal.getByRole("button", { name: "Save", exact: true }),
+  ).toBeFocused();
 
   let acknowledge!: () => void;
   const wait = new Promise<void>((resolve) => {
@@ -170,21 +179,23 @@ test("draft offline merges retain local input and unresolved conflicts survive r
       .all())
       await expect(link).toHaveAttribute("data-conflicted", "true");
   await expect(page.locator("[data-medic-certifications]")).toBeHidden();
-  const medicalConflict = page.locator(
-    '[data-draft-conflict="certifications"]',
-  );
+  // Related answers share one prompt, in the form's words, not stored codes.
+  const medicalConflict = page.locator('[data-draft-conflict="teams"]');
   await expect(medicalConflict).toBeVisible();
+  await expect(page.locator("[data-draft-conflict]")).toHaveCount(2);
+  await expect(medicalConflict).toContainText("January 1, 2030");
+  await expect(medicalConflict).toContainText("Account medical training");
   await page.unroute(`**${endpoint}`);
   await page
-    .getByRole("button", { name: "Use account answers for phone", exact: true })
+    .getByRole("button", {
+      name: "Keep this: Phone number, saved on another device",
+      exact: true,
+    })
     .click();
   await expect(page.locator('[name="phone"]')).toHaveValue("604-555-0133");
   await expect(medicalConflict).toBeVisible();
   await medicalConflict
-    .getByRole("button", {
-      name: "Use account answers for certifications",
-      exact: true,
-    })
+    .getByRole("button", { name: /^Keep this: .*, saved on another device$/ })
     .click();
   await expect(page.locator("[data-draft-conflict]")).toHaveCount(0);
   await expect(page.locator('[name="teams"][value="medic"]')).toBeChecked();
