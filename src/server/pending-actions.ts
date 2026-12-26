@@ -930,8 +930,11 @@ async function describe(
       const name = signup.name
         ? compactPersonDisplayName(signup.name)
         : "this volunteer";
+      // A past event sets no deadline for the undo timer.
       const startsAt = earliest(
-        [...events.values()].map((found) => found.startsAt),
+        [...events.values()]
+          .map((found) => found.startsAt)
+          .filter((time) => time > Date.now()),
       );
       return event.destination
         ? {

@@ -634,7 +634,7 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
       ),
     ).toHaveCount(1);
 
-    // Past rosters expose removal for self-registered and organizer-added entries.
+    // Past rosters keep every action for self-registered and organizer-added entries.
     await DB.prepare("UPDATE event SET starts_at=0 WHERE id='hidden'").run();
     const added = await send("/api/v1/events/action", organizer.cookie, {
       action: "add-volunteers",
@@ -660,7 +660,7 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
           name: "Move volunteer",
           exact: true,
         }),
-      ).toHaveCount(0);
+      ).toBeEnabled();
       await pastRoster
         .getByRole("menuitem", { name: "Remove volunteer", exact: true })
         .first()

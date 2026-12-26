@@ -192,6 +192,7 @@ export interface EventRow extends EventLimits {
   signedUp: number;
 }
 export interface RosterRow {
+  signupVersion: number;
   id: string;
   eventId: string;
   userId: string | null;
@@ -294,8 +295,6 @@ export async function searchSignupCandidates(
     JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
     WHERE ${signupCandidateSql} AND ${writePermission(true)}
       AND e.cancelled_at IS NULL
-      AND (e.starts_at <= ${nowMsSql} OR
-        (e.open = 1 AND e.hidden = 0 AND ${recurringSignupWindowSql()}))
       AND NOT EXISTS(SELECT 1 FROM event_audit a WHERE a.event_id = e.id AND a.action = 'deleted')
       AND NOT EXISTS(SELECT 1 FROM patrol_series_audit a WHERE a.series_id = e.series_id AND a.action = 'deleted')
       AND u.id NOT IN (SELECT value FROM json_each(?))
@@ -1256,6 +1255,88 @@ export async function changeSignup(
   }
 }
 
+export async function editManualSignup(
+  db: Env["DB"],
+  actor: Actor,
+  id: string,
+  version: number,
+  input: unknown,
+) {
+  requireOrganizer(actor);
+  const parsed = manualSignupSchema.safeParse(input);
+  if (!parsed.success)
+    throw new RequestError(
+      400,
+      "Enter a name of 1–200 characters and valid roles.",
+    );
+  const row = await db
+    .prepare(
+      `SELECT event_id AS eventId, manual_name AS name, manual_medic AS medic, manual_new AS newVolunteer
+     FROM signup WHERE id=? AND updated_at=? AND status='confirmed' AND user_id IS NULL`,
+    )
+    .bind(id, version)
+    .first<{
+      eventId: string;
+      name: string;
+      medic: number;
+      newVolunteer: number;
+    }>();
+  const stale =
+    "This registration changed or is unavailable. Refresh and try again.";
+  if (!row) throw new RequestError(409, stale);
+  const { name, medic, newVolunteer } = parsed.data;
+  const fields = [];
+  if (name !== row.name) fields.push("name");
+  if (medic !== Boolean(row.medic)) fields.push("medic");
+  if (newVolunteer !== Boolean(row.newVolunteer)) fields.push("newVolunteer");
+  if (!fields.length) return { message: "No changes to save." };
+  if (
+    fields.includes("newVolunteer") &&
+    newVolunteer &&
+    !(await findEvent(db, row.eventId)).includesOrientation
+  )
+    throw new RequestError(
+      409,
+      "New volunteers need an event with orientation.",
+    );
+  // Only badge edits trigger the database's capacity checks.
+  const badges = fields.includes("medic") || fields.includes("newVolunteer");
+  const operation = crypto.randomUUID();
+  try {
+    const results = await db.batch([
+      db
+        .prepare(
+          `UPDATE signup SET manual_name=?, updated_at=max(updated_at+1,?)
+          ${badges ? ", manual_medic=?, manual_new=?" : ""}
+          WHERE id=? AND event_id=? AND updated_at=? AND status='confirmed' AND user_id IS NULL
+          AND EXISTS (SELECT 1 FROM event e WHERE e.id=signup.event_id AND e.cancelled_at IS NULL)
+          AND ${writePermission(true)}`,
+        )
+        .bind(
+          name,
+          Date.now(),
+          ...(badges ? [Number(medic), Number(newVolunteer)] : []),
+          id,
+          row.eventId,
+          version,
+          ...permissionValues(actor),
+        ),
+      eventAudit(
+        db,
+        operation,
+        row.eventId,
+        actor.id,
+        "signup_manually_edited",
+        fields,
+      ),
+    ]);
+    if (!results[0].meta.changes) throw new RequestError(409, stale);
+    return { operation, message: "Volunteer updated." };
+  } catch (error) {
+    return databaseWriteError(error);
+  }
+}
+
 export async function addManualSignup(
   db: Env["DB"],
   actor: Actor,
@@ -1387,7 +1468,7 @@ export async function listRosters(
   const ids = eventIds.slice(0, 200);
   const rows = await db
     .prepare(
-      `SELECT s.id, s.event_id AS eventId, s.user_id AS userId, s.created_at AS registeredAt,
+      `SELECT s.id, s.event_id AS eventId, s.user_id AS userId, s.created_at AS registeredAt, s.updated_at AS signupVersion,
         ${rosterNameSql} AS name,
         CASE WHEN s.user_id IS NULL THEN trim(s.manual_name)
           ELSE coalesce(nullif(${profileFullNameSql}, ''), nullif(trim(u.name), ''), 'Outreach Volunteer')
@@ -1455,8 +1536,6 @@ export async function manageSignup(
     }>();
   if (!row) throw new RequestError(404, "Registration not found.");
   const old = await findEvent(db, row.eventId);
-  if (destination && old.startsAt <= Date.now())
-    throw new RequestError(409, "Past registrations cannot be moved.");
   if (destination === row.eventId)
     throw new RequestError(400, "Choose a different event.");
   const next = destination ? await findEvent(db, destination) : null;
@@ -1471,11 +1550,6 @@ export async function manageSignup(
           SET status = 'cancelled', updated_at = ?
           WHERE id = ?
             AND status = 'confirmed'
-            AND EXISTS(
-              SELECT 1 FROM event e
-              WHERE e.id = signup.event_id
-                ${next ? `AND e.starts_at > ${nowMsSql}` : ""}
-            )
             AND ${writePermission(true)}`,
         )
         .bind(now, signupId, ...permissionValues(actor)),
@@ -1491,9 +1565,10 @@ export async function manageSignup(
       statements.push(
         db
           .prepare(
-            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, status, created_at, updated_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?
-            WHERE EXISTS(SELECT 1 FROM event_audit WHERE id = ?)`,
+            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, status, created_at, updated_at,
+              patrol_approved_by, patrol_approved_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, moved.patrol_approved_by, moved.patrol_approved_at
+            FROM signup moved WHERE EXISTS(SELECT 1 FROM event_audit WHERE id = ?) AND moved.id = ?`,
           )
           .bind(
             crypto.randomUUID(),
@@ -1506,6 +1581,7 @@ export async function manageSignup(
             now,
             now,
             operation,
+            signupId,
           ),
       );
     statements.push(
@@ -1514,7 +1590,7 @@ export async function manageSignup(
           `INSERT INTO event_notification (id, operation_id, user_id, subject, body, created_at, delivery_to)
           SELECT ?, ?, ?, ?, ?, ?, email FROM user
           WHERE id=? AND email_verified=1 AND EXISTS(SELECT 1 FROM event_audit WHERE id = ?) AND ? = 1
-            AND EXISTS(SELECT 1 FROM event e WHERE e.id = ? AND e.starts_at > ${nowMsSql})`,
+            AND EXISTS(SELECT 1 FROM event e WHERE e.id IN (?, ?) AND e.starts_at > ${nowMsSql})`,
         )
         .bind(
           crypto.randomUUID(),
@@ -1527,6 +1603,7 @@ export async function manageSignup(
           operation,
           Number(notify),
           row.eventId,
+          next?.id ?? row.eventId,
         ),
     );
     const results = await db.batch(statements);
