@@ -63,6 +63,7 @@ export async function runOrganizerAction(
         active: input.active,
         applicationApproved: input.applicationApproved,
         registrationApproved: input.registrationApproved,
+        approvalMessage: input.approvalMessage,
         patrolApproved: input.patrolApproved,
         notify: input.notify,
         reason: input.reason,
