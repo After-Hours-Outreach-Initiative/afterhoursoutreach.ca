@@ -60,6 +60,21 @@ this shows the waiting change as a toast. Undoing an edit reopens its form as it
 was entered. A change that fails when its timer ends stays in its organizer's
 toasts with the reason.
 
+## Reminders to finish an application
+
+- Send one reminder when a draft has had no answer edit for 7 days. It gives the
+  last date to finish before the draft is deleted, and includes no answers.
+- That date is 30 days after the last edit, and never sooner than 23 days after
+  the reminder, including for drafts that were already older. A later edit starts
+  a new wait with its own reminder and date.
+- Send one reminder when a submitted application has waited 7 days for Naloxone
+  101 (**In Progress** on the Applications page). It is never deleted automatically.
+- Rejected, approved, inactive and deleted accounts, and applications ready for
+  review, get neither.
+
+Local development and hosted branch previews do not send these reminders or
+delete drafts.
+
 ## Medic certification reminders
 
 Reminder behavior exists in the implementation, with production activation

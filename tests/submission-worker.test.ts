@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ submission: vi.fn(), medic: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  submission: vi.fn(),
+  medic: vi.fn(),
+  reminders: vi.fn(),
+}));
 vi.mock("@astrojs/cloudflare/handler", () => ({ handle: vi.fn() }));
 vi.mock("../src/server/submission-notifications", () => ({
   runSubmissionNotificationJob: mocks.submission,
   submissionDeliveryCron: "30 * * * *",
+}));
+vi.mock("../src/server/application-reminders", () => ({
+  runApplicationReminderJob: mocks.reminders,
 }));
 vi.mock("../src/server/medic-certifications", () => ({
   processMedicCertificationNotifications: mocks.medic,
@@ -29,6 +36,10 @@ test("the existing hourly cron automatically drains submission intents independe
   assert.equal(mocks.submission.mock.calls.length, 1);
   assert.equal(mocks.medic.mock.calls.length, 1);
   assert.equal(mocks.medic.mock.calls[0][1], false);
+  assert.deepEqual(
+    mocks.reminders.mock.calls.map(([, daily]) => daily),
+    [false],
+  );
 });
 
 test("daily medic discovery and unrelated triggers do not sweep submission or event/access mail", async () => {
@@ -39,4 +50,8 @@ test("daily medic discovery and unrelated triggers do not sweep submission or ev
   assert.equal(mocks.submission.mock.calls.length, 0);
   assert.equal(mocks.medic.mock.calls.length, 1);
   assert.equal(mocks.medic.mock.calls[0][1], true);
+  assert.deepEqual(
+    mocks.reminders.mock.calls.map(([, daily]) => daily),
+    [true],
+  );
 });

@@ -55,6 +55,25 @@ and sign-up triggers reject bookings that do not fit them. The organizer's open
 page makes the change on time; the minute cron and organizer page loads make any
 that are overdue.
 
+## Application reminders and draft deletion
+
+`src/server/application-reminders.ts` runs on the same two Cron Triggers as the
+medic reminders. The daily run deletes expired drafts, records who has waited 7
+days, and sends the first batch; hourly runs send the rest, five at a time. They
+stop while fewer than 100 emails remain in the shared budget, to leave room for
+sign-in codes.
+
+`application_reminder` holds one row per account and step, tied by `waiting_since`
+to the exact draft edit it is about, plus the `finish_by` date the email promised.
+A draft is deleted only when that same edit was reminded, `finish_by` has passed
+in Vancouver, 30 days have gone by, and no application was submitted, all checked
+in the deleting write. Deletion advances the draft generation like a discard, so
+other tabs and devices cannot restore the answers.
+
+A rejected send is retried about once a day and keeps the draft. An unconfirmed
+send is final and counts as a reminder. Watch the `application_reminders` log for
+aggregate counts.
+
 ## Medic certification reminders
 
 `src/worker.ts` preserves Astro's fetch handler and adds Cron Triggers from

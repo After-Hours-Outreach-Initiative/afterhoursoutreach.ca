@@ -519,6 +519,35 @@ export function eventNotificationEmail(
   );
 }
 
+/** Never includes answers. `finishBy` is the last Vancouver date to finish. */
+export function applicationReminderEmail(
+  step: { finishBy: string } | "naloxone",
+  origin: string,
+): EmailContent {
+  const action = (path: string) => ({
+    label: "Continue application",
+    textLabel: "Continue application",
+    url: `${origin}${path}`,
+  });
+  if (step === "naloxone")
+    return emailContent(
+      "One step left in your volunteer application",
+      "Thanks for applying to volunteer with After Hours Outreach. We have your answers, and the last step is Naloxone 101, an online course that takes about 1 hour.\n\nOnce you've taken it, confirm it on our website and an organizer will review your application.",
+      action("/volunteer"),
+    );
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "UTC",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${step.finishBy}T00:00:00Z`));
+  return emailContent(
+    "Finish your volunteer application",
+    `You started an application to volunteer with After Hours Outreach. Your answers are saved, so you can pick up where you left off.\n\nIf you don't make any changes by ${day}, we'll delete your unfinished answers to protect your privacy. You can always start again.`,
+    action("/apply"),
+  );
+}
+
 export function medicCertificationEmail(
   kind: "warning" | "expired",
   expiry: string,
