@@ -27,7 +27,7 @@ const distributed = kitsDistributed({ kitsStart: start, kitsLeft: left });
       </>
     ) : start !== null ? (
       <>
-        Naloxone kits: <strong>{start}</strong> before patrol
+        Naloxone kits: <strong>{start}</strong> before
       </>
     ) : (
       "Record naloxone kits"
@@ -56,7 +56,7 @@ const distributed = kitsDistributed({ kitsStart: start, kitsLeft: left });
       <input type="hidden" name="previousStart" value={start ?? ""} />
       <input type="hidden" name="previousLeft" value={left ?? ""} />
       <label class="volunteer-field">
-        Kits before patrol
+        # of naloxone kits before
         <input
           name="start"
           type="number"
@@ -68,7 +68,7 @@ const distributed = kitsDistributed({ kitsStart: start, kitsLeft: left });
         />
       </label>
       <label class="volunteer-field">
-        Kits after patrol
+        # of naloxone kits after
         <input
           name="left"
           type="number"
@@ -84,7 +84,9 @@ const distributed = kitsDistributed({ kitsStart: start, kitsLeft: left });
         aria-live="polite"
         data-kits-distributed
         set:text={
-          distributed === null ? "" : `Kits distributed: ${distributed}`
+          distributed === null
+            ? ""
+            : `# of naloxone kits distributed: ${distributed}`
         }
       />
       <p data-form-message role="status" hidden></p>

@@ -312,8 +312,8 @@ const fieldLabels: Record<string, string> = {
   seriesTemplate: "Series details",
   seriesId: "Recurring event",
   occurrenceDate: "Patrol date",
-  kitsStart: "Kits before patrol",
-  kitsLeft: "Kits after patrol",
+  kitsStart: "Naloxone kits before",
+  kitsLeft: "Naloxone kits after",
 };
 
 function humanize(value: string) {

@@ -1001,7 +1001,9 @@ onPageLoad((page) => {
     left.setCustomValidity(error);
     const distributed = error ? null : kitsDistributed(counts);
     element.querySelector("[data-kits-distributed]")!.textContent =
-      distributed === null ? "" : `Kits distributed: ${distributed}`;
+      distributed === null
+        ? ""
+        : `# of naloxone kits distributed: ${distributed}`;
   });
 
   form("[data-live-signup]", "/api/v1/events/action", (v) => ({
