@@ -750,6 +750,7 @@ test("organizer staged additions to past events search eligible accounts and com
   assert.equal(candidates[0].category, "new-volunteer");
   assert.deepEqual(Object.keys(candidates[0]).sort(), [
     "category",
+    "developerLabel",
     "id",
     "medicMark",
     "name",

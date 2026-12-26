@@ -26,7 +26,11 @@ export interface EventViewer {
   /** Read-only stand-in for the viewer; never used for writes. */
   actor: Actor;
   /** How a specific volunteer's avatar and badges appear. */
-  person?: { category: AttendeeCategory; medicMark: boolean };
+  person?: {
+    developerLabel?: number;
+    category: AttendeeCategory;
+    medicMark: boolean;
+  };
   /** Medic eligibility for a type, which has no account to derive it from. */
   medicEligible?: boolean;
 }
@@ -72,7 +76,7 @@ export async function resolveEventViewer(
   const person = id
     ? await db
         .prepare(
-          `SELECT u.id, u.name, u.role, p.first_name AS firstName, p.last_name AS lastName,
+          `SELECT u.id, u.name, u.role, u.developer_label AS developerLabel, p.first_name AS firstName, p.last_name AS lastName,
             p.preferred_name AS preferredName, p.naloxone_completed_at AS naloxoneCompletedAt,
             v.active, v.registration_approved AS applicationApproved,
             v.patrol_approved AS patrolApproved,
@@ -86,6 +90,7 @@ export async function resolveEventViewer(
           id: string;
           name: string;
           role: "volunteer" | "organizer";
+          developerLabel: number;
           firstName: string | null;
           lastName: string | null;
           preferredName: string | null;
@@ -102,7 +107,11 @@ export async function resolveEventViewer(
   return {
     value,
     label: name,
-    person: { category: person.category, medicMark: Boolean(person.medicMark) },
+    person: {
+      developerLabel: person.developerLabel,
+      category: person.category,
+      medicMark: Boolean(person.medicMark),
+    },
     actor: {
       ...base,
       id: person.id,

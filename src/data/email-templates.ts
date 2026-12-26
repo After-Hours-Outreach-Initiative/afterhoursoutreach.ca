@@ -308,12 +308,21 @@ export function applicationApprovedNoticeEmail(values: {
 }
 
 export function roleChangedEmail(
-  role: "volunteer" | "organizer",
+  role: "volunteer" | "organizer" | "developer",
+  labelOnly = false,
 ): EmailContent {
+  const name = role === "developer" ? "a developer" : "an organizer";
+  if (labelOnly)
+    return emailContent(
+      "Your team label changed",
+      "You are now listed as " +
+        name +
+        ". Your organizer permissions are unchanged.",
+    );
   return {
-    ...(role === "organizer"
+    ...(role !== "volunteer"
       ? emailContent(
-          "You're now an organizer",
+          "You're now " + name,
           "You can now review applications, manage volunteers and run events. You were signed out, so sign in again to use your new access.",
         )
       : emailContent(

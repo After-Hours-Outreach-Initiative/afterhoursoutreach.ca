@@ -3,6 +3,7 @@ import {
   applicationListUrl,
   applicationListState,
   applicationStatuses,
+  directoryRole,
   directoryCountLabel,
   directoryListUrl,
   directoryView,
@@ -77,7 +78,7 @@ test("application list state preserves approval, search and sorting, dropping ob
   expect(
     volunteerListState(new URLSearchParams("order=medic,medic,new,volunteer"))
       .roleOrder,
-  ).toEqual(["new", "volunteer", "medic", "organizer"]);
+  ).toEqual(["new", "volunteer", "medic", "organizer", "developer"]);
   expect(
     volunteerListState(
       new URL(volunteerListUrl(volunteers), "https://example.org").searchParams,
@@ -186,7 +187,7 @@ test("list return destinations are restricted and untrusted filter inputs are no
     search: "x".repeat(100),
     approval: [],
     roles: [],
-    roleOrder: ["new", "volunteer", "medic", "organizer"],
+    roleOrder: ["new", "volunteer", "medic", "organizer", "developer"],
     statusOrder: ["awaiting", "in-progress", "rejected", "approved"],
     sort: "role",
     direction: "asc",
@@ -358,5 +359,19 @@ test("the result count names the directory and how much of it is shown", () => {
   );
   expect(directoryCountLabel("applications", 0, 1)).toBe(
     "Showing 0 of 1 application",
+  );
+});
+
+test("developer labels distinguish organizers without changing application categories", () => {
+  const p = {
+    role: "organizer",
+    developerLabel: 1,
+    medicMark: 0,
+    category: "outreach-volunteer",
+  } as const;
+  expect(directoryRole(p, "volunteers")).toBe("developer");
+  expect(directoryRole(p, "applications")).toBe("volunteer");
+  expect(directoryRole({ ...p, role: "volunteer" }, "volunteers")).toBe(
+    "volunteer",
   );
 });

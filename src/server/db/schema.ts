@@ -25,6 +25,8 @@ export const user = sqliteTable(
     role: text({ enum: ["volunteer", "organizer"] })
       .notNull()
       .default("volunteer"),
+    // Presentation only. Authorization always uses role.
+    developer_label: integer({ mode: "boolean" }).notNull().default(false),
     application_review_emails: integer({ mode: "boolean" })
       .notNull()
       .default(false),
