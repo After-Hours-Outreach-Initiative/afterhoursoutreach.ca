@@ -609,6 +609,9 @@ test("unfinished application shows current milestones and a keyboard-accessible 
   await createLocalAccount(page.request, baseURL!, false);
   await page.goto("/volunteer");
   await expect(tracker).toBeVisible();
+  await expect(tracker.locator("[data-application-position]")).toHaveText(
+    "Step 1 of 3",
+  );
   await expect(tracker.locator("[data-application-progress-step]")).toHaveCount(
     3,
   );

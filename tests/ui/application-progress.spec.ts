@@ -644,7 +644,7 @@ test("review consent errors wait for interaction or a submission attempt", async
       await expect(error).toBeHidden();
       await confirmation.press("Space");
     } else {
-      await form.getByRole("button", { name: "Submit application" }).click();
+      await form.getByRole("button", { name: "Continue", exact: true }).click();
       await expect(confirmation).toBeFocused();
     }
     await expect(error).toBeVisible();

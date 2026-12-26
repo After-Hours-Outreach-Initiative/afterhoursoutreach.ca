@@ -106,11 +106,13 @@ const reviewSections = sections.map((section) => {
         hidden
         disabled
       >
-        <legend class="sr-only">Review and submit application</legend>
+        <legend class="sr-only">Review application</legend>
         <h2 data-application-step-heading>Review your application</h2>
         <p>
           Review your answers, edit if needed, then accept the Code of Conduct
-          and submit. {revision?"An organizer will review your revised application.":"After submission, complete Naloxone 101, then wait for organizer review."}
+          and {revision
+            ? "submit. An organizer will review your revised application."
+            : "continue. This sends us your answers. Next is Naloxone 101, then organizer review."}
           {/* Discord connection is temporarily disabled: connect Discord with consent to join our server. */}
         </p>
         <button type="button" data-application-edit class="btn btn-quiet">
@@ -151,9 +153,9 @@ const reviewSections = sections.map((section) => {
           type="submit"
           data-application-submit
           class="btn btn-primary"
-          data-loading-label="Submitting application…"
+          data-loading-label={revision ? "Submitting application…" : "Sending answers…"}
         >
-          {revision?"Resubmit application":"Submit application"}
+          {revision?"Resubmit application":"Continue"}
         </button>
       </fieldset>
     </>

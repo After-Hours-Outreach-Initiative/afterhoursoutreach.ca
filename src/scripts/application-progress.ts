@@ -51,6 +51,14 @@ export function syncApplicationProgress(page: Document) {
       step.dataset.state = updated.dataset.state;
     } else step.replaceWith(document.importNode(updated, true));
   }
+  tracker
+    .querySelector("[data-application-position]")!
+    .replaceWith(
+      document.importNode(
+        next.querySelector("[data-application-position]")!,
+        true,
+      ),
+    );
   tracker.dataset.progressVersion = next.dataset.progressVersion;
   if (restoreFocus && !focused?.isConnected)
     focusAfterUpdate(

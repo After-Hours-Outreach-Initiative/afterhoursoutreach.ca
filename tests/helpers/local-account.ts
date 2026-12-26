@@ -114,9 +114,7 @@ export async function reviewLocalApplication(page: Page) {
 export async function submitLocalApplication(page: Page) {
   await reviewLocalApplication(page);
   await page.locator('[name="codeOfConductAccepted"]').check();
-  await page
-    .getByRole("button", { name: "Submit application", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
 }
 
 export async function createLocalAccount(
