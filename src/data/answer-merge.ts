@@ -51,9 +51,3 @@ export function mergeAnswers<T extends object>(
   }
   return { answers: merged, conflicts };
 }
-
-export function answerLabel(fields: readonly string[]) {
-  return fields
-    .map((field) => field.replace(/([A-Z])/g, " $1").toLowerCase())
-    .join(" / ");
-}
