@@ -1,63 +1,32 @@
 ---
 title: Events and registrations
-description: Event refresh, visibility compatibility, concurrency, and notification boundaries.
+description: Event refresh, storage, concurrency, and recurring series.
 ---
 
-Implements the [Events specification](/specification/events/).
+Implements the [Events specification](/specification/events/). Recurring series are
+covered in the [database guide](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/src/server/db/README.md#recurring-series).
 
 ## Refresh and authorization
 
-The browser checks `/api/v1/events/version` every five seconds, or every 60 seconds
-while awaiting application approval, and refreshes event cards only when their
-scoped version changes. Approval is detected automatically and restores five-second
-polling. Polling pauses in hidden tabs and checks immediately when returning to the
-page. Your own saved changes still refresh immediately; filters, focus, and open
-editor drafts are preserved.
+The page checks `/api/v1/events/version` every five seconds, or every 60 seconds while
+an application awaits approval, and refreshes the cards only when the version changes.
+Checking stops while the tab is hidden or after five minutes without activity.
 
-Event details are protected at the API boundary as well as on rendered pages.
-Anonymous and pending-account versions contain no event details or event-activity
-signal.
-
-## Visibility compatibility
-
-The existing `open`/`hidden` API and database fields remain compatible. The
-editor saves them together (`true`/`false` when on, `false`/`true` when off).
-Older events with either registration closed or the event hidden are treated
-as off until an organizer explicitly turns visibility on.
+The API enforces the same access rules as the pages. Versions for visitors and pending
+accounts reveal no event details or activity.
 
 ## Persistence and concurrency
 
-`/volunteer` is request-rendered and lists D1 records. D1 triggers enforce the
-[eligibility and capacity rules](/specification/events/) across concurrent
-requests. Edits use version checks to reject stale writes rather than overwrite
-another organizer's changes.
-
-Each event, recurring series, and series template stores `unregister_minutes`
-(0 to 10080, default 30). `signupDeadline` closes a volunteer's own registering and
-unregistering that long after the start, capped at the event's end; organizers
-have until the end. The write rechecks it. An organizer registering after the
-volunteers' deadline is recorded in `added_by`. Organizer roster removals are
-unaffected.
-
-Recurring series generate their dates two months ahead, and volunteers can
-register for any of them.
-
-Cancelled events disappear from event lists and calendars. Their details,
-registration records, and audit history are retained. Organizers
-can see cancellations in the audit log, including events with no registrations.
-Cancelled recurring dates are not regenerated. A future cancelled date that is
-still on its series' schedule stays in the organizer's list and can be restored
-with its card's **Restore** button; its registrations stay cancelled. Dates
-cancelled by a schedule change (`seriesSchedule` or `seriesEndDate` in the
-cancellation audit) are restored automatically when a later schedule edit
-includes them again.
-Hiding/closing updates visibility and registration state without cancelling
-existing bookings.
-Access-revocation workflows cancel affected future bookings atomically.
-
-Organizer mutations default to no email unless the API receives `notify: true`.
-The prompt behavior and silent actions are defined in the
-[Notifications specification](/specification/notifications/#organizer-choices).
-
-See [Notification delivery](/implementation/notifications/) for transactional
-outboxes, leases, and retry limits.
+- D1 triggers enforce eligibility and capacity across concurrent requests.
+- Edits check the event's version, so a stale edit is rejected instead of overwriting
+  another organizer's change.
+- **Public visibility** is stored as two fields, `open` and `hidden`, which are saved
+  together. An older event with either one off counts as off.
+- `unregister_minutes` (0 to 10080, default 30) sets the registration deadline.
+  `signupDeadline` caps it at the event's end.
+- `added_by` records the organizer who registered someone, or an organizer who
+  registered after the volunteers' deadline.
+- Cancelled events keep their details, registrations, and audit history. Cancelled
+  recurring dates are not generated again.
+- API changes send no email unless the request has `notify: true`. The site sets it
+  for the changes listed in the [Notifications specification](/specification/notifications/#organizer-changes).

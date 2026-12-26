@@ -1,12 +1,7 @@
 ## Development
 
-When starting the dev server, use background mode:
-
-```
-astro dev --background
-```
-
-Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
+Start the dev server with `pnpm dev`, which runs it in the background. Manage it with
+`pnpm astro dev stop`, `pnpm astro dev status`, and `pnpm astro dev logs`.
 
 After creating or regenerating a database migration, run `pnpm db:migrate:local`
 before handing off the change so the local development database matches the code.
@@ -69,13 +64,4 @@ exceptions; preserve their artwork.
 
 For any work under docs/, read and follow docs/AGENTS.md.
 
-Full documentation: https://docs.astro.build
-
-Consult these guides before working on related tasks:
-
-- [Adding pages, dynamic routes, or middleware](https://docs.astro.build/en/guides/routing/)
-- [Working with Astro components](https://docs.astro.build/en/basics/astro-components/)
-- [Using React, Vue, Svelte, or other framework components](https://docs.astro.build/en/guides/framework-components/)
-- [Adding or managing content](https://docs.astro.build/en/guides/content-collections/)
-- [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
-- [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
+Astro's own documentation is at https://docs.astro.build.
