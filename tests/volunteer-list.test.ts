@@ -271,6 +271,54 @@ test("full-name searches are literal, ASCII-insensitive and count all statuses b
   ).toEqual([]);
 });
 
+test("the Medic filter and its count include every Medic badge, whatever their other role", () => {
+  const medic = { category: "medic", medicMark: 1 } as const;
+  const people = [
+    person("medic", medic),
+    person("new-medic", { medicMark: 1 }),
+    person("organizer-medic", { ...medic, role: "organizer" }),
+    person("developer-medic", {
+      ...medic,
+      role: "organizer",
+      developerLabel: 1,
+    }),
+    person("organizer", { category: "outreach-volunteer", role: "organizer" }),
+    person("outreach", { category: "outreach-volunteer" }),
+  ];
+  const view = (query: string) =>
+    directoryView(
+      people,
+      "volunteers",
+      volunteerListState(new URLSearchParams(query)),
+    );
+  const ids = (query: string) => view(query).rows.map(({ id }) => id);
+  // Sorting still groups people by one role each.
+  expect(ids("role=medic")).toEqual([
+    "new-medic",
+    "medic",
+    "organizer-medic",
+    "developer-medic",
+  ]);
+  expect(view("").roleCounts).toEqual({
+    new: 1,
+    volunteer: 1,
+    medic: 4,
+    organizer: 2,
+    developer: 1,
+  });
+  expect(ids("role=organizer")).toEqual(["organizer", "organizer-medic"]);
+  // Someone who matches two chosen roles is listed once.
+  expect(ids("role=medic&role=organizer")).toEqual([
+    "new-medic",
+    "medic",
+    "organizer",
+    "organizer-medic",
+    "developer-medic",
+  ]);
+  // Medics who are also organizers count in search results too.
+  expect(view("q=organizer").roleCounts.medic).toBe(1);
+});
+
 test("application sorting preserves status precedence, latest completions, null dates and stable name/id ties", () => {
   const people = [
     person("b", { name: "ALPHA", applicationCompletedAt: 1 }),
