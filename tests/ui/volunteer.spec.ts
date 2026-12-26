@@ -130,6 +130,54 @@ test("events show all permitted event types and ignore legacy filters while pres
   }
 });
 
+// A smooth scroll here can leave the fixed app dock behind on iOS.
+for (const { device, ios } of [
+  { device: "an iPhone", ios: true },
+  { device: "other phones", ios: false },
+])
+  test(`calendar dates ${ios ? "jump" : "glide"} to their event on ${device} and keep the dock in place`, async ({
+    page,
+  }) => {
+    await page.addInitScript((ios) => {
+      const supports = CSS.supports.bind(CSS) as (...args: string[]) => boolean;
+      CSS.supports = (...args: string[]) =>
+        args[0] === "-webkit-touch-callout" ? ios : supports(...args);
+      const scrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (options) {
+        if (this.matches("[data-live-event]") && typeof options === "object")
+          document.documentElement.dataset.eventScroll = options.behavior;
+        scrollIntoView.call(this, options);
+      };
+    }, ios);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await (
+      await openLocalAccountSwitcher(page)
+    )
+      .locator('[data-switch-user="local-fixture-user-dana"]')
+      .click();
+    // Scripts reveal the month buttons, and handle date taps from then on.
+    await expect(page.locator('[data-calendar-step="next"]')).toBeVisible();
+    const link = page.locator("[data-calendar-event]").last();
+    const id = await link.getAttribute("data-calendar-event");
+    const card = page.locator(`[data-live-event="${id}"]`);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`#event-${id}$`));
+    await expect(card).toBeFocused();
+    await expect(card).toBeInViewport();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-event-scroll",
+      ios ? "instant" : "smooth",
+    );
+    expect(
+      await page
+        .locator(".app-dock")
+        .evaluate((dock) => innerHeight - dock.getBoundingClientRect().bottom),
+    ).toBeCloseTo(0, 0);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/#event-/);
+    await expect(link).toBeInViewport();
+  });
+
 // It counts and pages through every listed event, so it needs fresh data.
 test("event calendar links visible cards, reaches later months, and survives live event changes @serial", async ({
   page,
