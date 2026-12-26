@@ -58,6 +58,8 @@ const signupsShown = closesAt > now;
 const cadence = seriesCadence(event);
 const unregisterOpen =
   Boolean(event.signedUp) && !event.cancelledAt && signupsShown;
+// Kept in place but unavailable for the rest of a running patrol.
+const unregisterClosed = Boolean(event.signedUp) && ongoing && !signupsShown;
 const registrationOpen =
   signupsShown &&
   Boolean(event.open) &&
@@ -210,7 +212,16 @@ const blocked =
         blocked !== "This event is full." && <p>{blocked}</p>}
     </div>
     <div class="volunteer-actions">
-      {preview ? (
+      {unregisterClosed ? (
+        <button
+          class="btn btn-red"
+          type="button"
+          disabled
+          title={`Unregistering closed at ${formatEventTime(closesAt)}`}
+        >
+          Unregister
+        </button>
+      ) : preview ? (
         unregisterOpen ? (
           <button class="btn btn-red" type="button" disabled data-preview>
             Unregister
