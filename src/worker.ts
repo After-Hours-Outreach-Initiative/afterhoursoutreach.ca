@@ -10,6 +10,7 @@ import {
   medicDiscoveryCron,
   processMedicCertificationNotifications,
 } from "./server/medic-certifications";
+import { runApplicationReminderJob } from "./server/application-reminders";
 import { runDuePendingActions } from "./server/pending-actions";
 
 export default {
@@ -29,6 +30,10 @@ export default {
       await runSubmissionNotificationJob(bindings);
     if (![medicDiscoveryCron, medicDeliveryCron].includes(controller.cron))
       return;
+    await runApplicationReminderJob(
+      bindings,
+      controller.cron === medicDiscoveryCron,
+    );
     try {
       const result = await processMedicCertificationNotifications(
         bindings,

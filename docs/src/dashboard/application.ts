@@ -204,6 +204,11 @@ export class Application {
         ],
       },
       {
+        name: "Application reminders",
+        table: "application_reminder",
+        columns: ["step", "status", "created_at", "sent_at", "lease_until"],
+      },
+      {
         name: "Event delivery batches",
         table: "event_notification_batch",
         columns: ["id", "status", "outcome", "created_at", "lease_until"],
@@ -465,6 +470,7 @@ export class Application {
           ["two_factor", "user_id"],
           ["application_draft", "user_id"],
           ["application_draft_generation", "user_id"],
+          ["application_reminder", "user_id"],
           ["profile", "user_id"],
           ["volunteer_status", "user_id"],
           ["signup", "user_id"],
@@ -527,6 +533,7 @@ export class Application {
           "application_submission_notification",
           "application_draft",
           "application_draft_generation",
+          "application_reminder",
           "two_factor",
           "account",
           "session",

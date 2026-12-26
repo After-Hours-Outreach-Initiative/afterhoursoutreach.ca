@@ -11,6 +11,7 @@ import {
   eventCancelledEmail,
   eventChangedEmail,
   eventNotificationEmail,
+  applicationReminderEmail,
   medicCertificationEmail,
   patrolSeriesChangedEmail,
   patrolSeriesShortenedEmail,
@@ -352,6 +353,8 @@ test("role, series and medic notifications include HTML and plain text", () => {
     patrolSeriesShortenedEmail(),
     medicCertificationEmail("warning", "2026-11-15", origin),
     medicCertificationEmail("expired", "2026-10-20", origin),
+    applicationReminderEmail({ finishBy: "2026-11-15" }, origin),
+    applicationReminderEmail("naloxone", origin),
   ];
   for (const content of messages) {
     assert.ok(content.html?.includes("<h1"));
@@ -369,8 +372,11 @@ test("role, series and medic notifications include HTML and plain text", () => {
     );
   assert.match(messages[4].text, /stays valid through that date/);
   assert.match(messages[5].text, /expired on 2026-10-20/);
-  for (const content of messages.slice(4))
+  for (const content of messages.slice(4, 6))
     assert.ok(content.text.endsWith(`${origin}/volunteer/account`));
+  assert.match(messages[6].text, /by November 15, 2026, we'll delete/);
+  assert.ok(messages[6].text.endsWith(`${origin}/apply`));
+  assert.ok(messages[7].text.endsWith(`${origin}/volunteer`));
 });
 
 test("notification HTML escapes names, locations and organizer-provided reasons", () => {

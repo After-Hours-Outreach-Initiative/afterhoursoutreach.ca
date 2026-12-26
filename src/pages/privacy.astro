@@ -121,10 +121,11 @@ const account = await loadAccountNavigation(
         Submission makes your profile available for organizer review.
       </p>
       <p class="mt-6">
-        Inactive drafts are not automatically deleted. Draft answers stay saved
-        until you submit or discard them, we remove them under the retention
-        schedule below, or a separate deletion request is handled. Browser
-        copies on offline devices require separate attention.
+        If you leave a draft unchanged for 7 days, we email you a reminder. If
+        it stays unchanged for 30 days, we automatically delete its answers from
+        your account, but never sooner than 23 days after the reminder.
+        Submitting or discarding a draft removes it sooner. Browser copies on
+        offline devices require separate attention.
       </p>
       <p class="mt-6">
         Successful submission removes the account draft and clears the browser
@@ -206,7 +207,8 @@ const account = await loadAccountNavigation(
         access-change emails also use it when an organizer chooses to send them.
         Their content can include event details, access status, and an
         organizer-entered reason. Production medic-certification reminders
-        include the expiry date listed in the profile. Notification content and
+        include the expiry date listed in the profile. Reminders to finish an
+        application include none of your answers. Notification content and
         delivery records are also stored in D1. Do not put sensitive answers in
         emailed reasons.
       </p>
@@ -291,18 +293,18 @@ const account = await loadAccountNavigation(
         exceptions below.
       </p>
       <p class="mt-6">
-        Our Privacy officer is responsible for administering the following
-        schedule through manual reviews and deletion, as well as handling
-        individual requests through the contact below. There is no general
-        automated retention cleanup. The periods below are our retention rules,
-        not a claim that deletion happens automatically.
+        Unsubmitted drafts are deleted automatically. Our Privacy officer is
+        responsible for administering the rest of the following schedule through
+        manual reviews and deletion, as well as handling individual requests
+        through the contact below. Those periods are our retention rules, not a
+        claim that deletion happens automatically.
       </p>
       <ul class="mt-6 list-disc space-y-4 pl-6">
         <li>
-          <strong>Unsubmitted drafts:</strong> delete draft answers after 30
-          days without an answer edit. Browser copies on offline devices cannot
-          be remotely erased and need separate handling when the site is next
-          used.
+          <strong>Unsubmitted drafts:</strong> automatically delete draft
+          answers after 30 days without an answer edit, and at least 23 days
+          after a reminder email. Browser copies on offline devices cannot be
+          remotely erased and need separate handling when the site is next used.
         </li>
         <li>
           <strong>Accounts without a submitted application:</strong> delete

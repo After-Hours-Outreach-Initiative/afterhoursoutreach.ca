@@ -28,7 +28,8 @@ Successful submission removes the account draft and the current browser copy.
 Sign-out clears synced browser copies but leaves unsynced backups. Offline
 browsers cannot be remotely erased; old copies must be handled on reconnect or
 by clearing site data. Drafts are not returned through organizer profile views.
-There is no time-based automatic abandoned-draft purge.
+A daily job deletes drafts after 30 days without an answer edit, following a
+reminder; see [Notification delivery](/implementation/notifications/#application-reminders-and-draft-deletion).
 
 Sources: [application page](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/src/pages/apply.astro),
 [draft persistence](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/src/server/db/application-drafts.ts), and
@@ -107,9 +108,10 @@ present, and preview mode excludes live OAuth/sync.
 ## Retention and cleanup boundaries
 
 The [public policy](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/src/pages/privacy.astro)
-now documents manual retention rules and request handling. There is no general
-scheduled cleanup of inactive drafts, profiles, event histories, or audit records.
-The scheduled Worker jobs cover Discord synchronization and notification delivery.
+documents automatic draft deletion, manual retention rules for everything else, and
+request handling. There is no scheduled cleanup of profiles, event histories, or
+audit records. The other scheduled Worker jobs cover Discord synchronization and
+notification delivery.
 
 `cleanupAuthRecords` in `src/server/db/rate-limits.ts` deletes up to 100 expired
 verification records and 100 expired abuse counters per invocation, during

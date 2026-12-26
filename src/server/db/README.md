@@ -13,6 +13,7 @@ operations. Edit files here, not generated SQL in `drizzle/`.
 | `volunteers.ts`               | Approval, activation, roles, access-related cancellations, and sensitive-profile auditing.                                                       |
 | `profiles.ts`                 | Application validation and transactional profile updates.                                                                                        |
 | `application-drafts.ts`       | Owner-only incomplete application snapshots, optimistic revision checks, and atomic session/submission guards.                                   |
+| `application-reminders.ts`    | Who is owed a reminder, its one-per-wait ledger, and guarded deletion of expired drafts.                                                         |
 | `access.ts`                   | Verified account context and authorization, rechecked inside writes.                                                                             |
 | `policy.ts`                   | User-facing signup eligibility previews and shared email policy. Previews do not replace atomic database enforcement.                            |
 | `sessions.ts`                 | Ownership-scoped session lookup and second-factor verification markers.                                                                          |

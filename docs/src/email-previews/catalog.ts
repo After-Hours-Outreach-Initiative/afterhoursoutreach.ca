@@ -2,6 +2,7 @@ import {
   accessRegistrationCancelledEmail,
   applicationApprovedNoticeEmail,
   applicationRejectedEmail,
+  applicationReminderEmail,
   applicationSubmittedEmail,
   emailSenders,
   eventCancelledEmail,
@@ -47,6 +48,7 @@ const source = {
   patrols: "src/server/db/patrol-series.ts",
   submission: "src/server/db/submission-notifications.ts",
   medic: "src/server/medic-certifications.ts",
+  reminders: "src/server/application-reminders.ts",
 };
 const optionalDelivery =
   "The saved change itself does not depend on email delivery.";
@@ -474,6 +476,26 @@ export const emailPreviews: EmailPreview[] = [
         patrolSeriesStoppedEmail(reason.value, seriesEvent),
       ),
     ),
+  },
+  {
+    id: "application-reminder",
+    name: "Reminder to finish an application",
+    group: "Applications and access",
+    trigger:
+      "The daily job finds a draft unchanged for 7 days, or a submitted application still waiting on Naloxone 101 after 7 days.",
+    delivery:
+      "Automatic production-only reminder, sent once per wait. Local development and branch previews do not run these sends.",
+    source: source.reminders,
+    examples: [
+      example(
+        "Unfinished answers",
+        applicationReminderEmail({ finishBy: "2026-11-15" }, origin),
+      ),
+      example(
+        "Waiting on Naloxone 101",
+        applicationReminderEmail("naloxone", origin),
+      ),
+    ],
   },
   {
     id: "medic-expiring",
