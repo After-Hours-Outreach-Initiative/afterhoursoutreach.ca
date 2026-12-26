@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   eventCancelledEmail,
   eventChangedEmail,
+  registrationAddedEmail,
   registrationChangedEmail,
   type EmailContent,
 } from "../../data/email-templates";
@@ -311,12 +312,18 @@ export async function searchSignupCandidates(
   return rows.results;
 }
 
+const staleVolunteersMessage =
+  "A selected volunteer is already registered or is no longer eligible for this event. Remove them or search again. No volunteers were added.";
+const tooManyVolunteersMessage = (count: number, remaining: number) =>
+  `Can't add ${count} volunteer${count === 1 ? "" : "s"}. Only ${remaining} spot${remaining === 1 ? "" : "s"} remaining.`;
+
 /** One INSERT and one audit in a transaction: no partially added staged lists. */
 export async function addEventVolunteers(
   db: Env["DB"],
   actor: Actor,
   eventId: string,
   input: unknown,
+  notify = false,
 ) {
   requireOrganizer(actor);
   const parsed = addVolunteersSchema.safeParse(input);
@@ -337,9 +344,31 @@ export async function addEventVolunteers(
       "New volunteers need an event with orientation.",
     );
   const rows = parsed.data.map((row) => ({ id: crypto.randomUUID(), ...row }));
+  const email = notify ? registrationAddedEmail(event) : null;
   const registered = rows.flatMap((row) =>
     "userId" in row ? [row.userId] : [],
   );
+  // An emailed addition waits for undo, and is checked up to its first write when
+  // it is requested. Refuse a full event or a stale choice then, not at the end.
+  if (email && event.startsAt > Date.now()) {
+    const check = await db
+      .prepare(
+        `SELECT max(0, e.spots - ${confirmedSignupsSql}) AS remaining,
+          (SELECT count(*) FROM user u JOIN profile p ON p.user_id = u.id
+            JOIN volunteer_status v ON v.user_id = u.id
+            WHERE u.id IN (SELECT value FROM json_each(?)) AND ${signupCandidateSql}) AS eligible
+        FROM event e WHERE e.id = ?`,
+      )
+      .bind(JSON.stringify(registered), eventId)
+      .first<{ remaining: number; eligible: number }>();
+    if (check && check.eligible !== registered.length)
+      throw new RequestError(409, staleVolunteersMessage);
+    if (check && rows.length > check.remaining)
+      throw new RequestError(
+        409,
+        tooManyVolunteersMessage(rows.length, check.remaining),
+      );
+  }
   const operation = crypto.randomUUID();
   const now = Date.now();
   try {
@@ -376,14 +405,35 @@ export async function addEventVolunteers(
         SELECT ?, ?, ?, 'signup_manually_added', '["volunteers"]', ? WHERE changes() = ?`,
         )
         .bind(operation, eventId, actor.id, now, rows.length),
+      // The operation and new signup IDs scope this to the committed additions.
+      ...(email && registered.length
+        ? [
+            db
+              .prepare(
+                `INSERT INTO event_notification (id, operation_id, user_id, subject, body, created_at, delivery_to)
+          SELECT lower(hex(randomblob(16))), ?, s.user_id, ?, ?, ?, u.email
+          FROM signup s JOIN user u ON u.id=s.user_id AND u.email_verified=1
+          JOIN event e ON e.id=s.event_id
+          WHERE s.id IN (SELECT value FROM json_each(?)) AND s.status='confirmed'
+            AND e.id=? AND e.starts_at > ${nowMsSql} AND e.cancelled_at IS NULL
+            AND EXISTS(SELECT 1 FROM event_audit WHERE id=?)`,
+              )
+              .bind(
+                operation,
+                email.subject,
+                email.text,
+                now,
+                JSON.stringify(rows.map((row) => row.id)),
+                eventId,
+                operation,
+              ),
+          ]
+        : []),
     ]);
     if (!(results[0].results[0] as { allowed: number })?.allowed)
       throw new RequestError(403, "Your sign-in changed. Sign in again.");
     if (!results[1].meta.changes)
-      throw new RequestError(
-        409,
-        "A selected volunteer is already registered or is no longer eligible for this event. Remove them or search again. No volunteers were added.",
-      );
+      throw new RequestError(409, staleVolunteersMessage);
     return {
       operation,
       message:
@@ -427,7 +477,7 @@ export async function addEventVolunteers(
         throw new RequestError(
           409,
           rows.length > capacity.remainingSpots
-            ? `Can't add ${volunteers}. Only ${spots} remaining.`
+            ? tooManyVolunteersMessage(rows.length, capacity.remainingSpots)
             : `Couldn't add ${volunteers} because the event filled up. ${spots} remaining now. Try again.`,
         );
       }
