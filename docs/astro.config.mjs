@@ -133,6 +133,10 @@ export default defineConfig({
             { label: "Deployment", slug: "implementation/deployment" },
             { label: "Testing", slug: "implementation/testing" },
             {
+              label: "Tricky cases to check",
+              slug: "implementation/test-scenarios",
+            },
+            {
               label: "Privacy implementation review",
               slug: "implementation/privacy",
             },

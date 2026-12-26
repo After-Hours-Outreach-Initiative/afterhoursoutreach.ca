@@ -8,6 +8,9 @@ description: Run isolated Vitest and Playwright tests for the application.
 Non-browser tests use Vitest, configured in `vitest.config.ts`. Playwright
 remains the browser runner.
 
+For what to try by hand before a change goes live, see
+[Tricky cases to check](/implementation/test-scenarios/).
+
 ## Commands
 
 | Command              | Coverage                                                                            |
