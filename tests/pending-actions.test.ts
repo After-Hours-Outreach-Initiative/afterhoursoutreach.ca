@@ -4,12 +4,14 @@ import { env } from "cloudflare:workers";
 import type { AuthBindings } from "../src/server/auth";
 import type { Actor } from "../src/server/db/access";
 import {
+  addEventVolunteers,
   addManualSignup,
   ensurePatrolOccurrences,
   savePatrolSeries,
 } from "../src/server/db/events";
 import { eventActionSchema } from "../src/server/events/actions";
 import { RequestError } from "../src/server/http";
+import { organizerActionSchema } from "../src/server/organizer-actions";
 import {
   assertUnlocked,
   listPendingActions,
@@ -556,4 +558,128 @@ test("edits volunteers are not emailed about are made straight away", async () =
     ),
     null,
   );
+});
+
+test("organizer additions wait for undo and email only newly booked accounts", async () => {
+  const actor = await organizer();
+  const volunteer = await organizer("new-account");
+  await patrol(actor, "roster", 6, 1);
+  const manual = { name: "Walk-in", medic: false, newVolunteer: false };
+  const data = {
+    action: "add-volunteers",
+    id: "roster",
+    volunteers: [manual, { userId: volunteer.id }],
+    notify: true,
+  };
+  const schedule = (input: unknown) =>
+    schedulePendingAction(
+      bindings,
+      actor,
+      "events",
+      eventActionSchema.parse(input),
+    );
+  assert.equal(await schedule({ ...data, notify: false }), null);
+  assert.equal(await schedule({ ...data, volunteers: [manual] }), null);
+  const first = await schedule(data);
+  assert.ok(first);
+  await undoPendingAction(env.DB, actor, first.action.id);
+  assert.equal(await count("SELECT count(*) n FROM signup"), 1);
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 0);
+  const second = await schedule(data);
+  assert.ok(second);
+  const result = await runPendingAction(bindings, second.action.id, actor);
+  assert.equal(result?.status, "done");
+  assert.equal(await count("SELECT count(*) n FROM signup"), 3);
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 1);
+  const notice = await env.DB.prepare(
+    "SELECT user_id,body FROM event_notification",
+  ).first<{ user_id: string; body: string }>();
+  assert.equal(notice?.user_id, volunteer.id);
+  assert.match(notice!.body, /An organizer registered you/);
+  assert.match(notice!.body, /Meeting point: Point/);
+  await assert.rejects(
+    addEventVolunteers(env.DB, actor, "roster", data.volunteers, true),
+    statusError(409),
+  );
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 1);
+  await patrol(actor, "history", 4, 0);
+  await env.DB.prepare("UPDATE event SET starts_at=0 WHERE id='history'").run();
+  assert.equal(await schedule({ ...data, id: "history" }), null);
+  await addEventVolunteers(env.DB, actor, "history", data.volunteers, true);
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 1);
+});
+
+test("an approval keeps its welcome message until it runs, and a second approval with one is out of date", async () => {
+  const actor = await organizer();
+  await organizer("applicant");
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved = 0, patrol_approved = 0, approved_by = NULL, approved_at = NULL WHERE user_id = 'applicant'",
+  ).run();
+  await env.DB.prepare(
+    "UPDATE user SET role = 'volunteer' WHERE id = 'applicant'",
+  ).run();
+  const approval = organizerActionSchema.parse({
+    action: "status",
+    userId: "applicant",
+    version: 0,
+    active: true,
+    applicationApproved: true,
+    patrolApproved: false,
+    notify: true,
+    approvalMessage: "Welcome aboard!",
+  });
+  const pending = await schedulePendingAction(
+    bindings,
+    actor,
+    "organizer",
+    approval,
+  );
+  assert.ok(pending);
+  assert.ok(!JSON.stringify(pending).includes("Welcome aboard!"));
+  await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(
+    await count(
+      "SELECT count(*) AS n FROM event_notification WHERE user_id = 'applicant' AND body LIKE '%Welcome aboard!%'",
+    ),
+    1,
+  );
+  await assert.rejects(
+    schedulePendingAction(bindings, actor, "organizer", approval),
+    statusError(409),
+  );
+});
+
+test("a waiting addition is refused at once when it cannot fit, and blocks no other change", async () => {
+  const actor = await organizer();
+  const volunteer = await organizer("waiting-account");
+  const other = await organizer("other-account");
+  await patrol(actor, "roster", 3, 1);
+  const manual = { name: "Walk-in", medic: false, newVolunteer: false };
+  const add = (volunteers: unknown[]) =>
+    eventActionSchema.parse({
+      action: "add-volunteers",
+      id: "roster",
+      volunteers,
+      notify: true,
+    });
+  const schedule = (volunteers: unknown[]) =>
+    schedulePendingAction(bindings, actor, "events", add(volunteers));
+  // Already registered, then one more than the two free places.
+  await assert.rejects(schedule([{ userId: actor.id }]), statusError(409));
+  await assert.rejects(
+    schedule([{ userId: volunteer.id }, manual, manual]),
+    statusError(409),
+  );
+  const first = await schedule([{ userId: volunteer.id }]);
+  assert.ok(first);
+  await assertUnlocked(env.DB, "events", add([manual]));
+  await assertUnlocked(env.DB, "events", save("roster", 3));
+  const second = await schedule([{ userId: other.id }]);
+  assert.ok(second);
+  for (const { action } of [first, second])
+    assert.equal(
+      (await runPendingAction(bindings, action.id, actor))?.status,
+      "done",
+    );
+  assert.equal(await count("SELECT count(*) n FROM event_notification"), 2);
 });

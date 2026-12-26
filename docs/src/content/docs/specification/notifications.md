@@ -34,6 +34,11 @@ Delivery failure leaves the underlying change saved and exposes pending delivery
 for follow-up. Organizers can retry pending notifications; unresolved older
 deliveries require investigation.
 
+Adding volunteers with accounts to an upcoming event emails them unless the
+organizer clears the option. Names without an account, and additions to past
+events, send nothing. A waiting addition holds no place and blocks no other
+change to the event, so it can fail if the event fills up first.
+
 Volunteer self-service sign-ups and cancellations, event creation, and orientation
 completion confirm on screen without sending email.
 

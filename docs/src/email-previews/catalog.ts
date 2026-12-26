@@ -11,6 +11,7 @@ import {
   patrolSeriesChangedEmail,
   patrolSeriesShortenedEmail,
   patrolSeriesStoppedEmail,
+  registrationAddedEmail,
   registrationChangedEmail,
   roleChangedEmail,
   signInEmailContent,
@@ -370,6 +371,18 @@ export const emailPreviews: EmailPreview[] = [
           eventCancelledEmail(event, reason.value),
         ),
       ),
+    ),
+  },
+  {
+    id: "registration-added",
+    name: "Registration added",
+    group: "Events and patrols",
+    trigger:
+      "An organizer adds a volunteer with an account to an upcoming event and leaves the email option checked.",
+    delivery: optionalDelivery,
+    source: source.events,
+    examples: events.map(({ name, event }) =>
+      notification(name, registrationAddedEmail(event)),
     ),
   },
   {

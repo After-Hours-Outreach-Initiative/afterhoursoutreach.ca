@@ -64,6 +64,7 @@ function progressive(verb: string) {
 // Every summary starts with its verb: "Cancelling Tue, Nov 17" becomes
 // "Cancelled Tue, Nov 17" once it is made.
 const pastTenses: Record<string, string> = {
+  Adding: "Added",
   Approving: "Approved",
   Cancelling: "Cancelled",
   Changing: "Changed",

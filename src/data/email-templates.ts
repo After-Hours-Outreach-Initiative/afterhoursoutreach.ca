@@ -214,6 +214,7 @@ export function volunteerAccessEmail(
   changed: readonly VolunteerAccessField[],
   approvingOrganizerName?: string,
   revocationReason?: string,
+  approvalMessage?: string,
 ): EmailContent {
   const reason = revocationReason ? `Reason: ${revocationReason}\n\n` : "";
   const inactive = `Contact an organizer at ${contactEmail} to restore access.`;
@@ -226,6 +227,7 @@ export function volunteerAccessEmail(
     label: "View application",
     path: "/volunteer",
   } as const;
+  const welcome = approvalMessage?.trim();
   const approvedNextStep = !active
     ? `Your volunteer account is inactive, so you can't register for events yet. ${inactive}`
     : register;
@@ -280,7 +282,7 @@ export function volunteerAccessEmail(
   return {
     ...emailContent(
       "Your volunteer application is approved",
-      `${approvingOrganizerName ?? "An organizer"} approved your volunteer application. Thank you for volunteering!\n\n${approvedNextStep}`,
+      `${approvingOrganizerName ?? "An organizer"} approved your volunteer application. Thank you for volunteering!\n\n${welcome ? welcome + "\n\n" : ""}${approvedNextStep}`,
     ),
     ...(active ? {} : { action: "none" as const }),
   };
@@ -385,6 +387,15 @@ export function eventCancelledEmail(
     `${eventDetails(event.startsAt, withOrientation(event))}${reasonLine(reason)}\n\nAn organizer cancelled this event.`,
     undefined,
     "Your event was cancelled",
+  );
+}
+
+export function registrationAddedEmail(event: EmailEvent): EmailContent {
+  return emailContent(
+    `You’re registered for ${formatEventDay(event.startsAt)}`,
+    `An organizer registered you for this event. Your spot is reserved.\n\n${eventDetails(event.startsAt, withOrientation(event), event.meetingPoint)}`,
+    undefined,
+    "You’re registered",
   );
 }
 

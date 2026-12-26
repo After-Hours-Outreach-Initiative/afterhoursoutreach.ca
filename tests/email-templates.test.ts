@@ -449,3 +449,35 @@ test("medic certification emails carry the expiry date in the subject and bold i
     expired.html?.includes("Your medic certification has expired</h1>"),
   );
 });
+
+test("a welcome message only augments the application approval email", () => {
+  const status = {
+    active: true,
+    applicationApproved: true,
+    patrolApproved: false,
+  };
+  const approval = (message?: string) =>
+    volunteerAccessEmail(
+      status,
+      ["applicationApproved"],
+      "Sam",
+      undefined,
+      message,
+    );
+  assert.deepEqual(approval("   "), approval());
+  const note = "Welcome, <Robin>!\nThanks for helping.";
+  assert.equal(
+    approval(note).text,
+    approval().text.replace("You can register", note + "\n\nYou can register"),
+  );
+  assert.equal(approval(note).subject, approval().subject);
+  assert.ok(
+    !volunteerAccessEmail(
+      status,
+      ["patrolApproved"],
+      "Sam",
+      undefined,
+      note,
+    ).text.includes(note),
+  );
+});
