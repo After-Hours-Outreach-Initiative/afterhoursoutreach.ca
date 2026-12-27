@@ -17,6 +17,7 @@ interface Props {
     role: "volunteer" | "organizer";
     category: AttendeeCategory;
     medicMark: boolean;
+    teamLead: boolean;
   }[];
   current: EventViewer | null;
 }
@@ -114,12 +115,14 @@ const searchId = `view-as-search-${crypto.randomUUID()}`;
                   name={person.name}
                   category={person.category}
                   medicMark={person.medicMark}
+                  teamLead={person.teamLead}
                 >
                   {person.role === "organizer" && (
                     <VolunteerRoleBadge
                       role={person.developerLabel ? "developer" : "organizer"}
                     />
                   )}
+                  {person.teamLead && <VolunteerRoleBadge role="team-lead" />}
                   {(person.category === "medic" || person.medicMark) && (
                     <VolunteerRoleBadge role="medic" />
                   )}

@@ -207,6 +207,7 @@ export interface ProfileSimulationState {
   role: "volunteer" | "organizer";
   rejection: string | null;
   revisionRequested?: boolean;
+  teamLead?: boolean;
 }
 
 export const profileChannel = "ahoi-local-ui-organizer-profile";
@@ -275,6 +276,7 @@ export function readProfileState(
     active: params.get("active") === "1",
     role: params.get("role") === "organizer" ? "organizer" : "volunteer",
     revisionRequested: params.get("revise") === "1",
+    teamLead: params.get("teamLead") === "1",
     rejection: (params.get("rejection") ?? "").slice(0, 2000) || null,
   };
 }
@@ -292,6 +294,7 @@ export function profileStateQuery(
   query.set("role", state.role);
   query.set("rejection", state.rejection ?? "");
   if (state.revisionRequested) query.set("revise", "1");
+  if (state.teamLead) query.set("teamLead", "1");
   return query;
 }
 
@@ -306,6 +309,7 @@ export function profileSimulationState(
     role: fixture.person.role,
     rejection: fixture.person.applicationRejectionReason,
     revisionRequested: fixture.progress.reviewDecision === "revise",
+    teamLead: Boolean(fixture.person.teamLead),
   };
 }
 
@@ -431,6 +435,7 @@ export function createProfileFixture(
       id: "ui-fictional-volunteer",
       name: applicationDisplayName(answers),
       role: state?.role ?? (scenario.organizer ? "organizer" : "volunteer"),
+      teamLead: Number(Boolean(state?.teamLead)),
       active: Number(state?.active ?? !scenario.inactive),
       applicationApproved: Number(approved),
       applicationReadyForReview: Number(naloxone !== null),

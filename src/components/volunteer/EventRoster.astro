@@ -40,6 +40,7 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
             name={person.name}
             category={person.category}
             medicMark={Boolean(person.medicMark)}
+            teamLead={Boolean(person.teamLead)}
             href={
               person.userId
                 ? `/volunteers/${encodeURIComponent(person.userId)}`

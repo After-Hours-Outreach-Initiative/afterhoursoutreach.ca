@@ -30,6 +30,7 @@ export interface EventViewer {
     developerLabel?: number;
     category: AttendeeCategory;
     medicMark: boolean;
+    teamLead: boolean;
   };
   /** Medic eligibility for a type, which has no account to derive it from. */
   medicEligible?: boolean;
@@ -80,7 +81,8 @@ export async function resolveEventViewer(
             p.preferred_name AS preferredName, p.naloxone_completed_at AS naloxoneCompletedAt,
             v.active, v.registration_approved AS applicationApproved,
             v.patrol_approved AS patrolApproved,
-            ${attendeeCategorySql("u.id")} AS category, ${medicMarkSql("u.id")} AS medicMark
+            ${attendeeCategorySql("u.id")} AS category, ${medicMarkSql("u.id")} AS medicMark,
+            u.team_lead AS teamLead
           FROM user u JOIN profile p ON p.user_id = u.id
           JOIN volunteer_status v ON v.user_id = u.id
           WHERE u.id = ? AND u.deleted_at IS NULL`,
@@ -100,6 +102,7 @@ export async function resolveEventViewer(
           patrolApproved: number;
           category: AttendeeCategory;
           medicMark: number;
+          teamLead: number;
         }>()
     : null;
   if (!person) throw new RequestError(404, "Volunteer not found.");
@@ -111,6 +114,7 @@ export async function resolveEventViewer(
       developerLabel: person.developerLabel,
       category: person.category,
       medicMark: Boolean(person.medicMark),
+      teamLead: Boolean(person.teamLead),
     },
     actor: {
       ...base,

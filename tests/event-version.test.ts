@@ -58,6 +58,7 @@ test("view versions detect capacity, signups, visibility and access changes with
         name: "Alice P.",
         category: "new-volunteer" as const,
         medicMark: 0,
+        teamLead: 0,
       },
     ],
     version: "membership-one",
@@ -79,6 +80,10 @@ test("view versions detect capacity, signups, visibility and access changes with
     {
       ...publicRoster,
       people: [{ ...publicRoster.people[0], medicMark: 1 }],
+    },
+    {
+      ...publicRoster,
+      people: [{ ...publicRoster.people[0], teamLead: 1 }],
     },
     {
       ...publicRoster,
@@ -164,6 +169,7 @@ test("view versions detect capacity, signups, visibility and access changes with
       statusVersion: 0,
       category: "new-volunteer" as const,
       medicMark: 0,
+      teamLead: 0,
     },
   ];
   const rosterVersion = await eventViewVersion([event], organizer, roster);
@@ -182,6 +188,7 @@ test("view versions detect capacity, signups, visibility and access changes with
     { statusVersion: 1 },
     { category: "medic" as const },
     { medicMark: 1 },
+    { teamLead: 1 },
   ]) {
     const updated = [{ ...roster[0], ...change }];
     expect(await eventViewVersion([event], organizer, updated)).not.toBe(

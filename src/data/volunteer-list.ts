@@ -123,6 +123,7 @@ export interface DirectoryPerson {
   developerLabel?: number;
   category: AttendeeCategory;
   medicMark: number;
+  teamLead?: number;
   status: ApplicationStatus;
   applicationCompletedAt: number | null;
 }

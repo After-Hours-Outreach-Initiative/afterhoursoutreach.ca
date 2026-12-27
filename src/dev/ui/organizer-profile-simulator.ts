@@ -308,6 +308,9 @@ function initializeProfileSimulator() {
         next.role =
           values.get("role") === "organizer" ? "organizer" : "volunteer";
         selector = "[data-organizer-role] select";
+      } else if (form.hasAttribute("data-organizer-team-lead")) {
+        next.teamLead = values.has("teamLead");
+        selector = "[data-organizer-team-lead] input[name=teamLead]";
       } else if (form.hasAttribute("data-organizer-rejection")) {
         next.rejection = String(values.get("reason") ?? "").trim();
         next.revisionRequested = false;
@@ -344,7 +347,9 @@ function initializeProfileSimulator() {
             ? "Application rejected"
             : form.hasAttribute("data-organizer-role")
               ? "Account role saved"
-              : "Volunteer access saved",
+              : form.hasAttribute("data-organizer-team-lead")
+                ? "Team lead saved"
+                : "Volunteer access saved",
           profilePreviewPath,
           {
             message:

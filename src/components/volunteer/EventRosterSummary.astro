@@ -4,7 +4,7 @@ import type { EventRow, PublicRosterRow } from "@/server/db/events";
 import EventAttendance from "./EventAttendance.astro";
 
 interface Props {
-  roster: Pick<PublicRosterRow, "category" | "medicMark">[];
+  roster: Pick<PublicRosterRow, "category" | "medicMark" | "teamLead">[];
   event: EventRow;
 }
 const { roster, event } = Astro.props;

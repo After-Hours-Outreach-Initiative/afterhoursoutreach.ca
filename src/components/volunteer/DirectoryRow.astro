@@ -24,6 +24,7 @@ const {
   role,
   category,
   medicMark,
+  teamLead,
   status,
   applicationCompletedAt,
 } = person;
@@ -37,6 +38,7 @@ const data: DirectoryPerson = {
   ...(person.revisionRequested ? { revisionRequested: 1 } : {}),
   category,
   medicMark,
+  teamLead,
   status,
   applicationCompletedAt,
 };
@@ -50,6 +52,7 @@ const data: DirectoryPerson = {
   <AttendeeAvatar
     category={category}
     medicMark={Boolean(medicMark)}
+    teamLead={!applications && Boolean(teamLead)}
     applicant={applications && status !== "approved"}
     decorative
   />
@@ -65,6 +68,9 @@ const data: DirectoryPerson = {
         <VolunteerRoleBadge
           role={person.developerLabel ? "developer" : "organizer"}
         />
+      )}
+      {!applications && Boolean(teamLead) && (
+        <VolunteerRoleBadge role="team-lead" />
       )}
       {!applications && category === "new-volunteer" && <NewVolunteerBadge />}
       {applications && status === "awaiting" && Boolean(person.resubmitted) && (

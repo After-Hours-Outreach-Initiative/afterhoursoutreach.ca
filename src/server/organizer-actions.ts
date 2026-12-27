@@ -4,6 +4,7 @@ import type { Actor } from "./db/access";
 import {
   setVolunteerStatus,
   setRole,
+  setTeamLead,
   approveForPatrols,
   patrolApprovalSchema,
   statusSchema,
@@ -23,6 +24,11 @@ export const organizerActionSchema = z.discriminatedUnion("action", [
     userId: id,
     role: z.enum(["volunteer", "organizer", "developer"]),
     notify: z.boolean().default(false),
+  }),
+  z.strictObject({
+    action: z.literal("team-lead"),
+    userId: id,
+    teamLead: z.boolean(),
   }),
   z.strictObject({
     action: z.literal("retry-notifications"),
@@ -84,6 +90,8 @@ export async function runOrganizerAction(
       version: input.version,
       reason: input.reason,
     });
+  if (input.action === "team-lead")
+    return setTeamLead(db, actor, input.userId, input.teamLead);
   return setRole(db, actor, input.userId, input.role, input.notify);
 }
 

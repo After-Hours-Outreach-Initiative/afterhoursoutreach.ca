@@ -67,6 +67,9 @@ import {
 } from "../src/data/application-draft";
 import { RequestError } from "../src/server/http";
 import {
+  findVolunteer,
+  setRole,
+  setTeamLead,
   listVolunteers,
   listApplications,
   countReadyApplications,
@@ -280,6 +283,73 @@ async function manualRosterActor(
   return actor;
 }
 
+test("only organizers mark team leads, which shows on rosters, is audited and changes no access", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const lead = await manualRosterActor("lead", "volunteer");
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO event (id,type,starts_at,meeting_point,spots,open,created_by,created_at,updated_at)
+      VALUES ('lead-event','patrol',?,'Point',6,1,?,0,0)`,
+    ).bind(now + 86_400_000, organizer.id),
+    env.DB.prepare(
+      "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES ('lead-signup','lead-event','lead',0,0)",
+    ),
+  ]);
+  const account = () =>
+    env.DB.prepare(
+      "SELECT u.role, u.developer_label, v.active, v.registration_approved, v.patrol_approved, v.updated_at FROM user u JOIN volunteer_status v ON v.user_id=u.id WHERE u.id='lead'",
+    ).first();
+  const marks = async () => [
+    (await listRosters(env.DB, organizer, ["lead-event"]))[0].teamLead,
+    (await listPublicRosters(env.DB, lead, ["lead-event"])).people[0].teamLead,
+    (await listVolunteers(env.DB, organizer)).allRows.find(
+      ({ id }) => id === "lead",
+    )!.teamLead,
+    (await findVolunteer(env.DB, organizer, "lead"))!.teamLead,
+  ];
+  const before = await account();
+  const { version } = await listPublicRosters(env.DB, lead, ["lead-event"]);
+  assert.deepEqual(await marks(), [0, 0, 0, 0]);
+  await assert.rejects(
+    setTeamLead(env.DB, lead, "lead", true),
+    statusError(403),
+  );
+  await setTeamLead(env.DB, organizer, "lead", true);
+  // Saving the same choice again changes and records nothing.
+  await setTeamLead(env.DB, organizer, "lead", true);
+  assert.deepEqual(await marks(), [1, 1, 1, 1]);
+  assert.notEqual(
+    (await listPublicRosters(env.DB, lead, ["lead-event"])).version,
+    version,
+  );
+  assert.deepEqual(await account(), before);
+  // Changing the account role keeps the mark.
+  await setRole(env.DB, organizer, "lead", "organizer");
+  assert.equal((await findVolunteer(env.DB, organizer, "lead"))!.teamLead, 1);
+  await setTeamLead(env.DB, organizer, "lead", false);
+  assert.equal((await findVolunteer(env.DB, organizer, "lead"))!.teamLead, 0);
+  assert.deepEqual(
+    (
+      await env.DB.prepare(
+        "SELECT action, changed_fields FROM audit_log WHERE subject_id='lead' ORDER BY rowid",
+      ).all()
+    ).results,
+    [
+      { action: "team_lead_added", changed_fields: '["teamLead"]' },
+      { action: "role_changed", changed_fields: '["role"]' },
+      { action: "team_lead_removed", changed_fields: '["teamLead"]' },
+    ],
+  );
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=0, patrol_approved=0 WHERE user_id='lead'",
+  ).run();
+  await assert.rejects(
+    setTeamLead(env.DB, organizer, "lead", true),
+    statusError(409),
+  );
+});
+
 test("organizer audit history combines all sources, paginates tied timestamps, and respects access", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("audit-volunteer", "volunteer");
@@ -462,11 +532,12 @@ test("organizers add, move and remove name-only attendees with shared rosters, l
   ]);
   assert.deepEqual(
     publicRoster.people,
-    roster.map(({ eventId, name, category, medicMark }) => ({
+    roster.map(({ eventId, name, category, medicMark, teamLead }) => ({
       eventId,
       name,
       category,
       medicMark,
+      teamLead,
     })),
   );
   assert.doesNotMatch(
@@ -772,6 +843,7 @@ test("organizer staged additions to past events search eligible accounts and com
     "medicMark",
     "name",
     "role",
+    "teamLead",
   ]);
   assert.deepEqual(
     (
@@ -1227,7 +1299,8 @@ test("concurrent D1 registrations preserve both reservations; cancellations and 
     roster.people.every(
       (row) =>
         row.name === "Ally P." &&
-        Object.keys(row).sort().join() === "category,eventId,medicMark,name",
+        Object.keys(row).sort().join() ===
+          "category,eventId,medicMark,name,teamLead",
     ),
   );
   assert.doesNotMatch(
@@ -1410,11 +1483,12 @@ test("public and organizer rosters share earliest-registration-first order with 
   );
   assert.deepEqual(
     publicRoster.people,
-    organizerRoster.map(({ eventId, name, category, medicMark }) => ({
+    organizerRoster.map(({ eventId, name, category, medicMark, teamLead }) => ({
       eventId,
       name,
       category,
       medicMark,
+      teamLead,
     })),
   );
   // Rejoining creates a fresh registration, placing the volunteer at the end.

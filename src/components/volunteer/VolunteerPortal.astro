@@ -96,7 +96,16 @@ const [
 const viewAsPeople = (directory?.allRows ?? [])
   .filter((person) => person.active && person.applicationApproved)
   .map(
-    ({ id, name, searchName, role, developerLabel, category, medicMark }) => ({
+    ({
+      id,
+      name,
+      searchName,
+      role,
+      developerLabel,
+      category,
+      medicMark,
+      teamLead,
+    }) => ({
       id,
       name,
       searchName,
@@ -104,6 +113,7 @@ const viewAsPeople = (directory?.allRows ?? [])
       role,
       category,
       medicMark: Boolean(medicMark),
+      teamLead: Boolean(teamLead),
     }),
   );
 const incompleteApplication =
@@ -305,6 +315,7 @@ const destinations = events.filter(
                   name={viewer.label}
                   category={viewer.person.category}
                   medicMark={viewer.person.medicMark}
+                  teamLead={viewer.person.teamLead}
                 >
                   {viewer.actor.role === "organizer" && (
                     <VolunteerRoleBadge
@@ -314,6 +325,9 @@ const destinations = events.filter(
                           : "organizer"
                       }
                     />
+                  )}
+                  {viewer.person.teamLead && (
+                    <VolunteerRoleBadge role="team-lead" />
                   )}
                   {(viewer.person.category === "medic" ||
                     viewer.person.medicMark) && (

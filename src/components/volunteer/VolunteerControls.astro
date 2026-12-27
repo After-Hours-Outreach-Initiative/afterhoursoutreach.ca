@@ -67,6 +67,39 @@ const { person } = Astro.props;
       </form>
       <form
         class="volunteer-form"
+        data-organizer-team-lead
+        data-submit-on-change
+        action="/api/v1/organizer/action"
+        method="post"
+      >
+        <input type="hidden" name="userId" value={person.id} />
+        <label class="volunteer-check">
+          <input
+            type="checkbox"
+            name="teamLead"
+            checked={Boolean(person.teamLead)}
+            data-volunteer-control
+            disabled
+          />
+          Team lead
+        </label>
+        <p data-form-message role="status" hidden />
+        <span
+          class="volunteer-control-loading"
+          data-action-loading
+          role="status"
+          hidden
+        >
+          Saving…
+        </span>
+        <noscript>
+          <button class="btn btn-quiet" type="submit">
+            Save team lead
+          </button>
+        </noscript>
+      </form>
+      <form
+        class="volunteer-form"
         data-organizer-role
         data-email-prompt="role"
         data-submit-on-change

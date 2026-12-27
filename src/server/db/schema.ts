@@ -27,6 +27,8 @@ export const user = sqliteTable(
       .default("volunteer"),
     // Presentation only. Authorization always uses role.
     developer_label: integer({ mode: "boolean" }).notNull().default(false),
+    // Presentation only, set by organizers: a hat on the avatar, no extra access.
+    team_lead: integer({ mode: "boolean" }).notNull().default(false),
     application_review_emails: integer({ mode: "boolean" })
       .notNull()
       .default(false),
@@ -528,6 +530,8 @@ export const auditLog = sqliteTable(
         "application_resubmitted",
         "role_changed",
         "active_changed",
+        "team_lead_added",
+        "team_lead_removed",
       ],
     }).notNull(),
     // Log field names, not copies of sensitive profile answers.

@@ -68,6 +68,7 @@ export interface VolunteerRow {
   name: string;
   role: "volunteer" | "organizer";
   developerLabel?: number;
+  teamLead?: number;
   active: number;
   applicationApproved: number;
   applicationReadyForReview: number;
@@ -168,7 +169,7 @@ async function listPeople(
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name, (CASE WHEN v.registration_approved=0 THEN ${submittedCredentialSql("p")} ELSE ${currentCredentialSql("p")} END) AS credentialActive,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
-         ${applicationStatusSql} AS status, ${revisionsRequestedSql} AS revisionRequested, p.revised_application IS NOT NULL AS resubmitted, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+         ${applicationStatusSql} AS status, ${revisionsRequestedSql} AS revisionRequested, p.revised_application IS NOT NULL AS resubmitted, u.role, u.developer_label AS developerLabel, u.team_lead AS teamLead, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview,
         ${applicationCompletedAtSql} AS applicationCompletedAt,
@@ -194,7 +195,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
   requireOrganizer(actor);
   return db
     .prepare(
-      `SELECT u.id, ${profileDisplayNameSql} AS name, ${currentCredentialSql("p")} AS credentialActive, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+      `SELECT u.id, ${profileDisplayNameSql} AS name, ${currentCredentialSql("p")} AS credentialActive, u.role, u.developer_label AS developerLabel, u.team_lead AS teamLead, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
@@ -984,6 +985,68 @@ export async function setRole(
       operation,
       message: "Role saved.",
     };
+  } catch (error) {
+    return databaseWriteError(error);
+  }
+}
+
+/** Presentation only: marks who leads patrols, without changing their access. */
+export async function setTeamLead(
+  db: Env["DB"],
+  actor: Actor,
+  userId: string,
+  teamLead: boolean,
+) {
+  requireOrganizer(actor);
+  const operation = crypto.randomUUID();
+  const now = Date.now();
+  try {
+    const results = await db.batch([
+      db
+        .prepare(
+          `UPDATE user SET team_lead = ?, updated_at = ?
+          WHERE id = ? AND team_lead <> ? AND deleted_at IS NULL
+            AND EXISTS(SELECT 1 FROM volunteer_status
+              WHERE user_id = user.id AND registration_approved = 1)
+            AND ${writePermission(true)}`,
+        )
+        .bind(
+          Number(teamLead),
+          now,
+          userId,
+          Number(teamLead),
+          ...permissionValues(actor),
+        ),
+      db
+        .prepare(
+          `INSERT INTO audit_log (id, actor_id, subject_id, action, changed_fields, created_at)
+          SELECT ?, ?, ?, ?, '["teamLead"]', ? WHERE changes() = 1`,
+        )
+        .bind(
+          operation,
+          actor.id,
+          userId,
+          teamLead ? "team_lead_added" : "team_lead_removed",
+          now,
+        ),
+    ]);
+    if (!results[0].meta.changes) {
+      const current = await db
+        .prepare(
+          `SELECT u.team_lead AS teamLead FROM user u
+          JOIN volunteer_status v ON v.user_id = u.id
+          WHERE u.id = ? AND u.deleted_at IS NULL AND v.registration_approved = 1
+            AND ${writePermission(true)}`,
+        )
+        .bind(userId, ...permissionValues(actor))
+        .first<{ teamLead: number }>();
+      if (current?.teamLead !== Number(teamLead))
+        throw new RequestError(
+          409,
+          "This volunteer or your access changed. Reload the page.",
+        );
+    }
+    return { operation, message: "Team lead saved." };
   } catch (error) {
     return databaseWriteError(error);
   }

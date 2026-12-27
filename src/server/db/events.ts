@@ -208,12 +208,14 @@ export interface RosterRow {
   category: AttendeeCategory;
   // Display-only marker; category and approvedMedicSql still govern capacity.
   medicMark: number;
+  teamLead: number;
 }
 export interface PublicRosterRow {
   eventId: string;
   name: string;
   category: AttendeeCategory;
   medicMark: number;
+  teamLead: number;
 }
 export interface PublicRoster {
   people: PublicRosterRow[];
@@ -264,6 +266,7 @@ export interface SignupCandidate {
   role: "volunteer" | "organizer";
   category: AttendeeCategory;
   medicMark: number;
+  teamLead: number;
 }
 
 // Shared by organizer search and the atomic batch guard. Account roles always
@@ -289,7 +292,8 @@ export async function searchSignupCandidates(
   const rows = await db
     .prepare(
       `SELECT u.id, u.role, u.developer_label AS developerLabel, ${profileDisplayNameSql} AS name,
-    ${attendeeCategorySql("u.id", patrolCredentialTime)} AS category, ${medicMarkSql("u.id", patrolCredentialTime)} AS medicMark
+    ${attendeeCategorySql("u.id", patrolCredentialTime)} AS category, ${medicMarkSql("u.id", patrolCredentialTime)} AS medicMark,
+    u.team_lead AS teamLead
     FROM user u JOIN profile p ON p.user_id = u.id
     JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
     WHERE ${signupCandidateSql} AND ${writePermission(true)}
@@ -1360,7 +1364,8 @@ export async function listPublicRosters(
       `SELECT s.id AS membership, s.user_id AS attendeeIdentity, s.event_id AS eventId,
     ${rosterNameSql} AS name,
     ${signupCategorySql()} AS category,
-    ${signupMedicMarkSql()} AS medicMark
+    ${signupMedicMarkSql()} AS medicMark,
+    coalesce(u.team_lead, 0) AS teamLead
     FROM signup s JOIN event e ON e.id = s.event_id
     LEFT JOIN profile p ON p.user_id = s.user_id LEFT JOIN user u ON u.id = s.user_id
      WHERE s.status = 'confirmed' AND e.id IN (SELECT value FROM json_each(?))
@@ -1387,6 +1392,7 @@ export async function listPublicRosters(
     name: row.name,
     category: row.category,
     medicMark: row.medicMark,
+    teamLead: row.teamLead,
   }));
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -1426,6 +1432,7 @@ export async function listRosters(
         END AS fullName,
         ${signupCategorySql()} AS category,
         ${signupMedicMarkSql()} AS medicMark,
+        coalesce(u.team_lead, 0) AS teamLead,
         adder.id AS addedById,
         CASE WHEN adder.id IS NOT NULL THEN ${personDisplayNameSql({
           firstName: "adder_profile.first_name",

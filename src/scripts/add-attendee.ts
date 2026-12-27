@@ -262,6 +262,7 @@ class AddAttendee extends HTMLElement {
     person: Pick<SignupCandidate, "name" | "category" | "medicMark"> & {
       role?: SignupCandidate["role"];
       developerLabel?: number;
+      teamLead?: number;
     },
   ) {
     const medic = person.category === "medic" || Boolean(person.medicMark);
@@ -290,10 +291,20 @@ class AddAttendee extends HTMLElement {
     const badges = this.querySelector<HTMLTemplateElement>(
       "[data-attendee-badges]",
     )!;
+    if (person.teamLead) {
+      avatar
+        .querySelector("svg")!
+        .appendChild(
+          badges.content.querySelector(".team-lead-hat")!.cloneNode(true),
+        );
+      avatar.title = `Team lead, ${label}`;
+      avatar.setAttribute("aria-label", avatar.title);
+    }
     for (const role of [
       ...(person.role === "organizer"
         ? [person.developerLabel ? "developer" : "organizer"]
         : []),
+      ...(person.teamLead ? ["team-lead"] : []),
       ...(medic ? ["medic"] : []),
     ])
       fragment

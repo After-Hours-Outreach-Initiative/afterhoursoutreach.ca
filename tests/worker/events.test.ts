@@ -1295,6 +1295,24 @@ describe(
               exact: true,
             })
             .click();
+          // The mark is only a label, so it saves at once.
+          await inPlaceAction(page, {
+            endpoint: "/api/v1/organizer/action",
+            form: profileView.locator("[data-organizer-team-lead]"),
+            trigger: () =>
+              profileView.getByLabel("Team lead", { exact: true }).check(),
+            updated: async () => {
+              await expect(
+                profileView.locator(
+                  '.person-heading [data-avatar-decoration="team-lead-hat"]',
+                ),
+              ).toBeVisible();
+              await expect(
+                profileView.getByLabel("Team lead", { exact: true }),
+              ).toBeChecked();
+            },
+            loadingLabel: "Saving…",
+          });
           await inPlaceAction(page, {
             endpoint: "/api/v1/organizer/action",
             form: profileView.locator("[data-organizer-role]"),

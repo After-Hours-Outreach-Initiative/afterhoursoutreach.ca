@@ -32,6 +32,7 @@ const category = !person.patrolApproved
     : "outreach-volunteer";
 const medicMark = applications ? medicTeam : approved && medicTeam;
 const organizer = !applications && person.role === "organizer";
+const teamLead = !applications && Boolean(person.teamLead);
 const newVolunteer = !applications && category === "new-volunteer";
 ---
 
@@ -40,18 +41,20 @@ const newVolunteer = !applications && category === "new-volunteer";
     <AttendeeAvatar
       {category}
       {medicMark}
+      {teamLead}
       applicant={applications && !approved}
       decorative
     />
     <span>{name}</span>
   </Heading>
-  {(organizer || newVolunteer || medicMark) && (
+  {(organizer || teamLead || newVolunteer || medicMark) && (
     <div class="person-heading-badges">
       {organizer && (
         <VolunteerRoleBadge
           role={person.developerLabel ? "developer" : "organizer"}
         />
       )}
+      {teamLead && <VolunteerRoleBadge role="team-lead" />}
       {newVolunteer && <NewVolunteerBadge />}
       {medicMark && <VolunteerRoleBadge role="medic" />}
     </div>

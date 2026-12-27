@@ -463,15 +463,17 @@ onPageLoad((page) => {
     const restoreFocus = element.contains(active) || active === document.body;
     const selector = element.matches("[data-organizer-role]")
       ? '[data-organizer-role] select[name="role"]'
-      : element.matches(
-            '[data-organizer-rejection], [data-organizer-status][data-access-kind="application"]',
-          )
-        ? "[data-decision-open]"
-        : element.hasAttribute("data-submit-on-change")
-          ? '[data-organizer-status][data-submit-on-change] input[name="active"]'
-          : element.dataset.accessKind === "patrol"
-            ? "[data-patrol-approval] [data-decision-open]"
-            : `[data-organizer-status][data-access-kind="${element.dataset.accessKind}"] button[type="submit"]`;
+      : element.matches("[data-organizer-team-lead]")
+        ? '[data-organizer-team-lead] input[name="teamLead"]'
+        : element.matches(
+              '[data-organizer-rejection], [data-organizer-status][data-access-kind="application"]',
+            )
+          ? "[data-decision-open]"
+          : element.hasAttribute("data-submit-on-change")
+            ? '[data-organizer-status][data-submit-on-change] input[name="active"]'
+            : element.dataset.accessKind === "patrol"
+              ? "[data-patrol-approval] [data-decision-open]"
+              : `[data-organizer-status][data-access-kind="${element.dataset.accessKind}"] button[type="submit"]`;
     if (profile.isConnected) {
       disposeVolunteerProfileContents(profile);
       profile.replaceWith(replacement);
@@ -745,9 +747,11 @@ onPageLoad((page) => {
                   ? "Volunteers added"
                   : element.matches("[data-organizer-role]")
                     ? "Account role saved"
-                    : element.matches("[data-organizer-rejection]")
-                      ? "Application rejected"
-                      : "Volunteer access saved";
+                    : element.matches("[data-organizer-team-lead]")
+                      ? "Team lead saved"
+                      : element.matches("[data-organizer-rejection]")
+                        ? "Application rejected"
+                        : "Volunteer access saved";
       const message = element.querySelector<HTMLElement>("[data-form-message]");
       if (message) {
         message.hidden = true;
@@ -1041,6 +1045,17 @@ onPageLoad((page) => {
       action: "role",
       userId: str(v, "userId"),
       role: str(v, "role"),
+    }),
+    refreshVolunteer,
+  );
+
+  form(
+    "[data-organizer-team-lead]",
+    "/api/v1/organizer/action",
+    (v) => ({
+      action: "team-lead",
+      userId: str(v, "userId"),
+      teamLead: v.has("teamLead"),
     }),
     refreshVolunteer,
   );

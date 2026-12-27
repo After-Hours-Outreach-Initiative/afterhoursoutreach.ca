@@ -587,7 +587,8 @@ async function describe(
   if (endpoint === "organizer") {
     const organizer = input as Exclude<
       OrganizerActionInput,
-      { action: "retry-notifications" }
+      // Neither waits for undo.
+      { action: "retry-notifications" | "team-lead" }
     >;
     const name = await personName(db, organizer.userId);
     // A stale or impossible decision fails now, not when the timer ends.
