@@ -11,7 +11,8 @@ in [Email previews](/implementation/emails/).
 ## Account messages
 
 Send verification email for sign-in and to confirm a new account email address
-before the change takes effect. The account and access rules follow the
+before the change takes effect. Once it does, tell the old address. The account
+and access rules follow the
 [Accounts specification](/specification/accounts/). Message formats, verification
 expiry, and retry limits belong in [Account implementation](/implementation/accounts/#authentication).
 

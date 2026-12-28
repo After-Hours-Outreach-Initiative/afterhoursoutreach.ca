@@ -10,7 +10,8 @@ Message examples are available in [Email previews](/implementation/emails/).
 
 Notifications are sent through the Cloudflare Email Service `EMAIL` binding
 (`src/server/email.ts`) from `info@afterhoursoutreach.ca`.
-Sign-in and email-change messages use `accounts@afterhoursoutreach.ca`.
+Sign-in and email-change messages use `accounts@afterhoursoutreach.ca`. The
+notice to the old address is tried once and never blocks the change.
 Emails include "Questions? Ask us on Discord" and a link to the Discord server.
 
 Account and notification mail share one budget: 200 per UTC day and 3,000 per

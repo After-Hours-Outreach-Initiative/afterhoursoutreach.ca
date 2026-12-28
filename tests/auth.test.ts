@@ -18,12 +18,14 @@ import { accountContext } from "../src/server/db/access";
 import { loadNaloxoneCompletion } from "../src/server/db/naloxone";
 import { POST as confirmNaloxone } from "../src/pages/api/v1/account/naloxone";
 import {
+  emailBudgetKeys,
   hashAuthValue,
   limitEmailRequests,
   takeEmailBudget,
   takeRateLimit,
 } from "../src/server/db/rate-limits";
 import {
+  sendEmailChangedNotice,
   sendSignInEmail,
   showsSignInEmail,
   type SignInEmail,
@@ -1978,6 +1980,71 @@ test("email changes verify the new address and keep the same account, profile an
     (await bindings.DB.prepare("SELECT count(*) AS n FROM user").first())?.n,
     1,
   );
+});
+
+test("a confirmed email change tells the old address once, without naming the new one", async () => {
+  const { cookie } = await signIn();
+  const newEmail = "new@example.org";
+  await request("/email-otp/request-email-change", { newEmail }, cookie);
+  const { code } = outbox.at(-1)!;
+  const { messages } = bindings.EMAIL as ReturnType<typeof emailSender>;
+  const wrong = code === "000000" ? "000001" : "000000";
+  await request("/email-otp/change-email", { newEmail, otp: wrong }, cookie);
+  assert.equal(messages.length, 0);
+  const responses = await Promise.all([
+    request("/email-otp/change-email", { newEmail, otp: code }, cookie),
+    request("/email-otp/change-email", { newEmail, otp: code }, cookie),
+  ]);
+  assert.equal(responses.filter((response) => response.ok).length, 1);
+  assert.equal(messages.length, 1);
+  assert.deepEqual(messages[0].to, ["volunteer@example.org"]);
+  assert.equal(messages[0].subject, "Your account email was changed");
+  assert.match(
+    String(messages[0].text),
+    /If you didn't change it, contact an organizer/,
+  );
+  for (const content of [messages[0].text, messages[0].html])
+    assert.doesNotMatch(String(content), /new@example\.org|href=/);
+});
+
+test("an email change survives a failed notice, and the notice ignores a spent budget", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { cookie } = await signIn();
+  const newEmail = "new@example.org";
+  await request("/email-otp/request-email-change", { newEmail }, cookie);
+  await bindings.DB.prepare("UPDATE auth_rate_limit SET count=? WHERE key=?")
+    .bind(
+      emailPolicy.dailyLimit,
+      (await emailBudgetKeys(bindings.BETTER_AUTH_SECRET, Date.now())).key,
+    )
+    .run();
+  const sender = emailSender(() => {
+    throw emailError("E_INTERNAL_SERVER_ERROR");
+  });
+  bindings.EMAIL = sender;
+  const response = await request(
+    "/email-otp/change-email",
+    { newEmail, otp: outbox.at(-1)!.code },
+    cookie,
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { success: true });
+  assert.equal(sender.send.mock.calls.length, 1);
+  assert.deepEqual(log.mock.calls, [
+    ['{"event":"email_change_notice","outcome":"unconfirmed"}'],
+  ]);
+  log.mockRestore();
+  assert.equal(
+    (await auth.api.getSession({ headers: new Headers({ cookie }) }))?.user
+      .email,
+    newEmail,
+  );
+});
+
+test("local email changes send no notice", async () => {
+  const sender = emailSender();
+  await sendEmailChangedNotice(sender, "old@example.org", "local");
+  assert.equal(sender.send.mock.calls.length, 0);
 });
 
 test("email changes require a fresh verified session and validate inputs before sending", async () => {
