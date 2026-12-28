@@ -95,7 +95,7 @@ describe("launch readiness regressions", { concurrent: false }, () => {
     expect(approved.status).toBe(200);
     expect(approved.headers.get("cache-control")).toContain("no-store");
     const html = await approved.text();
-    expect(html).toContain("Documents are coming soon.");
+    expect(html).toMatch(/<h1[^>]*>\s*Documents\s*<\/h1>/);
     expect(html).toContain('href="/documents"');
     // Public PDFs share the path without needing an account.
     const pdf = await send(
