@@ -1,5 +1,6 @@
 ---
 import type { EventRow, RosterRow } from "@/server/db/events";
+import type { EmptySpots } from "@/data/event-spots";
 import SignupEditor from "./SignupEditor.astro";
 import RosterPerson from "./RosterPerson.astro";
 import EventRosterSummary from "./EventRosterSummary.astro";
@@ -9,8 +10,9 @@ interface Props {
   roster: RosterRow[];
   future: boolean;
   movable: boolean;
+  empty?: EmptySpots;
 }
-const { event, roster, future, movable } = Astro.props;
+const { event, roster, future, movable, empty } = Astro.props;
 const registrationDateOptions: Intl.DateTimeFormatOptions = {
   timeZone: "America/Vancouver",
   month: "short",
@@ -31,7 +33,7 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
 ---
 
 <details class="volunteer-roster event-roster">
-  <EventRosterSummary roster={roster} event={event} />
+  <EventRosterSummary roster={roster} event={event} empty={empty} />
   <ul class="event-roster-list" role="list" aria-label="Registered volunteers">
     {roster.map((person) => (
       <li class="event-roster-row">

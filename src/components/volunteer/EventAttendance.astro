@@ -1,27 +1,42 @@
 ---
 import type { EventRow, PublicRosterRow } from "@/server/db/events";
+import type { EmptySpots } from "@/data/event-spots";
 import AttendeeAvatar from "./AttendeeAvatar.astro";
+import EmptySpot from "./EmptySpot.astro";
 interface Props {
   event: EventRow;
   roster: Pick<PublicRosterRow, "category" | "medicMark">[];
+  /** Left out unless registration is open. */
+  empty?: EmptySpots;
 }
-const { event, roster } = Astro.props;
+const { event, roster, empty } = Astro.props;
 const medics = event.medicConfirmed;
 const newVolunteers = event.newVolunteerConfirmed;
 const outreachVolunteers = Math.max(
   0,
   event.confirmed - medics - newVolunteers,
 );
+const spots = (count: number, kind: string) =>
+  `${count} ${count === 1 ? "spot" : "spots"} ${kind}`;
+const label = [
+  `${medics} approved medics, ${outreachVolunteers} outreach volunteer${outreachVolunteers === 1 ? "" : "s"} and ${newVolunteers} new volunteer${newVolunteers === 1 ? "" : "s"} registered`,
+  empty?.open && spots(empty.open, "open"),
+  empty?.medic && spots(empty.medic, "reserved for medics"),
+  empty?.newVolunteer &&
+    spots(empty.newVolunteer, "reserved for new volunteers"),
+]
+  .filter(Boolean)
+  .join(", ");
 ---
 
 <span class="event-attendance">
   {
-    roster.length > 0 && (
+    (roster.length > 0 || empty) && (
       <span class="event-attendance-row">
         <span
           class="event-avatar-row"
           role="group"
-          aria-label={`${medics} approved medics, ${outreachVolunteers} outreach volunteer${outreachVolunteers === 1 ? "" : "s"} and ${newVolunteers} new volunteer${newVolunteers === 1 ? "" : "s"} registered`}
+          aria-label={label}
         >
           {roster.map((person) => (
             <AttendeeAvatar
@@ -29,6 +44,19 @@ const outreachVolunteers = Math.max(
               medicMark={Boolean(person.medicMark)}
             />
           ))}
+          {empty && (
+            <>
+              {Array.from({ length: empty.open }, () => (
+                <EmptySpot />
+              ))}
+              {Array.from({ length: empty.medic }, () => (
+                <EmptySpot reservedFor="medic" />
+              ))}
+              {Array.from({ length: empty.newVolunteer }, () => (
+                <EmptySpot reservedFor="new-volunteer" />
+              ))}
+            </>
+          )}
         </span>
       </span>
     )

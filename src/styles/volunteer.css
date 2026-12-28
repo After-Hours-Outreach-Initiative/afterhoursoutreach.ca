@@ -2660,7 +2660,7 @@ body:has(
   border-color: var(--color-red-700);
   background: var(--color-red-700);
 }
-.volunteer-event-card > .event-roster {
+.volunteer-event-card > :is(.event-roster, .volunteer-event-spots) {
   margin-top: var(--event-card-gap);
 }
 .volunteer-roster-add {

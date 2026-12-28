@@ -7,7 +7,7 @@ import {
   openLocalAccountSwitcher,
 } from "../helpers/local-account";
 
-test("empty volunteer rosters reserve no space through first/last signup updates", async ({
+test("cards show every spot through first/last signup updates", async ({
   page,
   browser,
   baseURL,
@@ -97,10 +97,15 @@ test("empty volunteer rosters reserve no space through first/last signup updates
       await expect(
         card.locator(".event-avatar-row .attendee-avatar"),
       ).toHaveCount(0);
-      await expect(card.locator(".event-attendance")).toHaveCount(0);
+      await expect(card.locator("[data-empty-spot]")).toHaveCount(8);
+      await expect(
+        card.locator(
+          '[data-empty-spot="medic"], [data-empty-spot="new-volunteer"]',
+        ),
+      ).toHaveCount(4);
       await expect(roster(card)).toHaveCount(0);
       const before = await geometry(card);
-      expect(before.rowHeight).toBe(0);
+      expect(before.rowHeight).toBe(24);
       expect(before.rosterHeight).toBe(0);
       initial.push(before);
     }
@@ -121,6 +126,9 @@ test("empty volunteer rosters reserve no space through first/last signup updates
       await expect(
         roster(card).locator("summary .event-avatar-row .attendee-avatar"),
       ).toHaveCount(1);
+      await expect(
+        roster(card).locator("summary [data-empty-spot]"),
+      ).toHaveCount(7);
       await expect(
         card.locator(".volunteer-event-layout .event-attendance"),
       ).toHaveCount(0);

@@ -1,13 +1,15 @@
 ---
 import ChevronDownIcon from "@/components/icons/ChevronDownIcon.astro";
 import type { EventRow, PublicRosterRow } from "@/server/db/events";
+import type { EmptySpots } from "@/data/event-spots";
 import EventAttendance from "./EventAttendance.astro";
 
 interface Props {
   roster: Pick<PublicRosterRow, "category" | "medicMark">[];
   event: EventRow;
+  empty?: EmptySpots;
 }
-const { roster, event } = Astro.props;
+const { roster, event, empty } = Astro.props;
 ---
 
 <summary class="event-roster-toggle">
@@ -15,7 +17,7 @@ const { roster, event } = Astro.props;
     >Volunteers ({roster.length})</span
   >
   <ChevronDownIcon class="event-roster-chevron size-5 shrink-0" />
-  <EventAttendance event={event} roster={roster} />
+  <EventAttendance event={event} roster={roster} empty={empty} />
 </summary>
 
 <style>
