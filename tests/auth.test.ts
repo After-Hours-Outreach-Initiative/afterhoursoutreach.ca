@@ -2867,6 +2867,7 @@ test("origins and redirect targets are checked; JSON bodies are bounded even wit
       "/applications?approval=awaiting&q=Alex",
       "/applications?approval=awaiting&q=Alex",
     ],
+    ["/documents", "/documents"],
     ["/apply?step=review", "/apply?step=review"],
     ["/volunteer/account?tab=sessions", "/volunteer/account?tab=sessions"],
     ["/applications?q=Alex", "/applications?q=Alex"],

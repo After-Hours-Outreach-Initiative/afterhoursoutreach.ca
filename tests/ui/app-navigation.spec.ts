@@ -23,6 +23,7 @@ test("dock switches reuse the document, initialize revisited screens, and retain
   for (const label of [
     "Applications",
     "Volunteers",
+    "Documents",
     "Account",
     "Events",
     "Account",

@@ -44,12 +44,18 @@ test("site navigation keeps Volunteer until event access is available", () => {
     label: "Volunteer",
     href: "/volunteer",
   });
+  expect(siteNavigation(true).map((link) => link.href)).toEqual([
+    "/volunteer",
+    "/donate",
+    "/about",
+  ]);
   expect(siteNavigation(true, false, true)[0]).toEqual({
     label: "Events",
     href: "/events",
   });
   expect(siteNavigation(true, false, true).map((link) => link.href)).toEqual([
     "/events",
+    "/documents",
     "/donate",
     "/about",
   ]);
@@ -57,6 +63,7 @@ test("site navigation keeps Volunteer until event access is available", () => {
     "/events",
     "/applications",
     "/volunteers",
+    "/documents",
     "/donate",
     "/about",
   ]);
