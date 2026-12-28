@@ -82,6 +82,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Leaves room for an organizer's full navigation. */
+@media (width < 80rem) {
+  .header-account-label {
+    max-width: 8.5rem;
+  }
+}
 .header-account-toggle:hover,
 .header-menu[open] > .header-account-toggle {
   background: #171a20;

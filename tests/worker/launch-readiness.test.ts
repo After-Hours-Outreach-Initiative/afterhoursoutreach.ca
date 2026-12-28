@@ -70,6 +70,42 @@ describe("launch readiness regressions", { concurrent: false }, () => {
   });
   afterAll(() => server.close());
 
+  test("documents are for approved volunteers only", async () => {
+    const signedOut = await send("/documents", "");
+    expect(signedOut.status).toBe(302);
+    expect(signedOut.headers.get("location")).toBe(
+      "/volunteer/sign-in?returnTo=%2Fdocuments",
+    );
+    const reader = await person("documents-reader@example.org");
+    const applicant = await send("/documents", reader.cookie);
+    expect(applicant.status).toBe(302);
+    expect(applicant.headers.get("location")).toBe("/volunteer");
+    expect(
+      await (await send("/volunteer", reader.cookie)).text(),
+    ).not.toContain('href="/documents"');
+    await DB.batch([
+      DB.prepare(
+        "UPDATE profile SET naloxone_completed_at=? WHERE user_id=?",
+      ).bind(Date.now(), reader.id),
+      DB.prepare(
+        "UPDATE volunteer_status SET registration_approved=1 WHERE user_id=?",
+      ).bind(reader.id),
+    ]);
+    const approved = await send("/documents", reader.cookie);
+    expect(approved.status).toBe(200);
+    expect(approved.headers.get("cache-control")).toContain("no-store");
+    const html = await approved.text();
+    expect(html).toContain("Documents are coming soon.");
+    expect(html).toContain('href="/documents"');
+    // Public PDFs share the path without needing an account.
+    const pdf = await send(
+      "/documents/after-hours-outreach-society-bylaws.pdf",
+      "",
+    );
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+  });
+
   const browserWithSession = async (initialCookie: string) => {
     const browser = await launchWorkerBrowser();
     const page = await browser.newPage();

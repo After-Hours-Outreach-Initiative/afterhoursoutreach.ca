@@ -293,6 +293,10 @@ test("pending applications poll every minute, then approval restores five-second
       "Volunteer",
       "Volunteer",
     ]);
+    const documentsLinks = volunteer.locator('a[href="/documents"]');
+    await expect(documentsLinks).toHaveCount(0);
+    const blocked = await volunteer.request.get(`${baseURL}/documents`);
+    expect(new URL(blocked.url()).pathname).toBe("/volunteer");
     await expect(
       volunteer.locator('[data-application-progress-step="form"] > summary'),
     ).toBeVisible();
@@ -488,6 +492,15 @@ test("pending applications poll every minute, then approval restores five-second
     await expect(volunteer.locator("[data-portal-heading]")).toHaveText(
       "Events",
     );
+    // Header, mobile menu, dock and footer, in their server-rendered places.
+    await expect(documentsLinks).toHaveCount(4);
+    await expect(volunteer.locator(".app-dock .app-dock-item")).toHaveText([
+      "Events",
+      "Documents",
+      "Account",
+    ]);
+    const opened = await volunteer.request.get(`${baseURL}/documents`);
+    expect(new URL(opened.url()).pathname).toBe("/documents");
     await expect(volunteer.locator("[data-event-list]")).toBeVisible({
       timeout: 15_000,
     });
@@ -564,6 +577,7 @@ test("pending applications poll every minute, then approval restores five-second
     await expect(
       volunteer.getByRole("heading", { name: "Welcome", exact: true }),
     ).toBeVisible();
+    await expect(documentsLinks).toHaveCount(0);
     expect(documents).toEqual([]);
     await expect(
       volunteer.locator("[data-live-event], [data-event-list]"),
