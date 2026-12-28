@@ -164,6 +164,11 @@ function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/** Every iPhone and iPad browser, and no other, supports this property. */
+function iosBrowser() {
+  return CSS.supports("-webkit-touch-callout", "none");
+}
+
 /** Slide the current month out toward `direction`, then the target month in from the other side. */
 function changeMonth(
   root: HTMLElement,
@@ -339,10 +344,10 @@ export function handleEventCalendarClick(root: HTMLElement, event: MouseEvent) {
   if (location.hash !== link.hash) updateLocalUrl(link.hash, "push");
   card.focus({ preventScroll: true });
   highlightEvent(root, card);
+  // On iOS, a smooth scroll started along with a new address can leave the
+  // fixed app dock behind on the page, so jump straight to the event there.
   card.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "instant"
-      : "smooth",
+    behavior: reducedMotion() || iosBrowser() ? "instant" : "smooth",
     block: "center",
     inline: "nearest",
   });
