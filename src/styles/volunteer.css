@@ -2362,15 +2362,66 @@ body:has(
   line-height: 1.6;
 }
 .volunteer-answer-conflict {
+  container-type: inline-size;
   margin-top: 0.5rem;
-  padding: 0.75rem;
+  padding: 1rem;
   border: 1px solid #facc15;
   border-radius: 0.5rem;
   overflow-wrap: anywhere;
+  @apply text-base;
+}
+.volunteer-answer-conflict-heading {
+  color: #facc15;
+}
+.volunteer-answer-versions {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.volunteer-answer-versions > div {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.volunteer-answer-versions > div + div {
+  padding-top: 1rem;
+  border-top: 1px solid #3f3f46;
+}
+.volunteer-answer-version-title,
+.volunteer-answer-versions dt {
+  color: #a1a1aa;
   @apply text-sm;
 }
-.volunteer-answer-conflict p:first-child {
-  color: #facc15;
+.volunteer-answer-version-title {
+  font-weight: 700;
+}
+.volunteer-answer-versions dl {
+  display: grid;
+  gap: 0.75rem;
+}
+.volunteer-answer-versions dd {
+  white-space: pre-wrap;
+}
+.volunteer-answer-versions ul {
+  padding-left: 1.25rem;
+  list-style: disc;
+  white-space: normal;
+}
+.volunteer-answer-versions .btn {
+  margin-top: auto;
+}
+/* Side by side where the prompt's own column has room, stacked elsewhere. */
+@container (width >= 26rem) {
+  .volunteer-answer-versions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+  .volunteer-answer-versions > div + div {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 .volunteer-field:has(:user-invalid:not([data-validation-untouched]))
   > [data-error],

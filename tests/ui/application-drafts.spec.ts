@@ -583,7 +583,7 @@ for (const keepLocal of [true, false]) {
       await expect(page.locator("[data-application-review-step]")).toBeHidden();
       await expect(
         nameConflict.getByRole("button", {
-          name: "Keep my answers for first name",
+          name: "Keep this: First name, on this page",
           exact: true,
         }),
       ).toBeFocused();
@@ -591,7 +591,7 @@ for (const keepLocal of [true, false]) {
       await expect(page.locator("[data-application-review-step]")).toBeHidden();
       await expect(
         nameConflict.getByRole("button", {
-          name: "Keep my answers for first name",
+          name: "Keep this: First name, on this page",
           exact: true,
         }),
       ).toBeFocused();
@@ -610,10 +610,10 @@ for (const keepLocal of [true, false]) {
     await page.unroute(`**${endpoint}`);
     // Legal name and date of birth are separate conflicts, not a whole-form
     // overwrite choice. Resolve each explicitly.
-    for (const field of ["first name", "birth date"])
+    for (const field of ["First name", "Date of birth"])
       await page
         .getByRole("button", {
-          name: `${keepLocal ? "Keep my answers" : "Use account answers"} for ${field}`,
+          name: `Keep this: ${field}, ${keepLocal ? "on this page" : "saved on another device"}`,
           exact: true,
         })
         .click();
