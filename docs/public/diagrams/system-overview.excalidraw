@@ -188,10 +188,9 @@
       "y": 120,
       "width": 280,
       "height": 80,
-      "backgroundColor": "#fff9db",
+      "backgroundColor": "#e7f5ff",
       "fillStyle": "solid",
-      "strokeColor": "#e67700",
-      "strokeStyle": "dashed",
+      "strokeColor": "#1971c2",
       "boundElements": [
         {
           "type": "arrow",
@@ -203,14 +202,14 @@
       "id": "production-db-label",
       "type": "text",
       "x": 1086,
-      "y": 137.5,
-      "width": 178,
-      "height": 45,
+      "y": 148.75,
+      "width": 122,
+      "height": 22.5,
       "fontSize": 18,
       "fontFamily": 2,
       "lineHeight": 1.25,
       "autoResize": false,
-      "text": "Production D1:\npending",
+      "text": "Production D1",
       "textAlign": "left",
       "verticalAlign": "middle",
       "containerId": null,
@@ -413,7 +412,6 @@
         ]
       ],
       "endArrowhead": "arrow",
-      "strokeStyle": "dashed",
       "startBinding": {
         "elementId": "production",
         "focus": 0,
@@ -428,13 +426,13 @@
     {
       "id": "production-binding-label",
       "type": "text",
-      "x": 790,
-      "y": 105,
-      "width": 160,
-      "height": 40,
+      "x": 815,
+      "y": 115,
+      "width": 110,
+      "height": 20,
       "fontSize": 16,
       "fontFamily": 2,
-      "text": "planned DB\nbinding"
+      "text": "DB binding"
     },
     {
       "id": "preview-binding",

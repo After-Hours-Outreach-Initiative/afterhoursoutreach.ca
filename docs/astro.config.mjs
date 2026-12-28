@@ -87,15 +87,6 @@ export default defineConfig({
               items: [
                 { label: "Overview", slug: "specification/accounts" },
                 {
-                  label: "Sign-in and account settings",
-                  slug: "specification/accounts/sign-in-and-settings",
-                },
-                {
-                  label: "Applications",
-                  slug: "specification/accounts/applications",
-                },
-                { label: "Profiles", slug: "specification/accounts/profiles" },
-                {
                   label: "Roles and access",
                   slug: "specification/accounts/roles-and-access",
                 },
@@ -133,7 +124,7 @@ export default defineConfig({
             { label: "Deployment", slug: "implementation/deployment" },
             { label: "Testing", slug: "implementation/testing" },
             {
-              label: "Privacy implementation review",
+              label: "Privacy in the code",
               slug: "implementation/privacy",
             },
             { label: "Email previews", slug: "implementation/emails" },
