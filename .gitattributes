@@ -1,0 +1,2 @@
+# Keep line endings the same on every computer. Migration checks compare exact file contents.
+* text=auto eol=lf
