@@ -141,6 +141,17 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   const robin = options.filter({ hasText: "Robin V." });
   await expect(robin).toHaveCount(1);
   await expect(robin.locator(".attendee-avatar")).toBeVisible();
+  // Only mousedown is cancelled, to keep focus in the search: an iPhone drops
+  // the whole tap when its pointerdown is.
+  expect(
+    await robin.evaluate((option) =>
+      ["pointerdown", "mousedown"].map((type) =>
+        option.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, cancelable: true }),
+        ),
+      ),
+    ),
+  ).toEqual([true, false]);
   await expect(robin.locator('[data-volunteer-role="organizer"]')).toHaveText(
     "Organizer",
   );

@@ -191,8 +191,9 @@ const searchId = `view-as-search-${crypto.randomUUID()}`;
           this.filter();
         }
       });
-      // Keep focus in the search while a pointer picks a result.
-      this.list.addEventListener("pointerdown", (event) =>
+      // Keep focus in the search while a pointer picks a result. Cancelling
+      // pointerdown instead would also cancel the tap on iPhones.
+      this.list.addEventListener("mousedown", (event) =>
         event.preventDefault(),
       );
     }
