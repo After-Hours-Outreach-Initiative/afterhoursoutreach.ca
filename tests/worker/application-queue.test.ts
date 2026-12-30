@@ -382,6 +382,8 @@ test("organizers review pending and approved applications with persistent list c
       .click({ position: { x: 2, y: 2 } });
     await page.getByRole("link", { name: "Back to volunteers" }).click();
     await expect(page).toHaveURL(`${origin}${sortedReturn}`);
+    // The sort menu applies once the page's script has run.
+    await page.waitForLoadState();
     await sortDirectory(page, "name", "asc");
     await expectDirectorySort(page, "name", "asc");
     await page.goBack();

@@ -224,6 +224,8 @@ describe("launch readiness regressions", { concurrent: false }, () => {
           '[data-application-awaiting-approval="true"] [data-application-tracker]',
         ),
       ).toBeVisible();
+      // The next check is skipped while the first is still running.
+      await page.waitForLoadState("networkidle");
       useCookie("");
       await page.clock.runFor(60_000);
       // Its script must run first, or the form submits as a plain post.

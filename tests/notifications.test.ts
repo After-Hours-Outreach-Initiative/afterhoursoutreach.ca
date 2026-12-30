@@ -338,7 +338,8 @@ test("legacy pending records are retained, never regrouped", async () => {
 test("a send that times out is unconfirmed and stops further sends", async () => {
   const { operation } = await queued(4);
   const timeout = emailPolicy.timeoutMs;
-  emailPolicy.timeoutMs = 50;
+  // The whole run gets three times this, including the database work.
+  emailPolicy.timeoutMs = 500;
   try {
     const provider = emailSender(() => new Promise(() => {}));
     const result = await deliverNotifications(bindings(), operation, provider);
