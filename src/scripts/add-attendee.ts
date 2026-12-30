@@ -4,6 +4,9 @@ import { syncUnsavedChanges, trackUnsavedChanges } from "./unsaved-changes";
 import { setCompactPersonName } from "./compact-person-name";
 import { manualAttendeeCategory } from "../data/event-roster";
 
+// Browsers do not expose randomUUID on HTTP LAN addresses.
+let nextRowId = 0;
+
 class AddAttendee extends HTMLElement {
   private controller?: AbortController;
   private searchController?: AbortController;
@@ -310,7 +313,7 @@ class AddAttendee extends HTMLElement {
     avatar.title = label;
     const gradient = fragment.querySelector("linearGradient");
     if (gradient) {
-      const gradientId = `staged-avatar-${crypto.randomUUID()}`;
+      const gradientId = `staged-avatar-${++nextRowId}`;
       gradient.id = gradientId;
       for (const shape of fragment.querySelectorAll("[fill^='url(']"))
         shape.setAttribute("fill", `url(#${gradientId})`);
@@ -384,7 +387,7 @@ class AddAttendee extends HTMLElement {
     const name = row.querySelector<HTMLInputElement>("[data-manual-name]")!;
     name.value = this.search.value.trim();
     this.search.value = "";
-    name.id = `manual-name-${crypto.randomUUID()}`;
+    name.id = `manual-name-${++nextRowId}`;
     row.querySelector("[data-manual-name-label]")!.setAttribute("for", name.id);
     for (const checkbox of row.querySelectorAll<HTMLInputElement>(
       'input[type="checkbox"]',

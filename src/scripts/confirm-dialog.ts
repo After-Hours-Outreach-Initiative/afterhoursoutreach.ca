@@ -88,6 +88,17 @@ export const confirmEventUnregistration = (form: HTMLFormElement) =>
     variant: "btn-red",
   });
 
+export const confirmOverLimits = (
+  form: HTMLFormElement,
+  description: string,
+  action: "Add" | "Move",
+) =>
+  confirmAction(form, {
+    title: `${action} anyway?`,
+    description,
+    confirmLabel: `${action} anyway`,
+  });
+
 export const confirmEventRestore = (form: HTMLFormElement) =>
   confirmAction(form, {
     title: "Restore this event?",

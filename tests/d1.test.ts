@@ -29,10 +29,7 @@ import {
   listRosters,
   manageSignup,
 } from "../src/server/db/events";
-import {
-  orientationFullMessage,
-  orientationReservedMessage,
-} from "../src/server/db/policy";
+import {} from "../src/server/db/policy";
 import {
   loadApplicationDraft,
   saveApplicationDraft,
@@ -441,15 +438,13 @@ test("manual edits preserve registration identity and enforce permissions, versi
   const second = (await listRosters(env.DB, organizer, [event])).find(
     (r) => r.id !== after.id,
   )!;
-  await assert.rejects(
-    editManualSignup(
-      env.DB,
-      organizer,
-      second.id,
-      second.signupVersion,
-      change,
-    ),
-    statusError(409),
+  // Correcting badges isn't held to the event's places.
+  await editManualSignup(
+    env.DB,
+    organizer,
+    second.id,
+    second.signupVersion,
+    change,
   );
   assert.equal(
     await env.DB.prepare(
@@ -457,7 +452,7 @@ test("manual edits preserve registration identity and enforce permissions, versi
     )
       .bind(event)
       .first("count(*)"),
-    1,
+    2,
   );
 });
 
@@ -860,28 +855,16 @@ test("organizers add, edit, move and remove volunteers on closed, hidden and pas
     (await listRosters(env.DB, organizer, [id])).find(
       ({ userId }) => userId === null,
     )!;
-  // Upcoming events keep their place limits; a past roster records who came.
-  for (const [id, limited] of [
-    ["closed", true],
-    ["past", false],
-  ] as const) {
+  // Badge corrections aren't held to the places, upcoming or past.
+  for (const id of ["closed", "past"]) {
     await addManualSignup(env.DB, organizer, id, plain);
     const second = (await listRosters(env.DB, organizer, [id])).find(
       ({ fullName }) => fullName === plain.name,
     )!;
-    const edit = editManualSignup(
-      env.DB,
-      organizer,
-      second.id,
-      second.signupVersion,
-      { ...plain, newVolunteer: true },
-    );
-    if (limited)
-      await assert.rejects(edit, {
-        status: 409,
-        message: orientationFullMessage,
-      });
-    else await edit;
+    await editManualSignup(env.DB, organizer, second.id, second.signupVersion, {
+      ...plain,
+      newVolunteer: true,
+    });
     await manageSignup(env.DB, organizer, second.id, undefined, "");
   }
   // Moves work between any two events, and only upcoming ones send email.
@@ -1005,13 +988,113 @@ test("organizers edit past events' details and add volunteers beyond their place
     ),
     0,
   );
-  // An over-full roster can't become upcoming, whatever the app allows.
+});
+
+test("organizers can go over an upcoming event's places once they confirm, and volunteers can't", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("limits-volunteer", "volunteer");
+  for (const [id, spots, medics, newMax] of [
+    ["full", 1, 0, 0],
+    ["reserved", 3, 2, 3],
+    ["few-new", 8, 0, 1],
+    ["roomy", 8, 0, 4],
+  ] as const)
+    await env.DB.prepare(
+      `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
+      min_medic_spots,min_new_volunteer_spots,max_new_volunteers,created_by,created_at,updated_at)
+      VALUES (?,'patrol',1,?,'Point',?,?,0,?,?,0,0)`,
+    )
+      .bind(id, Date.now() + 86_400_000, spots, medics, newMax, organizer.id)
+      .run();
+  const person = (name: string, newVolunteer = false) => ({
+    name,
+    medic: false,
+    newVolunteer,
+  });
+  const asks = (message: string) => (error: unknown) => {
+    assert.ok(error instanceof RequestError);
+    assert.deepEqual(
+      [error.status, error.message, error.details],
+      [409, message, { overLimits: true }],
+    );
+    return true;
+  };
+  const size = async (id: string) =>
+    (await listRosters(env.DB, organizer, [id])).length;
+  await addEventVolunteers(env.DB, organizer, "full", [person("First")]);
+  await addEventVolunteers(env.DB, organizer, "reserved", [person("First")]);
+  await addEventVolunteers(env.DB, organizer, "few-new", [
+    person("First", true),
+  ]);
+  for (const [id, people, message] of [
+    ["full", [person("Extra")], "This patrol is full (1 of 1 spots taken)."],
+    ["reserved", [person("Extra")], "This would use spots saved for medics."],
+    [
+      "reserved",
+      [person("A"), person("B"), person("C")],
+      "This patrol has 1 spot left, and you're adding 3 people.",
+    ],
+    [
+      "few-new",
+      [person("Extra", true)],
+      "This patrol takes up to 1 new volunteer, and this would make 2.",
+    ],
+  ] as const) {
+    const before = await size(id);
+    await assert.rejects(
+      addEventVolunteers(env.DB, organizer, id, people),
+      asks(message),
+    );
+    assert.equal(await size(id), before);
+    await addEventVolunteers(env.DB, organizer, id, people, false, true);
+    assert.equal(await size(id), before + people.length);
+  }
+  // Moving someone in asks the same way.
+  await addEventVolunteers(env.DB, organizer, "roomy", [person("Mover")]);
+  const [mover] = await listRosters(env.DB, organizer, ["roomy"]);
   await assert.rejects(
-    env.DB.prepare("UPDATE event SET spots=4, starts_at=? WHERE id='over'")
-      .bind(Date.now() + day)
-      .run(),
-    /capacity_below_signups|orientation_edit_conflict/,
+    manageSignup(env.DB, organizer, mover.id, "full", ""),
+    asks("This patrol is full (2 of 1 spots taken)."),
   );
+  assert.equal(await size("roomy"), 1);
+  await manageSignup(env.DB, organizer, mover.id, "full", "", false, true);
+  assert.deepEqual([await size("roomy"), await size("full")], [0, 3]);
+  // An event over its places can still be edited.
+  const full = await findEvent(env.DB, "full");
+  await saveEvent(
+    env.DB,
+    organizer,
+    {
+      includesOrientation: true,
+      startsAt: new Date(full.startsAt).toISOString(),
+      meetingPoint: "New point",
+      meetingPointUrl: "",
+      spots: 2,
+      open: true,
+      hidden: false,
+    },
+    "full",
+    full.updatedAt,
+  );
+  assert.equal((await findEvent(env.DB, "full")).spots, 2);
+  // Volunteers never can, however they ask.
+  for (const id of ["full", "reserved"]) {
+    await assert.rejects(
+      changeSignup(env.DB, volunteer, id, "join"),
+      statusError(409),
+    );
+    await assert.rejects(
+      addEventVolunteers(
+        env.DB,
+        volunteer,
+        id,
+        [{ userId: volunteer.id }],
+        false,
+        true,
+      ),
+      statusError(403),
+    );
+  }
 });
 
 test("a patrol ended or dated by mistake can become current or upcoming again", async () => {
@@ -1185,8 +1268,8 @@ test("organizer staged additions search eligible accounts and commit mixed lists
     .run();
   // Category restrictions are not total-capacity errors when the batch fits.
   for (const [isNewVolunteer, message] of [
-    [false, orientationReservedMessage],
-    [true, orientationFullMessage],
+    [false, "This would use spots saved for medics and new volunteers."],
+    [true, "This patrol takes up to 2 new volunteers, and this would make 3."],
   ] as const)
     await assert.rejects(
       addEventVolunteers(
@@ -1214,7 +1297,7 @@ test("organizer staged additions search eligible accounts and commit mixed lists
     ]),
     {
       status: 409,
-      message: "Can't add 5 volunteers. Only 4 spots remaining.",
+      message: "This patrol has 4 spots left, and you're adding 5 people.",
     },
   );
   assert.equal(
@@ -1267,7 +1350,7 @@ test("organizer staged additions search eligible accounts and commit mixed lists
     ]),
     {
       status: 409,
-      message: "Can't add 2 volunteers. Only 1 spot remaining.",
+      message: "This patrol has 1 spot left, and you're adding 2 people.",
     },
   );
   const attempts = await Promise.allSettled([
@@ -1283,7 +1366,7 @@ test("organizer staged additions search eligible accounts and commit mixed lists
   assert.equal(failure.reason.status, 409);
   assert.equal(
     failure.reason.message,
-    "Can't add 1 volunteer. Only 0 spots remaining.",
+    "This patrol is full (4 of 4 spots taken).",
   );
   await env.DB.prepare("DELETE FROM session WHERE id=?")
     .bind(organizer.sessionId)
@@ -1655,12 +1738,16 @@ test("concurrent D1 registrations preserve both reservations; cancellations and 
   const source = await env.DB.prepare(
     "SELECT id FROM signup WHERE event_id='source' AND status='confirmed'",
   ).first<string>("id");
+  const mover = await manualRosterActor("manual-organizer", "organizer");
   const audits = await env.DB.prepare(
     "SELECT count(*) n FROM event_audit",
   ).first<number>("n");
   await assert.rejects(
-    manageSignup(env.DB, organizer, source!, "target", "", true),
-    statusError(409),
+    manageSignup(env.DB, mover, source!, "target", "", true),
+    (error: unknown) =>
+      error instanceof RequestError &&
+      error.status === 409 &&
+      error.details?.overLimits === true,
   );
   assert.equal(
     await env.DB.prepare("SELECT status FROM signup WHERE id=?")

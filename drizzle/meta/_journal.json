@@ -351,6 +351,13 @@
       "when": 1798294388623,
       "tag": "0049_past_event_edits",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1798655934630,
+      "tag": "0050_organizer_over_limits",
+      "breakpoints": true
     }
   ]
 }

@@ -104,12 +104,15 @@ export const eventActionSchema = z.discriminatedUnion("action", [
     action: z.literal("add-volunteers"),
     id,
     volunteers: addVolunteersSchema,
+    // The organizer confirmed going over the event's places.
+    overLimits: z.boolean().default(false),
     notify: z.boolean().default(false),
   }),
   z.strictObject({
     action: z.literal("manage-signup"),
     id,
     destination: id.optional(),
+    overLimits: z.boolean().default(false),
     reason,
     notify: z.boolean().default(false),
   }),
@@ -202,7 +205,12 @@ export async function runEventAction(
       );
       break;
     case "restore-occurrence":
-      result = await restorePatrolOccurrence(db, actor, input.id, input.version);
+      result = await restorePatrolOccurrence(
+        db,
+        actor,
+        input.id,
+        input.version,
+      );
       break;
     case "save":
       result = await saveEvent(
@@ -236,6 +244,7 @@ export async function runEventAction(
         input.destination,
         input.reason,
         input.notify,
+        input.overLimits,
       );
       break;
     case "edit-attendee":
@@ -259,6 +268,7 @@ export async function runEventAction(
         input.id,
         input.volunteers,
         input.notify,
+        input.overLimits,
       );
       break;
     case "retry-notifications":

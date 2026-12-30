@@ -55,6 +55,52 @@ export const orientationFullMessage = "All new volunteer places are booked.";
 export const orientationReservedMessage =
   "The remaining places are reserved for approved medics or new volunteers awaiting patrol approval.";
 
+/** Why adding these people goes over an event's places, or null when they fit.
+ * Organizers can go over them after confirming. */
+export function overLimitsMessage(
+  event: EventLimits & { spots: number; includesOrientation: boolean | number },
+  booked: { total: number; medics: number; newVolunteers: number },
+  added: { total: number; medics: number; newVolunteers: number },
+) {
+  const messages: string[] = [];
+  const left = Math.max(0, event.spots - booked.total);
+  if (!left)
+    messages.push(
+      `This patrol is full (${booked.total} of ${event.spots} spots taken).`,
+    );
+  else if (added.total > left)
+    messages.push(
+      `This patrol has ${left} ${left === 1 ? "spot" : "spots"} left, and you're adding ${added.total} people.`,
+    );
+  const newVolunteers = booked.newVolunteers + added.newVolunteers;
+  const orientation = Boolean(event.includesOrientation);
+  if (
+    orientation &&
+    added.newVolunteers &&
+    newVolunteers > event.maxNewVolunteers
+  )
+    messages.push(
+      `This patrol takes up to ${event.maxNewVolunteers} new ${event.maxNewVolunteers === 1 ? "volunteer" : "volunteers"}, and this would make ${newVolunteers}.`,
+    );
+  if (added.total <= left) {
+    const medics = Math.max(
+      0,
+      event.minMedicSpots - booked.medics - added.medics,
+    );
+    const reserved = orientation
+      ? Math.max(0, event.minNewVolunteerSpots - newVolunteers)
+      : 0;
+    if (added.total + medics + reserved > left)
+      messages.push(
+        `This would use spots saved for ${[
+          ...(medics ? ["medics"] : []),
+          ...(reserved ? ["new volunteers"] : []),
+        ].join(" and ")}.`,
+      );
+  }
+  return messages.join(" ") || null;
+}
+
 export const orientationCapacityMessage =
   "Volunteer spots must cover the reserved medic places and, with orientation, reserved new volunteer places. The new volunteer maximum cannot be below its reserved places.";
 

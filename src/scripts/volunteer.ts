@@ -15,6 +15,7 @@ import { focusAfterUpdate } from "./focus";
 import {
   confirmEventRestore,
   confirmEventUnregistration,
+  confirmOverLimits,
 } from "./confirm-dialog";
 import { initDateInputs, readDateInputs } from "./date-input";
 import {
@@ -870,20 +871,40 @@ onPageLoad((page) => {
           message.setAttribute("role", "status");
           message.textContent = "Sending…";
         }
-        const response = await fetch(endpoint, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...body(values, element),
-            ...(notify === undefined ||
-            element.matches("[data-organizer-rejection]")
-              ? {}
-              : { notify }),
-          }),
-        });
-        const result: EmailActionResult & { pendingActionId?: string } =
-          await response.json();
+        const send = (confirmed?: { overLimits: true }) =>
+          fetch(endpoint, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...body(values, element),
+              ...(notify === undefined ||
+              element.matches("[data-organizer-rejection]")
+                ? {}
+                : { notify }),
+              ...confirmed,
+            }),
+          });
+        let response = await send();
+        let result: EmailActionResult & {
+          pendingActionId?: string;
+          overLimits?: boolean;
+        } = await response.json();
+        // Only organizers get this: they can go over an event's places.
+        if (!response.ok && result.overLimits) {
+          if (
+            !(await confirmOverLimits(
+              element,
+              result.message ?? "",
+              element.matches("[data-manage-signup]") ? "Move" : "Add",
+            ))
+          ) {
+            if (message) message.hidden = true;
+            return;
+          }
+          response = await send({ overLimits: true });
+          result = await response.json();
+        }
         // Blocked by a waiting change: offer that change's buttons.
         if (result.pendingActionId)
           document.dispatchEvent(

@@ -173,6 +173,14 @@ test("a waiting capacity cut holds its limit until it runs, and locks the event"
     }),
     statusError(409),
   );
+  const fourth = [{ name: "Fourth", medic: false, newVolunteer: false }];
+  await assert.rejects(
+    addEventVolunteers(env.DB, actor, "held", fourth),
+    (error: unknown) =>
+      error instanceof RequestError && error.details?.overLimits === true,
+  );
+  // An organizer can still add them, and the waiting edit then goes ahead.
+  await addEventVolunteers(env.DB, actor, "held", fourth, false, true);
   await assert.rejects(
     assertUnlocked(env.DB, "events", save("held", 5, false)),
     statusError(409),
@@ -207,14 +215,62 @@ test("a waiting capacity cut holds its limit until it runs, and locks the event"
   await assertUnlocked(env.DB, "events", save("held", 5, false));
 });
 
-test("a capacity cut below the current roster is refused before it waits", async () => {
+test("a capacity cut below the current roster waits and saves, keeping everyone", async () => {
   const actor = await organizer();
   await patrol(actor, "full", 4, 3);
+  const pending = await schedulePendingAction(
+    bindings,
+    actor,
+    "events",
+    save("full", 2),
+  );
+  assert.ok(pending);
+  const result = await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(result?.status, "done");
+  assert.equal(await count("SELECT spots n FROM event WHERE id='full'"), 2);
+  assert.equal(
+    await count(
+      "SELECT count(*) n FROM signup WHERE event_id='full' AND status='confirmed'",
+    ),
+    3,
+  );
+});
+
+test("an emailed addition over the places asks first, then waits for undo", async () => {
+  const actor = await organizer();
+  await patrol(actor, "emailed", 1, 0);
+  const add = (overLimits: boolean) =>
+    schedulePendingAction(
+      bindings,
+      actor,
+      "events",
+      eventActionSchema.parse({
+        action: "add-volunteers",
+        id: "emailed",
+        volunteers: [
+          { userId: actor.id },
+          { name: "Second", medic: false, newVolunteer: false },
+        ],
+        notify: true,
+        overLimits,
+      }),
+    );
   await assert.rejects(
-    schedulePendingAction(bindings, actor, "events", save("full", 2)),
-    statusError(409),
+    add(false),
+    (error: unknown) =>
+      error instanceof RequestError &&
+      error.status === 409 &&
+      error.details?.overLimits === true,
   );
   assert.equal(await count("SELECT count(*) n FROM pending_action"), 0);
+  const pending = await add(true);
+  assert.ok(pending);
+  const result = await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(result?.status, "done");
+  assert.equal(
+    await count("SELECT count(*) n FROM signup WHERE event_id='emailed'"),
+    2,
+  );
 });
 
 test("undo releases the hold and the lock, and cannot be repeated", async () => {
@@ -697,14 +753,12 @@ test("a past event emails nobody, unless it moves to an upcoming date, which wai
     return schedulePendingAction(bindings, actor, "events", input);
   };
   assert.equal(await edit(startsAt - 9 * 86_400_000), null);
-  // An over-full roster is refused before it waits.
+  // A roster over its places can move too.
   await addManualSignup(env.DB, actor, "past", {
     name: "Extra",
     medic: false,
     newVolunteer: false,
   });
-  await assert.rejects(edit(startsAt), statusError(409));
-  await env.DB.prepare("DELETE FROM signup WHERE manual_name='Extra'").run();
   const pending = await edit(startsAt);
   assert.ok(pending);
   const emails = () => count("SELECT count(*) n FROM event_notification");

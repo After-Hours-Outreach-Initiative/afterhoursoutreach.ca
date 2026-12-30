@@ -34,7 +34,7 @@ export function databaseWriteError(error: unknown): never {
   if (message.includes("orientation_edit_conflict"))
     throw new RequestError(
       409,
-      "These changes conflict with existing registrations or completion history. Keep enough capacity for the event's reserved places and existing new volunteers. Retain orientation where booked volunteers need it.",
+      "New volunteers are registered for this event, so it must keep its orientation.",
     );
   if (message.includes("recurring_signup_window"))
     throw new RequestError(
@@ -45,11 +45,6 @@ export function databaseWriteError(error: unknown): never {
     throw new RequestError(
       403,
       "This event is closed or you are not eligible to register.",
-    );
-  if (message.includes("capacity_below_signups"))
-    throw new RequestError(
-      409,
-      "Capacity cannot be lower than the number of registrations.",
     );
   if (message.includes("last_organizer"))
     throw new RequestError(409, "Keep at least one active organizer.");
