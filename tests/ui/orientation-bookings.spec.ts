@@ -103,9 +103,14 @@ test("a new volunteer can register for multiple orientations and be added to ano
     const form = destination.locator("[data-add-attendee]");
     const search = form.getByRole("combobox", { name: "Search volunteers" });
     await search.fill(name);
-    await expect(form.getByRole("option")).toHaveCount(1);
+    // The account, then the option to add the typed name by hand.
+    await expect(form.getByRole("option")).toHaveCount(2);
     await search.press("Enter");
     await expect(form.locator("[data-staged-row]")).toHaveCount(1);
+    // An emailed addition would wait for its undo time first.
+    await form
+      .getByLabel("Email newly added volunteers with accounts", { exact: true })
+      .uncheck();
     await form.getByRole("button", { name: "Add", exact: true }).click();
     await expect(
       destination.locator(
