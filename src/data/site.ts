@@ -39,6 +39,7 @@ export function siteNavigation(
                 { label: "Volunteers", href: "/volunteers" },
               ]
             : []),
+          ...(eventAccess ? [{ label: "Documents", href: "/documents" }] : []),
         ]
       : [link],
   );

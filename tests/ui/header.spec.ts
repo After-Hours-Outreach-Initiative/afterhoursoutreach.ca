@@ -274,6 +274,9 @@ for (const width of [1280, 1024, 768, 375, 320]) {
       navigation.getByRole("link", { name: "Events", exact: true }),
     ).toHaveAttribute("href", "/events");
     await expect(
+      navigation.getByRole("link", { name: "Documents", exact: true }),
+    ).toHaveAttribute("href", "/documents");
+    await expect(
       navigation.getByRole("link", { name: "Volunteers", exact: true }),
     ).toHaveCount(0);
     await expect(

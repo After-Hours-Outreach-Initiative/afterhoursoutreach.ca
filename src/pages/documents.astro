@@ -1,0 +1,25 @@
+---
+import { env } from "cloudflare:workers";
+import AccountLayout from "@/components/volunteer/AccountLayout.astro";
+import { forwardCookies } from "@/server/auth";
+import { accountContext, canViewEvents } from "@/server/db/access";
+
+export const prerender = false;
+const context = await accountContext(env, Astro.request);
+forwardCookies(context.headers, Astro.response.headers);
+if (!context.actor)
+  return Astro.redirect("/volunteer/sign-in?returnTo=%2Fdocuments");
+// Approved volunteers and organizers, as on the events page.
+if (!canViewEvents(context.actor)) return Astro.redirect("/volunteer");
+---
+
+<AccountLayout
+  {context}
+  title="Documents"
+  description="Documents for After Hours Outreach Initiative volunteers."
+  signedIn
+>
+  <h1 slot="heading" class="mb-8 text-2xl md:text-4xl">
+    Documents
+  </h1>
+</AccountLayout>

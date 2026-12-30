@@ -2,6 +2,7 @@
 import AccountIcon from "@/components/icons/AccountIcon.astro";
 import CalendarIcon from "@/components/icons/CalendarIcon.astro";
 import ClipboardIcon from "@/components/icons/ClipboardIcon.astro";
+import FileTextIcon from "@/components/icons/FileTextIcon.astro";
 import UsersIcon from "@/components/icons/UsersIcon.astro";
 import HeaderApplicationBadge from "@/components/HeaderApplicationBadge.astro";
 import { siteNavigation } from "@/data/site";
@@ -44,6 +45,16 @@ const items = [
         },
       ]
     : []),
+  ...(eventAccess
+    ? [
+        {
+          label: "Documents",
+          href: "/documents",
+          icon: FileTextIcon,
+          current: current === "/documents",
+        },
+      ]
+    : []),
   {
     label: "Account",
     href: "/volunteer/account",
@@ -54,7 +65,7 @@ const items = [
 ];
 ---
 
-<nav class="app-dock" aria-label="Quick navigation">
+<nav class="app-dock" aria-label="Quick navigation" data-site-links>
   {items.map(({ icon: Icon, ...item }) => (
     <a
       class="app-dock-item"
@@ -108,7 +119,7 @@ const items = [
     gap: 0.0625rem;
     min-width: 0;
     min-height: 3rem;
-    padding: 0.25rem;
+    padding: 0.25rem 0;
     border-radius: 0.75rem;
     color: #a1a1aa;
     text-decoration: none;
@@ -151,6 +162,15 @@ const items = [
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Five full labels still fit the narrowest phones. */
+  @media (width < 22.5rem) {
+    .app-dock {
+      gap: 0;
+    }
+    .app-dock-label {
+      font-size: 0.625rem;
+    }
   }
   /* The review count sits on the icon's corner, as an app badge. */
   .app-dock-item :global(.header-application-badge) {

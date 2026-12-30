@@ -174,6 +174,29 @@ onPageLoad((page) => {
       page.onWindow("app:local-history", () => syncEventCalendar(root));
     });
 
+  /** Documents comes and goes with event access in the header, dock and footer. */
+  function syncDocumentsLinks(page: Document) {
+    const nextLists = page.querySelectorAll("[data-site-links]");
+    document.querySelectorAll("[data-site-links]").forEach((list, index) => {
+      const documentsItem = (items: Element[]) =>
+        items.findIndex(
+          (item) =>
+            item.matches('[href="/documents"]') ||
+            item.querySelector('[href="/documents"]'),
+        );
+      const items = [...list.children];
+      const nextItems = [...(nextLists[index]?.children ?? [])];
+      const position = documentsItem(items);
+      const nextPosition = documentsItem(nextItems);
+      if (position >= 0 && nextPosition < 0) items[position].remove();
+      else if (position < 0 && nextPosition >= 0)
+        list.insertBefore(
+          document.importNode(nextItems[nextPosition], true),
+          items[nextPosition] ?? null,
+        );
+    });
+  }
+
   function syncEvents(page: Document, element?: HTMLFormElement) {
     if (!isCurrent()) return;
     const root = document.querySelector<HTMLElement>("[data-event-browser]");
@@ -199,6 +222,7 @@ onPageLoad((page) => {
           else link.removeAttribute("aria-current");
         }
       }
+      syncDocumentsLinks(page);
       const heading = document.querySelector("[data-portal-heading]");
       if (heading && page.querySelector("[data-portal-heading]"))
         heading.replaceWith(actionFragment(page, "[data-portal-heading]"));

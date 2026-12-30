@@ -49,6 +49,7 @@ test("account and organizer routes require sign-in without loading mockups", asy
     "/apply",
     "/volunteer/account",
     "/events",
+    "/documents",
     "/applications",
     "/volunteers",
   ]) {
