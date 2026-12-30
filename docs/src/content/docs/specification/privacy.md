@@ -4,8 +4,8 @@ description: Collection, access, draft handling, account deletion, and the docum
 ---
 
 This is the privacy baseline documented in the application's policy, effective
-**October 27, 2026**, reviewed against the repository on **November 9, 2026**.
-It covers the website and volunteer portal; offline outreach, donations, social
+**December 30, 2026**, reviewed against the repository on **November 9, 2026**.
+It covers the website, volunteer portal, and expense form; offline outreach, donations, social
 media, and other Society activities need their own scope assessment.
 
 The [policy source](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/src/pages/privacy.astro)
@@ -95,6 +95,7 @@ by **manual reviews and deletion**, with no general automated retention cleanup.
 | Accounts without a submitted application                           | Delete after 90 days without sign-in; the shorter draft-answer period still applies.                                                                                 |
 | Volunteer profiles                                                 | Keep for active participation. Review after 24 months without sign-in or event participation; give 30 days' notice before deleting an inactive profile.              |
 | Event, registration, profile-view, edit, and access-change records | Normally retain identifiable records for 12 months after the event/action. Preserve minimum current orientation/eligibility records while needed for participation.  |
+| Expense form responses, receipts, and reimbursement records        | Keep for six years, then delete unless a legal requirement needs longer.                                                                                             |
 | Information used for a decision directly affecting a person        | Retain the information actually used for at least one year after each use, with justified longer retention and legal holds where applicable.                         |
 | Authentication records                                             | Keep while needed for sign-in, security, abuse prevention, or an investigation. Expired verification records and abuse counters have bounded sign-in housekeeping.   |
 | Notification content and delivery history                          | Review for deletion when no longer needed for delivery, safe retries, investigations, or required decision records; minimal duplicate-prevention records may remain. |
