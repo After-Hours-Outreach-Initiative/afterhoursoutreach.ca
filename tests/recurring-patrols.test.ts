@@ -313,15 +313,15 @@ test("bulk event edits guard all versions/permissions and roll back policy confl
   const before = await snapshot();
   const audits = (await count("event_audit"))!;
   await changeSignup(db, alice, selection[1].id, "join");
-  // One selected event cannot fit its booking plus reserved medic places.
+  // The spots cannot cover the reserved medic places.
   await assert.rejects(
     bulkSaveEvents(
       db,
       organizer,
-      { selection, changes: { spots: 2, meetingPoint: "Must roll back" } },
+      { selection, changes: { spots: 1, meetingPoint: "Must roll back" } },
       true,
     ),
-    status(409),
+    status(400),
   );
   assert.deepEqual(await snapshot(), before);
   assert.equal(await count("event_audit"), audits + 1); // signup audit only
@@ -1877,32 +1877,32 @@ test("effective-date templates preserve earlier boundaries; an earlier this-and-
   );
 });
 
-test("bulk capacity violations roll back template, event/audit changes, notifications, versions and all bookings", async () => {
+test("a series edit can set spots below the number registered, keeping their bookings", async () => {
   const data = input();
   const series = await savePatrolSeries(db, organizer, data);
   const events = await all(series.id);
   await changeSignup(db, alice, events[1].id, "join");
   await changeSignup(db, bob, events[1].id, "join");
-  const bookedEvents = await all(series.id);
   const old = await findPatrolSeries(db, organizer, series.id);
-  const audits = await count("event_audit");
-  await assert.rejects(
-    updatePatrolSeriesFrom(
-      db,
-      organizer,
-      series.id,
-      data.firstDate,
-      { ...templateInput(), spots: 3 },
-      old.updatedAt,
-      true,
-    ),
-    status(409),
+  await updatePatrolSeriesFrom(
+    db,
+    organizer,
+    series.id,
+    data.firstDate,
+    { ...templateInput(), spots: 3 },
+    old.updatedAt,
   );
-  assert.deepEqual(await findPatrolSeries(db, organizer, series.id), old);
-  assert.deepEqual(await all(series.id), bookedEvents);
-  assert.equal(await count("patrol_series_template"), 0);
-  assert.equal(await count("event_audit"), audits);
-  assert.equal(await count("event_notification"), 0);
+  const saved = await findEvent(db, events[1].id);
+  assert.equal(saved.spots, 3);
+  assert.equal(
+    await db
+      .prepare(
+        "SELECT count(*) n FROM signup WHERE event_id=? AND status='confirmed'",
+      )
+      .bind(saved.id)
+      .first("n"),
+    2,
+  );
 });
 
 test("revoking patrol approval preserves orientation bookings but cancels regular patrol bookings", async () => {

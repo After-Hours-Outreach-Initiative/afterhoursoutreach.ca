@@ -129,9 +129,10 @@ upcoming date applies its places again and emails registered volunteers.
 The bottom of the event card has a roster details element that shows the list
 of volunteers when expanded. Organizers can add, edit, move, and remove
 volunteers at any time: before registration opens, while the event is closed or
-hidden, and after it has passed. Cancelled events can't change. Upcoming events
-hold organizers to their free spots and medic and new volunteer places. Once an
-event starts, organizers can add or move in anyone, even past its spots.
+hidden, and after it has passed. Cancelled events can't change. Spots and medic and
+new volunteer places only limit volunteers. Adding or moving someone past them on
+an upcoming event asks the organizer to confirm; once an event starts, it doesn't
+ask. Spots can also be set below the number registered: nobody loses their place.
 
 **Edit volunteer** corrects the name, New volunteer, and Medic badges of someone
 an organizer added by name. People with accounts edit their own details. A move

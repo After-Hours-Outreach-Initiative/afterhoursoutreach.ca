@@ -89,15 +89,12 @@ test("manual and account registrations share atomic capacity and role reservatio
     () => manualSignup("reserved", "orientation"),
     /signup_places_reserved/,
   );
-  assert.throws(
-    () => db.exec("UPDATE signup SET manual_medic=0 WHERE id='medic-2'"),
-    /signup_places_reserved/,
-  );
+  // Only organizers correct these badges, so they aren't held to the places.
+  db.exec("UPDATE signup SET manual_medic=0 WHERE id='medic-2'");
+  db.exec("UPDATE signup SET manual_medic=1 WHERE id='medic-2'");
   db.exec("UPDATE signup SET status='confirmed' WHERE id='medic-1'");
-  assert.throws(
-    () => db.exec("UPDATE event SET spots=5 WHERE id='orientation'"),
-    /capacity_below_signups|orientation_edit_conflict/,
-  );
+  db.exec("UPDATE event SET spots=5 WHERE id='orientation'");
+  assert.throws(() => manualSignup("over", "orientation", true), /event_full/);
   assert.equal(db.prepare("SELECT count(*) n FROM user").get()?.n, 3);
 });
 
@@ -129,10 +126,8 @@ test("manual new volunteers obey orientation requirements and caps on insert, up
     /orientation_edit_conflict/,
   );
   manualSignup("general", "orientation");
-  assert.throws(
-    () => db.exec("UPDATE signup SET manual_new=1 WHERE id='general'"),
-    /orientation_places_full/,
-  );
+  db.exec("UPDATE signup SET manual_new=1 WHERE id='general'");
+  db.exec("UPDATE signup SET manual_new=0 WHERE id='general'");
   db.exec("UPDATE signup SET status='cancelled' WHERE id='new'");
   signUp("alice", "orientation", "alice");
   assert.throws(
@@ -513,7 +508,7 @@ test("four first-timers maximum also guards reactivation, moves and attendee rea
   db.exec("UPDATE signup SET status='confirmed' WHERE id='reactivate'");
 });
 
-test("orientation toggles and capacity edits reject incompatible bookings", () => {
+test("orientation toggles reject incompatible bookings", () => {
   assert.throws(
     () => db.exec("UPDATE event SET includes_orientation=1 WHERE id='patrol'"),
     /event_minimum_capacity|orientation_edit_conflict/,
@@ -530,19 +525,8 @@ test("orientation toggles and capacity edits reject incompatible bookings", () =
     db.prepare("UPDATE profile SET teams='[\"medic\"]' WHERE user_id=?").run(
       id,
     );
-  for (const id of approved) signUp(id, "patrol", id);
-  assert.throws(
-    () => db.exec("UPDATE event SET includes_orientation=1 WHERE id='patrol'"),
-    /orientation_edit_conflict/,
-  );
-  db.prepare("UPDATE signup SET status='cancelled' WHERE id=?").run(
-    approved[6],
-  );
+  for (const id of approved.slice(0, 6)) signUp(id, "patrol", id);
   db.exec("UPDATE event SET includes_orientation=1 WHERE id='patrol'");
-  assert.throws(
-    () => db.exec("UPDATE event SET spots=7 WHERE id='patrol'"),
-    /orientation_edit_conflict/,
-  );
   signUp("needs-orientation", "patrol", "alice");
   assert.throws(
     () => db.exec("UPDATE event SET includes_orientation=0 WHERE id='patrol'"),
@@ -687,14 +671,37 @@ test("inactive accounts, missing applications, closed, hidden, cancelled and sta
   );
 });
 
-test("capacity cannot shrink below existing signups", () => {
+test("capacity can shrink below existing signups, which stay and keep it full", () => {
   db.exec("UPDATE event SET spots = 4 WHERE id = 'orientation'");
   signUp("first", "orientation", "alice");
   signUp("second", "orientation", "bob");
-  assert.throws(
-    () => db.exec("UPDATE event SET spots = 1 WHERE id = 'orientation'"),
-    /capacity_below_signups|event_minimum_capacity|orientation_edit_conflict/,
+  db.exec(
+    "UPDATE event SET min_medic_spots = 0, min_new_volunteer_spots = 0, spots = 1 WHERE id = 'orientation'",
   );
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM signup WHERE status='confirmed'").get()
+      ?.n,
+    2,
+  );
+  assert.throws(() => manualSignup("third", "orientation"), /event_full/);
+});
+
+test("only an organizer's own addition can go over an event's places", () => {
+  db.exec(
+    "UPDATE event SET min_medic_spots = 0, min_new_volunteer_spots = 0, spots = 1 WHERE id = 'orientation'",
+  );
+  signUp("first", "orientation", "alice");
+  const add = (id: string, addedBy: string | null, overLimits: number) =>
+    db
+      .prepare(
+        `INSERT INTO signup (id, event_id, user_id, added_by, over_limits, created_at, updated_at)
+      VALUES (?, 'orientation', 'bob', ?, ?, 0, 0)`,
+      )
+      .run(id, addedBy, overLimits);
+  // The flag means nothing without the organizer who added them.
+  assert.throws(() => add("self", null, 1), /event_full/);
+  assert.throws(() => add("unconfirmed", "alice", 0), /event_full/);
+  add("confirmed", "alice", 1);
 });
 
 test("emails are unique regardless of capitalization", () => {

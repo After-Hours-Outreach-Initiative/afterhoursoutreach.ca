@@ -69,11 +69,7 @@ const registrationOpen =
   !event.hidden &&
   !event.cancelledAt &&
   (!future || Boolean(event.inSignupWindow));
-const canAddAttendee =
-  organizer &&
-  !event.cancelledAt &&
-  // Once it starts, organizers record who came, whatever its places.
-  (!future || event.confirmed < event.spots);
+const canAddAttendee = organizer && !event.cancelledAt;
 const blocked =
   future && event.seriesId && !event.inSignupWindow && !event.cancelledAt
     ? "Registration opens two months before each patrol in this series."

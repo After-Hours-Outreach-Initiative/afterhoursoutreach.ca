@@ -478,6 +478,8 @@ export const signup = sqliteTable(
     manual_name: text(),
     manual_medic: integer({ mode: "boolean" }).notNull().default(false),
     manual_new: integer({ mode: "boolean" }).notNull().default(false),
+    // An organizer confirmed adding this person past the event's places.
+    over_limits: integer({ mode: "boolean" }).notNull().default(false),
     status: text({ enum: ["confirmed", "cancelled"] })
       .notNull()
       .default("confirmed"),

@@ -41,6 +41,7 @@ import {
 import {
   availableSignupSpots,
   orientationCapacityMessage,
+  overLimitsMessage,
   validOrientationCapacity,
 } from "./policy";
 import { databaseErrorMessage, databaseWriteError } from "./errors";
@@ -321,8 +322,47 @@ export async function searchSignupCandidates(
 
 const staleVolunteersMessage =
   "A selected volunteer is already registered or is no longer eligible for this event. Remove them or search again. No volunteers were added.";
-const tooManyVolunteersMessage = (count: number, remaining: number) =>
-  `Can't add ${count} volunteer${count === 1 ? "" : "s"}. Only ${remaining} spot${remaining === 1 ? "" : "s"} remaining.`;
+
+/** Refuse people who don't fit an upcoming event, so the organizer is asked first. */
+async function requireWithinLimits(
+  db: Env["DB"],
+  actor: Actor,
+  event: EventRow,
+  people: { userId?: string | null; medic?: boolean; newVolunteer?: boolean }[],
+  // The database refused the places after these checks passed.
+  refused = false,
+) {
+  if (event.cancelledAt || event.startsAt <= Date.now()) return;
+  const counts = (table: string) => `(SELECT json_object('total', count(*),
+    'medics', coalesce(sum(${signupMedicSql("s")}), 0),
+    'newVolunteers', coalesce(sum(${signupNewVolunteerSql("s")}), 0)) FROM ${table} s)`;
+  const row = await db
+    .prepare(
+      `WITH booked AS (SELECT user_id, manual_medic, manual_new FROM signup
+        WHERE event_id = ? AND status = 'confirmed'),
+      added AS (SELECT json_extract(value, '$.userId') AS user_id,
+        coalesce(json_extract(value, '$.medic'), 0) AS manual_medic,
+        coalesce(json_extract(value, '$.newVolunteer'), 0) AS manual_new FROM json_each(?))
+      SELECT ${counts("booked")} AS booked, ${counts("added")} AS added
+      WHERE ${writePermission(true)}`,
+    )
+    .bind(event.id, JSON.stringify(people), ...permissionValues(actor))
+    .first<{ booked: string; added: string }>();
+  if (!row) throw new RequestError(403, "Your sign-in changed. Sign in again.");
+  const message =
+    overLimitsMessage(event, JSON.parse(row.booked), JSON.parse(row.added)) ??
+    // Only a waiting edit's lower places can still refuse them.
+    (refused
+      ? "A change waiting to be made to this patrol doesn't leave room for this."
+      : null);
+  if (message) throw new RequestError(409, message, { overLimits: true });
+}
+
+const placesRefused = (error: unknown) =>
+  !(error instanceof RequestError) &&
+  ["event_full", "signup_places_reserved", "orientation_places_full"].some(
+    (value) => databaseErrorMessage(error).includes(value),
+  );
 
 /** One INSERT and one audit in a transaction: no partially added staged lists. */
 export async function addEventVolunteers(
@@ -331,6 +371,7 @@ export async function addEventVolunteers(
   eventId: string,
   input: unknown,
   notify = false,
+  overLimits = false,
 ) {
   requireOrganizer(actor);
   const parsed = addVolunteersSchema.safeParse(input);
@@ -355,27 +396,21 @@ export async function addEventVolunteers(
   const registered = rows.flatMap((row) =>
     "userId" in row ? [row.userId] : [],
   );
-  // An emailed addition waits for undo, and is checked up to its first write when
-  // it is requested. Refuse a full event or a stale choice then, not at the end.
-  if (email && event.startsAt > Date.now()) {
-    const check = await db
+  // Refuse a stale choice before asking about places. An emailed addition waits
+  // for undo, and is checked up to its first write when it is requested.
+  if (registered.length && event.startsAt > Date.now()) {
+    const eligible = await db
       .prepare(
-        `SELECT max(0, e.spots - ${confirmedSignupsSql}) AS remaining,
-          (SELECT count(*) FROM user u JOIN profile p ON p.user_id = u.id
-            JOIN volunteer_status v ON v.user_id = u.id
-            WHERE u.id IN (SELECT value FROM json_each(?)) AND ${signupCandidateSql}) AS eligible
-        FROM event e WHERE e.id = ?`,
+        `SELECT count(*) AS eligible FROM user u JOIN profile p ON p.user_id = u.id
+          JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
+          WHERE u.id IN (SELECT value FROM json_each(?)) AND ${signupCandidateSql}`,
       )
-      .bind(JSON.stringify(registered), eventId)
-      .first<{ remaining: number; eligible: number }>();
-    if (check && check.eligible !== registered.length)
+      .bind(eventId, JSON.stringify(registered))
+      .first<number>("eligible");
+    if (eligible !== registered.length)
       throw new RequestError(409, staleVolunteersMessage);
-    if (check && rows.length > check.remaining)
-      throw new RequestError(
-        409,
-        tooManyVolunteersMessage(rows.length, check.remaining),
-      );
   }
+  if (!overLimits) await requireWithinLimits(db, actor, event, rows);
   const operation = crypto.randomUUID();
   const now = Date.now();
   try {
@@ -385,10 +420,10 @@ export async function addEventVolunteers(
         .bind(...permissionValues(actor)),
       db
         .prepare(
-          `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, created_at, updated_at)
+          `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, over_limits, created_at, updated_at)
         SELECT json_extract(j.value, '$.id'), ?, json_extract(j.value, '$.userId'), ?,
           json_extract(j.value, '$.name'), coalesce(json_extract(j.value, '$.medic'), 0),
-          coalesce(json_extract(j.value, '$.newVolunteer'), 0), ?, ?
+          coalesce(json_extract(j.value, '$.newVolunteer'), 0), ?, ?, ?
         FROM json_each(?) j WHERE ${writePermission(true)} AND (
           SELECT count(*) FROM user u JOIN profile p ON p.user_id = u.id
           JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
@@ -398,6 +433,7 @@ export async function addEventVolunteers(
         .bind(
           eventId,
           actor.id,
+          Number(overLimits),
           now,
           now,
           JSON.stringify(rows),
@@ -449,46 +485,15 @@ export async function addEventVolunteers(
           : `${rows.length} volunteers added.`,
     };
   } catch (error) {
-    const invariant = databaseErrorMessage(error);
-    if (
-      !(error instanceof RequestError) &&
-      [
-        "event_full",
-        "signup_places_reserved",
-        "orientation_places_reserved",
-        "orientation_places_full",
-      ].some((value) => invariant.includes(value))
-    ) {
-      // Read after rollback: earlier staged rows must not reduce the remaining
-      // count. Recheck organizer/session access before disclosing fresh capacity.
-      const capacity = await db
-        .prepare(
-          `SELECT (SELECT max(0, e.spots - ${confirmedSignupsSql}) FROM event e
-          WHERE e.id = ?
-            AND NOT EXISTS(SELECT 1 FROM event_audit a WHERE a.event_id = e.id AND a.action = 'deleted')
-            AND NOT EXISTS(SELECT 1 FROM patrol_series_audit a WHERE a.series_id = e.series_id AND a.action = 'deleted')
-          ) AS remainingSpots WHERE ${writePermission(true)}`,
-        )
-        .bind(eventId, ...permissionValues(actor))
-        .first<{ remainingSpots: number | null }>();
-      if (!capacity)
-        throw new RequestError(403, "Your sign-in changed. Sign in again.");
-      if (capacity.remainingSpots === null)
-        throw new RequestError(404, "Event not found.");
-      if (
-        rows.length > capacity.remainingSpots ||
-        invariant.includes("event_full")
-      ) {
-        const volunteers = `${rows.length} volunteer${rows.length === 1 ? "" : "s"}`;
-        const spots = `${capacity.remainingSpots} spot${capacity.remainingSpots === 1 ? "" : "s"}`;
-        throw new RequestError(
-          409,
-          rows.length > capacity.remainingSpots
-            ? tooManyVolunteersMessage(rows.length, capacity.remainingSpots)
-            : `Couldn't add ${volunteers} because the event filled up. ${spots} remaining now. Try again.`,
-        );
-      }
-    }
+    // Read after rollback: earlier staged rows must not count as registered.
+    if (placesRefused(error))
+      await requireWithinLimits(
+        db,
+        actor,
+        await findEvent(db, eventId),
+        rows,
+        true,
+      );
     return databaseWriteError(error);
   }
 }
@@ -1647,6 +1652,7 @@ export async function manageSignup(
   destination: string | undefined,
   reason: string,
   notify = false,
+  overLimits = false,
 ) {
   requireOrganizer(actor);
   if (destination) await ensurePatrolOccurrences(db);
@@ -1670,6 +1676,12 @@ export async function manageSignup(
   if (destination === row.eventId)
     throw new RequestError(400, "Choose a different event.");
   const next = destination ? await findEvent(db, destination) : null;
+  const person = {
+    userId: row.userId,
+    medic: Boolean(row.manualMedic),
+    newVolunteer: Boolean(row.manualNew),
+  };
+  if (next && !overLimits) await requireWithinLimits(db, actor, next, [person]);
   const email = registrationChangedEmail(old, next, reason);
   const operation = crypto.randomUUID();
   const now = Date.now();
@@ -1696,9 +1708,9 @@ export async function manageSignup(
       statements.push(
         db
           .prepare(
-            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, status, created_at, updated_at,
+            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, over_limits, status, created_at, updated_at,
               patrol_approved_by, patrol_approved_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, moved.patrol_approved_by, moved.patrol_approved_at
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, moved.patrol_approved_by, moved.patrol_approved_at
             FROM signup moved WHERE EXISTS(SELECT 1 FROM event_audit WHERE id = ?) AND moved.id = ?`,
           )
           .bind(
@@ -1709,6 +1721,7 @@ export async function manageSignup(
             row.manualName,
             row.manualMedic,
             row.manualNew,
+            Number(overLimits),
             now,
             now,
             operation,
@@ -1748,6 +1761,14 @@ export async function manageSignup(
       message: next ? "Registration moved." : "Registration removed.",
     };
   } catch (error) {
+    if (next && placesRefused(error))
+      await requireWithinLimits(
+        db,
+        actor,
+        await findEvent(db, next.id),
+        [person],
+        true,
+      );
     return databaseWriteError(error);
   }
 }

@@ -17,11 +17,6 @@ for (const [invariant, status, message] of [
     "This event is closed or you are not eligible to register.",
   ],
   [
-    "capacity_below_signups",
-    409,
-    "Capacity cannot be lower than the number of registrations.",
-  ],
-  [
     "UNIQUE constraint failed: signup.event_id, signup.user_id",
     409,
     "You are already registered for this event.",
