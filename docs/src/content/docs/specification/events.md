@@ -15,7 +15,9 @@ sign up for patrols. Organizers retain access through their role.
 New volunteers can sign up for any patrol, subject to its capacity, reserved places,
 new volunteer limit, and recurring signup window. They stay new until their first
 patrol ends. That patrol's roster keeps showing them as new. Organizers can mark
-someone as an OG volunteer sooner, or as new again, without an email.
+an existing volunteer as OG, so they never count as new. A roster offers this, and
+undoing it, only on someone's first patrol; undoing never makes someone new again
+after that patrol. Neither sends an email.
 
 New volunteers are blue everywhere, outreach volunteers are green, and medic-team
 volunteers who are no longer new are red.

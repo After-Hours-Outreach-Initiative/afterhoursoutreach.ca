@@ -160,7 +160,7 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
       {
         id: "legacy-patrol",
         group: "Historical records",
-        label: "Marked as OG without a patrol",
+        label: "OG volunteer without a patrol",
         description: "An organizer's choice, without a registration.",
         approved: true,
         patrol: true,
@@ -408,6 +408,7 @@ export function createProfileFixture(
       applicationReadyForReview: Number(naloxone !== null),
       applicationRejectionReason: rejection,
       patrolApproved: Number(patrol),
+      ogUnmarkable: Number(patrol && !scenario.attended),
       updatedAt: timestamp,
       twoFactorEnabled: Number(Boolean(scenario.organizer)),
     },

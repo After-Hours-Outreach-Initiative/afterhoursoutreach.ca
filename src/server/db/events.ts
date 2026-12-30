@@ -195,6 +195,8 @@ export interface RosterRow {
   addedByName: string | null;
   patrolApproved: number;
   statusVersion: number;
+  /** What an organizer can do about OG status, offered on a first patrol only. */
+  ogAction: "mark" | "unmark" | null;
   category: AttendeeCategory;
   // Display-only marker; category and approvedMedicSql still govern capacity.
   medicMark: number;
@@ -1548,7 +1550,14 @@ export async function listRosters(
           preferredName: "adder_profile.preferred_name",
           legacyName: "adder.name",
         })} END AS addedByName,
-         coalesce(v.patrol_approved, 0) AS patrolApproved, coalesce(v.updated_at, 0) AS statusVersion
+         coalesce(v.patrol_approved, 0) AS patrolApproved, coalesce(v.updated_at, 0) AS statusVersion,
+        CASE WHEN s.user_id IS NULL OR coalesce(v.registration_approved, 0) = 0 OR EXISTS (
+            SELECT 1 FROM signup earlier JOIN event ee ON ee.id = earlier.event_id
+            WHERE earlier.user_id = s.user_id AND earlier.status = 'confirmed' AND ee.cancelled_at IS NULL
+              AND (ee.starts_at, ee.id) < (e.starts_at, e.id)
+          ) THEN NULL
+          WHEN ${signupNewVolunteerSql()} THEN 'mark'
+          WHEN v.approved_by IS NOT v.user_id THEN 'unmark' END AS ogAction
       FROM signup s
       JOIN event e ON e.id = s.event_id
       LEFT JOIN profile p ON p.user_id = s.user_id

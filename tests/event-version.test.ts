@@ -157,6 +157,7 @@ test("view versions detect capacity, signups, visibility and access changes with
       completed: 0,
       patrolApproved: 0,
       statusVersion: 0,
+      ogAction: null,
       category: "new-volunteer" as const,
       medicMark: 0,
     },

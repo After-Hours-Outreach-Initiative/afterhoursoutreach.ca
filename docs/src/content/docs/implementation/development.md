@@ -73,7 +73,7 @@ with no token or Discord API call; it cannot be processed by the real sync job. 
 button enables after its prerequisite and shows Completed afterward. Step 1 uses
 fictional seed answers and normal submission validation, never replaces an
 existing submission, and clears its draft. The shortcuts send no email and do
-not make anyone an organizer or OG volunteer. They update actual local records, not a
+not make anyone an organizer or end anyone's new volunteer status. They update actual local records, not a
 visual override; choose Draft application or Not applied to reset the temporary
 sandbox and begin again. Saved accounts are never reset by these buttons.
 Signed-out requests, cross-origin requests, and requests for a different account

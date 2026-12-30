@@ -28,6 +28,7 @@ import {
   applicationStatusSql,
   attendeeCategorySql,
   medicMarkSql,
+  nowMsSql,
   personDisplayNameSql,
   profileDisplayNameSql,
   profileFullNameSql,
@@ -65,6 +66,8 @@ export interface VolunteerRow {
   applicationReadyForReview: number;
   applicationRejectionReason: string | null;
   patrolApproved: number;
+  /** Marked as an OG, with no patrol yet. Only loaded for a profile. */
+  ogUnmarkable?: number;
   updatedAt: number;
   twoFactorEnabled: number;
 }
@@ -185,6 +188,10 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
+        v.patrol_approved = 1 AND v.approved_by IS NOT v.user_id AND NOT EXISTS (
+          SELECT 1 FROM signup s JOIN event e ON e.id = s.event_id
+          WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at <= ${nowMsSql}
+        ) AS ogUnmarkable,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
       JOIN volunteer_status v ON v.user_id=u.id WHERE u.id=? AND u.deleted_at IS NULL`,

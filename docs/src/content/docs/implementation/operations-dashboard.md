@@ -85,7 +85,7 @@ out-of-band operation, not a claim that the referenced organizer signed in.
 
 Deactivation signs the user out and cancels future registrations. Revoking
 application approval cancels future bookings for volunteers; organizer access
-retains the application's organizer exception. Marking someone as new again
+retains the application's organizer exception. Unmarking an OG volunteer
 keeps bookings. Neither reactivation nor reapproval restores
 cancelled registrations automatically.
 

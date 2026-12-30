@@ -538,7 +538,7 @@ function previousOrganizerPreset(db: DatabaseSync, now: number) {
     UPDATE audit_log SET changed_fields='["applicationApproved"]' WHERE id='local-account-v2-approval-organizer'`);
 }
 
-test("reseeding makes untouched existing Organizer presets OG volunteers once and preserves their profile and authenticator", () => {
+test("reseeding makes untouched existing Organizer presets regular volunteers once and preserves their profile and authenticator", () => {
   const db = database();
   try {
     const now = Date.now();

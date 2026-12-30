@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const unexpectedRequests = new WeakMap<Page, string[]>();
 const currentProfileState =
-  '[data-new-volunteer] button, [data-application-mini-step][aria-current="step"] .application-progress-mini-title';
+  '[data-og-volunteer] button, [data-application-mini-step][aria-current="step"] .application-progress-mini-title';
 // Keep the preview visible while exercising its notification dialogs.
 async function showPreview(page: Page) {
   await page
@@ -53,14 +53,14 @@ test("organizer profile catalogue exposes every real profile state without accou
     "patrol-booked": "Mark as OG volunteer",
     "patrol-attended": "Mark as OG volunteer",
     "medic-new-volunteer": "Mark as OG volunteer",
-    "outreach-volunteer": "Mark as new volunteer",
-    medic: "Mark as new volunteer",
-    inactive: "Mark as new volunteer",
-    organizer: "Mark as new volunteer",
+    "outreach-volunteer": "",
+    medic: "",
+    inactive: "",
+    organizer: "",
     "historic-approval": "Mark as OG volunteer",
-    "legacy-application": "Mark as new volunteer",
-    "profile-updated": "Mark as new volunteer",
-    "legacy-patrol": "Mark as new volunteer",
+    "legacy-application": "",
+    "profile-updated": "",
+    "legacy-patrol": "Unmark as OG volunteer",
   };
   await expect(page.locator("[data-ui-profile-scenario]")).toHaveCount(16);
   for (const [id, step] of Object.entries(states)) {
@@ -68,7 +68,10 @@ test("organizer profile catalogue exposes every real profile state without accou
     await expect(
       preview.locator("[data-ui-organizer-preview]"),
     ).toHaveAttribute("data-ui-scenario", id);
-    await expect(preview.locator(currentProfileState)).toHaveText(step);
+    // Someone past their first patrol has no new or OG status to change.
+    await expect(preview.locator(currentProfileState)).toHaveText(
+      step ? [step] : [],
+    );
     await expect(
       preview.locator("[data-volunteer-profile-overview] h2"),
     ).toHaveText("Alex Jordan Rivera");
@@ -119,7 +122,7 @@ test("organizer profile catalogue exposes every real profile state without accou
     page.getByRole("combobox", { name: "Viewport width" }),
   ).toHaveValue("375");
   await expect(preview.locator(currentProfileState)).toHaveText(
-    "Mark as new volunteer",
+    "Unmark as OG volunteer",
   );
 });
 
@@ -300,12 +303,12 @@ test("real organizer controls simulate success, errors and pending saves", async
 }) => {
   await page.goto("/dev/ui/organizer-profile?scenario=accepted&latency=0");
   const preview = page.frameLocator("[data-ui-profile-frame]");
-  const button = preview.locator("[data-new-volunteer] button");
+  const button = preview.locator("[data-og-volunteer] button");
   await expect(button).toBeEnabled();
   await showPreview(page);
   await expect(button).toHaveText("Mark as OG volunteer");
   await button.click();
-  await expect(button).toHaveText("Mark as new volunteer");
+  await expect(button).toHaveText("Unmark as OG volunteer");
   for (const [outcome, error] of [
     ["failure", "The change could not be saved."],
     ["conflict", "This volunteer's status changed."],
@@ -316,14 +319,14 @@ test("real organizer controls simulate success, errors and pending saves", async
     await showPreview(page);
     await button.click();
     await expect(preview.getByRole("alert")).toContainText(error);
-    await expect(button).toHaveText("Mark as new volunteer");
+    await expect(button).toHaveText("Unmark as OG volunteer");
   }
   await page
     .getByRole("combobox", { name: "Action result" })
     .selectOption("pending");
   await showPreview(page);
   await button.click();
-  await expect(preview.locator("[data-new-volunteer]")).toHaveAttribute(
+  await expect(preview.locator("[data-og-volunteer]")).toHaveAttribute(
     "aria-busy",
     "true",
   );
@@ -358,7 +361,7 @@ test("access email failures update only fictional state", async ({ page }) => {
   await expect(active).not.toBeChecked();
 });
 
-test("active status, account roles and new volunteer status can be changed through the real controls", async ({
+test("active status, and account roles can be changed through the real controls", async ({
   page,
 }) => {
   await page.goto(
@@ -385,13 +388,7 @@ test("active status, account roles and new volunteer status can be changed throu
   await expect(page.locator("[data-ui-profile-state]")).toContainText(
     '"role": "organizer"',
   );
-  const button = preview.locator("[data-new-volunteer] button");
-  await button.click();
-  await save();
-  await expect(button).toHaveText("Mark as OG volunteer");
-  await button.click();
-  await save();
-  await expect(button).toHaveText("Mark as new volunteer");
+  await expect(preview.locator("[data-og-volunteer]")).toHaveCount(0);
 });
 
 test("profile previews stay on the page at every viewport, including old dialog bookmarks", async ({

@@ -571,7 +571,7 @@ test("organizers review pending and approved applications with persistent list c
       exact: true,
     });
     await expect(page.getByRole("tab")).toHaveCount(0);
-    const newVolunteer = page.locator("[data-new-volunteer] button");
+    const newVolunteer = page.locator("[data-og-volunteer] button");
     const applicationProgress = application.locator(
       "[data-application-progress-mini]",
     );
@@ -753,7 +753,7 @@ test("organizers review pending and approved applications with persistent list c
     ).toHaveCount(0);
     // An organizer can change it either way, before anything is booked.
     await newVolunteer.click();
-    await expect(newVolunteer).toHaveText("Mark as new volunteer");
+    await expect(newVolunteer).toHaveText("Unmark as OG volunteer");
     await expect(newVolunteer).toBeFocused();
     await newVolunteer.click();
     await expect(newVolunteer).toHaveText("Mark as OG volunteer");
@@ -780,7 +780,7 @@ test("organizers review pending and approved applications with persistent list c
       ).toBe(width);
     }
     await newVolunteer.click();
-    await expect(newVolunteer).toHaveText("Mark as new volunteer");
+    await expect(newVolunteer).toHaveText("Unmark as OG volunteer");
     const recorded = await DB.prepare(
       "SELECT patrol_approved, approved_by, approved_at FROM volunteer_status WHERE user_id='applicant-50'",
     ).first();

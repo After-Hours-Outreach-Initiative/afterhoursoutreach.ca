@@ -328,10 +328,10 @@ describe(
         return send(
           "/api/v1/organizer/action",
           {
-            action: "new-volunteer",
+            action: "og-volunteer",
             userId,
             version: saved!.version,
-            newVolunteer: !og,
+            og,
           },
           organizer.cookie,
         );
@@ -1180,7 +1180,7 @@ describe(
             .focus();
           await page.keyboard.press("Tab");
           await expect(
-            profileView.locator("[data-new-volunteer] button"),
+            profileView.locator("[data-og-volunteer] button"),
           ).toBeFocused();
           await page.keyboard.press("Tab");
           await expect(profileView.getByLabel("Account role")).toBeFocused();
@@ -1190,7 +1190,7 @@ describe(
           ).toHaveAttribute("href", "/volunteers?q=Sample+Alice");
           await inPlaceAction(page, {
             endpoint: "/api/v1/organizer/action",
-            form: profileView.locator("[data-new-volunteer]"),
+            form: profileView.locator("[data-og-volunteer]"),
             trigger: () =>
               profileView
                 .getByRole("button", {
@@ -1201,7 +1201,7 @@ describe(
             updated: () =>
               profileView
                 .getByRole("button", {
-                  name: "Mark as new volunteer",
+                  name: "Unmark as OG volunteer",
                   exact: true,
                 })
                 .waitFor(),
@@ -1807,6 +1807,15 @@ describe(
           await DB.prepare("UPDATE event SET starts_at=? WHERE id IN (?,?)")
             .bind(Date.now() - 1000, attendance.id, otherAttendance.id)
             .run();
+          // Bob's first patrol is this one.
+          await DB.batch([
+            DB.prepare(
+              "UPDATE event SET starts_at=starts_at-1000 WHERE id=?",
+            ).bind(attendance.id),
+            DB.prepare(
+              "UPDATE signup SET status='cancelled' WHERE user_id=? AND event_id NOT IN (?,?)",
+            ).bind(bob.id, attendance.id, otherAttendance.id),
+          ]);
           await page.goto(`${origin}/events`);
           const attendanceCard = page.locator(
             `[data-live-event="${attendance.id}"]`,
@@ -1815,12 +1824,11 @@ describe(
             `[data-live-event="${otherAttendance.id}"]`,
           );
           await attendanceCard.locator(".volunteer-roster > summary").click();
-          const ogForm = attendanceCard.locator("[data-new-volunteer]");
-          await expect(ogForm).toHaveCount(1);
-          await expect(ogForm.locator('[name="userId"]')).toHaveValue(bob.id);
           const attendee = attendanceCard.locator(".event-roster-row").filter({
             has: page.locator(`a[href="/volunteers/${bob.id}"]`),
           });
+          const ogForm = attendee.locator("[data-og-volunteer]");
+          await expect(ogForm.locator('[name="og"]')).toHaveValue("true");
           await expect(attendee.locator(".attendee-new-volunteer")).toHaveCount(
             1,
           );
@@ -1833,12 +1841,14 @@ describe(
               exact: true,
             })
             .click();
-          await expect(ogForm).toHaveCount(0);
+          await expect(ogForm.locator('[name="og"]')).toHaveValue("false");
           await expect(attendee.locator(".attendee-new-volunteer")).toHaveCount(
             0,
           );
           await expect(
-            otherAttendanceCard.locator("[data-new-volunteer]"),
+            otherAttendanceCard.locator(
+              `[data-og-volunteer]:has([value="${bob.id}"])`,
+            ),
           ).toHaveCount(0);
           await expect(
             attendanceCard.locator(".volunteer-roster"),

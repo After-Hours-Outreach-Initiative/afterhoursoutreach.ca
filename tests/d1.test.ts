@@ -64,7 +64,7 @@ import {
 } from "../src/server/db/volunteers";
 import {
   finishFirstPatrols,
-  setNewVolunteer,
+  setOgVolunteer,
 } from "../src/server/db/new-volunteers";
 import {
   medicNotificationDates,
@@ -1904,10 +1904,10 @@ test("ending the new volunteer status recolours existing signups consistently", 
   await changeSignup(env.DB, volunteers[1], "other-orientation", "join");
 
   for (const userId of ["green", "red"])
-    await setNewVolunteer(env.DB, organizer, {
+    await setOgVolunteer(env.DB, organizer, {
       userId,
       version: 0,
-      newVolunteer: false,
+      og: true,
     });
   const target = (await listEvents(env.DB, organizer)).find(
     ({ id }) => id === "november-patrol",
@@ -2642,12 +2642,13 @@ test("review queue loads every submitted entry and counts search matches indepen
       /^You can register for any upcoming patrol with open spots\.$/,
     ],
   ] as const) {
-    await setNewVolunteer(env.DB, actor, {
-      userId: "pending-02",
-      version: (await listVolunteers(env.DB, actor, "pending-02")).rows[0]
-        .updatedAt,
-      newVolunteer: !patrolApproved,
-    });
+    if (patrolApproved)
+      await setOgVolunteer(env.DB, actor, {
+        userId: "pending-02",
+        version: (await listVolunteers(env.DB, actor, "pending-02")).rows[0]
+          .updatedAt,
+        og: true,
+      });
     const current = (await listVolunteers(env.DB, actor, "pending-02")).rows[0];
     const accessChange = await setVolunteerStatus(env.DB, actor, {
       userId: current.id,
@@ -2667,7 +2668,7 @@ test("review queue loads every submitted entry and counts search matches indepen
       email!.body,
       /Includes orientation|Sign in to view your events/,
     );
-    // OG legacy profiles need no new course confirmation.
+    // Legacy profiles need no new course confirmation.
     if (patrolApproved)
       assert.doesNotMatch(email!.body, /Naloxone|Volunteer page/);
   }
@@ -3487,39 +3488,60 @@ test("removing someone from their first patrol makes them new again until anothe
   });
 });
 
-test("organizers can mark someone as an OG volunteer or as new again, without emails", async () => {
+test("an organizer can mark an existing volunteer as OG, and undo it only until their first patrol ends", async () => {
   const { organizer, volunteer, day, book, status, categories, count } =
     await newVolunteerFixture();
-  await book("history", Date.now() - 3 * day);
-  const nextEnd = await book("next", Date.now() + day);
-  const choose = async (newVolunteer: boolean, version?: number) =>
-    setNewVolunteer(env.DB, organizer, {
+  const firstEnd = await book("first", Date.now() + day);
+  await book("second", Date.now() + 2 * day);
+  const choose = async (og: boolean, version?: number) =>
+    setOgVolunteer(env.DB, organizer, {
       userId: volunteer.id,
       version: version ?? (await status()).version,
-      newVolunteer,
+      og,
     });
-  assert.equal((await choose(false)).message, "Marked as an OG volunteer.");
+  // Only a first patrol's roster offers it.
+  const actions = async () =>
+    Object.fromEntries(
+      (await listRosters(env.DB, organizer, ["first", "second"])).map((row) => [
+        row.eventId,
+        row.ogAction,
+      ]),
+    );
+  assert.deepEqual(await actions(), { first: "mark", second: null });
+  await assert.rejects(choose(false), statusError(409));
+  assert.equal((await choose(true)).message, "Marked as an OG volunteer.");
   let saved = await status();
   assert.deepEqual([saved.og, saved.approvedBy], [1, organizer.id]);
-  // Their choice applies to every patrol and outlasts a removal.
-  assert.deepEqual(await categories("history", "next"), {
-    history: "outreach-volunteer",
-    next: "outreach-volunteer",
+  assert.deepEqual(await actions(), { first: "unmark", second: null });
+  assert.deepEqual(await categories("first", "second"), {
+    first: "outreach-volunteer",
+    second: "outreach-volunteer",
   });
-  await env.DB.prepare(
-    "UPDATE signup SET status='cancelled' WHERE id='history-signup'",
-  ).run();
-  assert.equal((await status()).og, 1);
-  await book("recent", Date.now() - 2 * day);
-  await assert.rejects(choose(true, 0), statusError(409));
-  assert.equal((await choose(true)).message, "Marked as a new volunteer.");
-  // Earlier patrols no longer count; bookings stay.
-  assert.equal(await finishFirstPatrols(env.DB, Date.now() + 1000), 0);
-  assert.deepEqual(await categories("recent", "next"), {
-    recent: "new-volunteer",
-    next: "new-volunteer",
+  await assert.rejects(choose(false, 0), statusError(409));
+  assert.equal((await choose(false)).message, "OG volunteer mark removed.");
+  saved = await status();
+  assert.deepEqual([saved.og, saved.approvedBy], [0, null]);
+  assert.equal(await finishFirstPatrols(env.DB, firstEnd - 1), 0);
+
+  // Once that patrol is over, someone who was never new can still be corrected.
+  await env.DB.prepare("UPDATE event SET starts_at=? WHERE id='first'")
+    .bind(Date.now() - 3 * day)
+    .run();
+  assert.equal(await finishFirstPatrols(env.DB), 1);
+  await assert.rejects(choose(false), statusError(409));
+  assert.deepEqual(await actions(), { first: "mark", second: null });
+  await choose(true);
+  assert.deepEqual(await categories("first", "second"), {
+    first: "outreach-volunteer",
+    second: "outreach-volunteer",
   });
-  assert.equal(await finishFirstPatrols(env.DB, nextEnd), 1);
+  // Undoing it shows them as new on that patrol only.
+  assert.deepEqual(await actions(), { first: "unmark", second: null });
+  await choose(false);
+  assert.deepEqual(await categories("first", "second"), {
+    first: "new-volunteer",
+    second: "outreach-volunteer",
+  });
   saved = await status();
   assert.deepEqual([saved.og, saved.approvedBy], [1, volunteer.id]);
   assert.equal(await count("event_notification"), 0);
@@ -3529,7 +3551,7 @@ test("organizers can mark someone as an OG volunteer or as new again, without em
         "SELECT actor_id AS actor, action, changed_fields AS fields FROM audit_log",
       ).all()
     ).results,
-    Array(2).fill({
+    Array(4).fill({
       actor: organizer.id,
       action: "approval_changed",
       fields: '["patrolApproved"]',
@@ -3537,11 +3559,11 @@ test("organizers can mark someone as an OG volunteer or as new again, without em
   );
 });
 
-test("only organizers with a current session can change who is new, and only for approved applications", async () => {
+test("only organizers with a current session can mark an OG volunteer, and only for approved applications", async () => {
   const { organizer, volunteer, status } = await newVolunteerFixture();
-  const input = { userId: volunteer.id, version: 0, newVolunteer: false };
+  const input = { userId: volunteer.id, version: 0, og: true };
   await assert.rejects(
-    setNewVolunteer(env.DB, volunteer, input),
+    setOgVolunteer(env.DB, volunteer, input),
     statusError(403),
   );
   for (const [invalidate, restore] of [
@@ -3556,14 +3578,14 @@ test("only organizers with a current session can change who is new, and only for
   ]) {
     await env.DB.prepare(invalidate).run();
     await assert.rejects(
-      setNewVolunteer(env.DB, organizer, input),
+      setOgVolunteer(env.DB, organizer, input),
       statusError(409),
     );
     await env.DB.prepare(restore).run();
   }
   assert.equal((await status()).og, 0);
   const attempts = await Promise.allSettled(
-    [1, 2].map(() => setNewVolunteer(env.DB, organizer, input)),
+    [1, 2].map(() => setOgVolunteer(env.DB, organizer, input)),
   );
   assert.deepEqual(attempts.map(({ status }) => status).sort(), [
     "fulfilled",

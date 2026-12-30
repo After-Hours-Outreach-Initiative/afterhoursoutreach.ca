@@ -691,10 +691,12 @@ test("events retain recurring dates, polling, actions and past events without fi
   await expect(cards).toHaveCount(before + added + 1);
   // Their first patrol has ended, so they stop being new everywhere but here.
   await expect(async () => {
-    const profile = await page.request.get(`/volunteers/${volunteer.id}`);
-    expect(await profile.text()).toContain("Mark as new volunteer");
+    const profile = await (
+      await page.request.get(`/volunteers/${volunteer.id}`)
+    ).text();
+    expect(profile).toContain("Organizer controls");
+    expect(profile).not.toContain("OG volunteer");
   }).toPass({ timeout: 25_000 });
-  await expect(pastOccurrence.locator("[data-new-volunteer]")).toHaveCount(0);
   await expect(
     pastOccurrence.locator(".event-roster-row .attendee-new-volunteer"),
   ).toHaveCount(1);

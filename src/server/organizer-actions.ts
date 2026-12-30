@@ -8,7 +8,7 @@ import {
   rejectionSchema,
   rejectApplication,
 } from "./db/volunteers";
-import { newVolunteerSchema, setNewVolunteer } from "./db/new-volunteers";
+import { ogVolunteerSchema, setOgVolunteer } from "./db/new-volunteers";
 import { submissionNotificationMode } from "./db/submission-notifications";
 import { RequestError } from "./http";
 
@@ -16,7 +16,7 @@ const id = z.string().min(1).max(200);
 export const organizerActionSchema = z.discriminatedUnion("action", [
   statusSchema.extend({ action: z.literal("status") }),
   rejectionSchema.extend({ action: z.literal("reject-application") }),
-  newVolunteerSchema.extend({ action: z.literal("new-volunteer") }),
+  ogVolunteerSchema.extend({ action: z.literal("og-volunteer") }),
   z.strictObject({
     action: z.literal("role"),
     userId: id,
@@ -69,11 +69,11 @@ export async function runOrganizerAction(
       // Branch previews never email the organization inbox.
       submissionNotificationMode(bindings) !== "preview",
     );
-  if (input.action === "new-volunteer")
-    return setNewVolunteer(db, actor, {
+  if (input.action === "og-volunteer")
+    return setOgVolunteer(db, actor, {
       userId: input.userId,
       version: input.version,
-      newVolunteer: input.newVolunteer,
+      og: input.og,
     });
   if (input.action === "reject-application")
     return rejectApplication(db, actor, {

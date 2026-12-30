@@ -294,7 +294,7 @@ export function developmentAccountStatus(state: DevelopmentAccountState) {
         ? "Attended a patrol"
         : "No patrol booked",
   );
-  labels.push(state.patrolApproved ? "OG volunteer" : "New volunteer");
+  labels.push(state.patrolApproved ? "Outreach volunteer" : "New volunteer");
   if (state.medicSelected)
     labels.push(
       state.medicEligible

@@ -53,7 +53,7 @@ Eligibility triggers enqueue changes in the same transaction as website writes.
 See the [Discord operations guide](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/docs/src/content/docs/implementation/discord.md).
 A patrol signup is neither an application-completion milestone nor a
 substitute for application approval. A new volunteer becomes an Outreach Volunteer
-when their first patrol ends, or when an organizer marks them as an OG volunteer.
+when their first patrol ends. An existing volunteer an organizer marks as OG is never new.
 Organizer volunteer profiles display Applicant, New volunteer, and Outreach Volunteer/Medic
 progression, with a compact application tracker and the registered patrol.
 Unapproved applications are **Application in progress** until form submission and
@@ -64,8 +64,8 @@ from the minute cron and organizers' waiting-changes poll: once an application-a
 volunteer's first uncancelled patrol ends, it sets the flag with the volunteer as
 `approved_by` and marks that signup's `patrol_approved_at`, so the patrol's roster keeps
 showing them as new. Removing them from that patrol makes them new again. Organizers
-can set the flag either way (`setNewVolunteer`); after marking someone as new, only
-patrols ending later count. Neither path sends email or changes active status.
+can mark existing volunteers as OG (`setOgVolunteer`), which clears that marker. Undoing it
+returns them to the automatic rule. Neither path sends email or changes active status.
 
 `profile.preferred_name` historically stored a combined full-or-preferred-name
 answer. The name-component migration adds nullable `first_name`, `middle_names`,
@@ -193,7 +193,7 @@ bookings. Rebooking, reactivation, and organizer moves follow the same rule.
 Each event still enforces its capacity, reserved places, new-volunteer maximum,
 and one confirmed registration per account. Recurring signup windows also apply.
 
-Marking someone as new again keeps their bookings. Existing bookings and cancellation history are preserved.
+Unmarking an OG volunteer keeps their bookings. Existing bookings and cancellation history are preserved.
 
 `0034_remove_orientation_completion.sql` drops the `orientation_completion` table,
 which duplicated patrol approval. Its legacy `orientation_completed` audit rows

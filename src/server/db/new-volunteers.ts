@@ -11,38 +11,40 @@ import { databaseWriteError } from "./errors";
 
 // `volunteer_status.patrol_approved` is the stored "no longer new" flag. It is
 // set when a volunteer's first patrol ends, with the volunteer as its own
-// `approved_by`, or by an organizer. `signup.patrol_approved_at` marks the
-// patrol that did it, so its roster keeps showing them as new.
+// `approved_by`. An organizer sets it for an OG: someone involved before
+// joining the site, so never new. `signup.patrol_approved_at` marks the patrol
+// that ended someone's new status, so its roster keeps showing them as new.
 
 /** Stop counting volunteers as new once their first patrol has ended. Runs from
  * the minute cron and when organizers load waiting changes. */
-export async function finishFirstPatrols(db: Env["DB"], now = Date.now()) {
+export async function finishFirstPatrols(
+  db: Env["DB"],
+  now = Date.now(),
+  userId: string | null = null,
+) {
   const { results } = await db
     .prepare(
-      `SELECT s.id, s.user_id AS userId, e.starts_at AS startsAt, e.end_time AS endTime,
-        coalesce(v.approved_at, 0) AS newSince
+      `SELECT s.id, s.user_id AS userId, e.starts_at AS startsAt, e.end_time AS endTime
       FROM signup s
       JOIN event e ON e.id = s.event_id
       JOIN volunteer_status v ON v.user_id = s.user_id
       JOIN user u ON u.id = s.user_id
       WHERE v.patrol_approved = 0 AND s.status = 'confirmed'
+        AND s.user_id = coalesce(?, s.user_id)
         AND e.cancelled_at IS NULL AND e.starts_at <= ?
         AND (v.registration_approved = 1 OR u.role = 'organizer')
       ORDER BY e.starts_at, s.id`,
     )
-    .bind(now)
+    .bind(userId, now)
     .all<{
       id: string;
       userId: string;
       startsAt: number;
       endTime: string;
-      newSince: number;
     }>();
   const finished = new Map<string, string>();
   for (const row of results) {
-    const end = patrolEnd(row);
-    // An organizer who marks someone as new again starts them over.
-    if (end <= now && end > row.newSince && !finished.has(row.userId))
+    if (patrolEnd(row) <= now && !finished.has(row.userId))
       finished.set(row.userId, row.id);
   }
   for (const [userId, signupId] of finished)
@@ -65,22 +67,23 @@ export async function finishFirstPatrols(db: Env["DB"], now = Date.now()) {
   return finished.size;
 }
 
-export const newVolunteerSchema = z.strictObject({
+export const ogVolunteerSchema = z.strictObject({
   userId: z.string().min(1).max(200),
   version: z.number().int().nonnegative(),
-  newVolunteer: z.boolean(),
+  og: z.boolean(),
 });
 
-/** An organizer's own choice, whatever patrols the volunteer has been on. */
-export async function setNewVolunteer(
+/** Mark someone as an OG, or undo that. Undoing returns them to the automatic
+ * rule, so it only makes them new until their first patrol ends. */
+export async function setOgVolunteer(
   db: Env["DB"],
   actor: Actor,
   input: unknown,
 ) {
   requireOrganizer(actor);
-  const parsed = newVolunteerSchema.safeParse(input);
+  const parsed = ogVolunteerSchema.safeParse(input);
   if (!parsed.success) throw new RequestError(400, "Choose a volunteer.");
-  const { userId, version, newVolunteer } = parsed.data;
+  const { userId, version, og } = parsed.data;
   const operation = crypto.randomUUID();
   const now = Math.max(Date.now(), version + 1);
   try {
@@ -90,13 +93,14 @@ export async function setNewVolunteer(
           `UPDATE volunteer_status SET patrol_approved = ?, approved_by = ?,
             approved_at = ?, updated_at = ?
           WHERE user_id = ? AND updated_at = ? AND registration_approved = 1
+            AND ${og ? "(patrol_approved = 0 OR approved_by = user_id)" : "patrol_approved = 1 AND approved_by IS NOT user_id"}
             AND EXISTS (SELECT 1 FROM user WHERE id = ? AND deleted_at IS NULL)
             AND ${writePermission(true)}`,
         )
         .bind(
-          Number(!newVolunteer),
-          actor.id,
-          now,
+          Number(og),
+          og ? actor.id : null,
+          og ? now : null,
           now,
           userId,
           version,
@@ -109,17 +113,24 @@ export async function setNewVolunteer(
           SELECT ?, ?, ?, 'approval_changed', '["patrolApproved"]', ? WHERE changes() = 1`,
         )
         .bind(operation, actor.id, userId, now),
+      // An OG was not new on their first patrol either.
+      db
+        .prepare(
+          `UPDATE signup SET patrol_approved_by = NULL, patrol_approved_at = NULL
+          WHERE user_id = ? AND patrol_approved_at IS NOT NULL
+            AND EXISTS (SELECT 1 FROM audit_log WHERE id = ?)`,
+        )
+        .bind(userId, operation),
     ]);
     if (!saved.meta.changes)
       throw new RequestError(
         409,
         "This volunteer's status changed. Reload before saving.",
       );
+    if (!og) await finishFirstPatrols(db, Date.now(), userId);
     return {
       operation,
-      message: newVolunteer
-        ? "Marked as a new volunteer."
-        : "Marked as an OG volunteer.",
+      message: og ? "Marked as an OG volunteer." : "OG volunteer mark removed.",
     };
   } catch (error) {
     return databaseWriteError(error);

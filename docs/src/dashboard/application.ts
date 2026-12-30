@@ -381,7 +381,7 @@ export class Application {
         if (!enabled && field === "active") protectsOrganizer();
         plan.title =
           field === "patrolApproved"
-            ? `Mark as ${enabled ? "OG" : "new"} volunteer`
+            ? `${enabled ? "Mark" : "Unmark"} as OG volunteer`
             : `${enabled ? "Enable" : "Disable"} ${field === "active" ? "account access" : "application approval"}`;
         let approver: string | null = null;
         if (field === "patrolApproved" && enabled) {
@@ -413,7 +413,13 @@ export class Application {
               : `UPDATE volunteer_status SET ${fields[field]}=?,updated_at=max(updated_at+1,?) WHERE user_id=?`,
           params:
             field === "patrolApproved"
-              ? [Number(enabled), enabled ? approver : null, now, now, user.id]
+              ? [
+                  Number(enabled),
+                  enabled ? approver : null,
+                  enabled ? now : null,
+                  now,
+                  user.id,
+                ]
               : [Number(enabled), now, user.id],
         });
         if (!enabled) {

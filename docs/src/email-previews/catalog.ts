@@ -174,7 +174,7 @@ export const emailPreviews: EmailPreview[] = [
         patrolApproved: false,
       },
       {
-        name: "OG volunteer",
+        name: "Outreach volunteer",
         active: true,
         patrolApproved: true,
       },
@@ -271,7 +271,7 @@ export const emailPreviews: EmailPreview[] = [
       ),
       ...[true, false].map((patrolApproved) =>
         notification(
-          `Account reactivated, ${patrolApproved ? "OG" : "new"} volunteer`,
+          `Account reactivated, ${patrolApproved ? "outreach" : "new"} volunteer`,
           volunteerAccessEmail(
             { active: true, applicationApproved: true, patrolApproved },
             ["active"],

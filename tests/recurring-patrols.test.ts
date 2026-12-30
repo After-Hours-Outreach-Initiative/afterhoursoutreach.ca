@@ -40,7 +40,7 @@ import {
 } from "../src/server/db/patrol-series";
 import { RequestError } from "../src/server/http";
 import { listAuditLog } from "../src/server/db/audit-log";
-import { setNewVolunteer } from "../src/server/db/new-volunteers";
+import { setOgVolunteer } from "../src/server/db/new-volunteers";
 import { sourceSchemaStatements } from "./helpers/source-schema";
 
 vi.stubEnv("DEV", false);
@@ -1899,14 +1899,14 @@ test("a series edit can set spots below the number registered, keeping their boo
   );
 });
 
-test("marking someone as new again keeps upcoming bookings and sends no email", async () => {
+test("unmarking an OG volunteer keeps upcoming bookings and sends no email", async () => {
   const series = await savePatrolSeries(db, organizer, input());
   const [event] = await all(series.id);
   await changeSignup(db, alice, event.id, "join");
-  await setNewVolunteer(db, organizer, {
+  await setOgVolunteer(db, organizer, {
     userId: alice.id,
     version: 0,
-    newVolunteer: true,
+    og: false,
   });
   assert.equal(
     await db

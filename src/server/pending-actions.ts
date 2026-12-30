@@ -596,7 +596,7 @@ async function describe(
         holds,
       };
     // Never waits: it emails no one and is as easily reversed.
-    if (organizer.action === "new-volunteer")
+    if (organizer.action === "og-volunteer")
       return {
         summary: `Updating ${name}'s access`,
         area: "access",

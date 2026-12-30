@@ -22,8 +22,8 @@ avatar for their volunteer category.
 | ------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------- |
 | Applicant          | <RoleAppearance applicant />                                                              | Application not yet approved.          |
 | New volunteer      | <RoleAppearance category="new-volunteer" badges={["new-volunteer"]} />                    | First patrol hasn't ended.             |
-| Outreach volunteer | <RoleAppearance />                                                                        | OG volunteer outside the medic team.   |
-| Medic              | <RoleAppearance category="medic" badges={["medic"]} />                                    | OG volunteer on the medic team.        |
+| Outreach volunteer | <RoleAppearance />                                                                        | No longer new, outside the medic team. |
+| Medic              | <RoleAppearance category="medic" badges={["medic"]} />                                    | No longer new, on the medic team.      |
 | New medic          | <RoleAppearance category="new-volunteer" medicMark badges={["new-volunteer", "medic"]} /> | Medic-team volunteer who is still new. |
 
 ## Role changes
@@ -49,9 +49,9 @@ New accounts start as applicants with <RoleAppearance applicant />.
   }}
   to={{ label: "Outreach volunteer" }}
   action="First patrol ends, or Mark as OG volunteer"
-  reverseAction="Mark as new volunteer"
+  reverseAction="Unmark as OG volunteer"
   reversible
-  note="Automatic when the first patrol ends. Organizers can change it either way."
+  note="Automatic when the first patrol ends. Organizers can mark existing volunteers as OG so they never count as new."
 />
 
 <RoleTransition
@@ -63,7 +63,7 @@ New accounts start as applicants with <RoleAppearance applicant />.
   }}
   to={{ label: "Medic", category: "medic", badges: ["medic"] }}
   action="First patrol ends, or Mark as OG volunteer"
-  reverseAction="Mark as new volunteer"
+  reverseAction="Unmark as OG volunteer"
   reversible
 />
 

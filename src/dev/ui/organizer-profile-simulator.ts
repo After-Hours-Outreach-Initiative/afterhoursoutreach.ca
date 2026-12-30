@@ -309,9 +309,9 @@ function initializeProfileSimulator() {
         selector = "[data-organizer-role] select";
       } else if (form.hasAttribute("data-organizer-rejection")) {
         next.rejection = String(values.get("reason") ?? "").trim();
-      } else if (form.hasAttribute("data-new-volunteer")) {
-        next.patrol = values.get("newVolunteer") !== "true";
-        selector = '[data-new-volunteer] button[type="submit"]';
+      } else if (form.hasAttribute("data-og-volunteer")) {
+        next.patrol = values.get("og") === "true";
+        selector = '[data-og-volunteer] button[type="submit"]';
       } else {
         next.approved = values.has("applicationApproved");
         next.active = values.has("active");

@@ -541,8 +541,8 @@ onPageLoad((page) => {
         ? "[data-decision-open]"
         : element.hasAttribute("data-submit-on-change")
           ? '[data-organizer-status][data-submit-on-change] input[name="active"]'
-          : element.matches("[data-new-volunteer]")
-            ? '[data-new-volunteer] button[type="submit"]'
+          : element.matches("[data-og-volunteer]")
+            ? '[data-og-volunteer] button[type="submit"]'
             : `[data-organizer-status][data-access-kind="${element.dataset.accessKind}"] button[type="submit"]`;
     if (profile.isConnected) {
       disposeVolunteerProfileContents(profile);
@@ -1173,13 +1173,13 @@ onPageLoad((page) => {
   );
 
   form(
-    "[data-new-volunteer]",
+    "[data-og-volunteer]",
     "/api/v1/organizer/action",
     (v) => ({
-      action: "new-volunteer",
+      action: "og-volunteer",
       userId: str(v, "userId"),
       version: Number(v.get("version")),
-      newVolunteer: v.get("newVolunteer") === "true",
+      og: v.get("og") === "true",
     }),
     (element) =>
       element.closest("[data-volunteer-profile]")

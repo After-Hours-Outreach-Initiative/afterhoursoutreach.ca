@@ -70,7 +70,7 @@ const actions = ["move", "remove"] as const;
     )
   }
   {
-    signup.userId && !signup.patrolApproved && (
+    signup.ogAction && (
       <button
         type="submit"
         role="menuitem"
@@ -78,7 +78,9 @@ const actions = ["move", "remove"] as const;
         form={`signup-og-${signup.id}`}
       >
         <UserCheckIcon class="size-5" />
-        Mark as OG volunteer
+        {signup.ogAction === "mark"
+          ? "Mark as OG volunteer"
+          : "Unmark as OG volunteer"}
       </button>
     )
   }
@@ -105,16 +107,16 @@ const actions = ["move", "remove"] as const;
   </button>
 </div>
 {
-  signup.userId && !signup.patrolApproved && (
+  signup.ogAction && (
     <form
       id={`signup-og-${signup.id}`}
-      data-new-volunteer
+      data-og-volunteer
       action="/api/v1/organizer/action"
       method="post"
     >
-      <input type="hidden" name="userId" value={signup.userId} />
+      <input type="hidden" name="userId" value={signup.userId ?? ""} />
       <input type="hidden" name="version" value={signup.statusVersion} />
-      <input type="hidden" name="newVolunteer" value="false" />
+      <input type="hidden" name="og" value={String(signup.ogAction === "mark")} />
       <p data-form-message role="status" hidden />
     </form>
   )

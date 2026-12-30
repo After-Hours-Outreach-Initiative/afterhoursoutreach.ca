@@ -5,7 +5,7 @@ import {
   openLocalAccountSwitcher,
 } from "../helpers/local-account";
 
-test("organizers end and restart someone's new volunteer status from a roster and their profile", async ({
+test("organizers mark and unmark an OG volunteer from a roster and their profile", async ({
   page,
   baseURL,
 }, testInfo) => {
@@ -23,7 +23,7 @@ test("organizers end and restart someone's new volunteer status from a roster an
   // The profile has nothing to change before the application is approved.
   await page.goto(`/volunteers/${volunteer.id}`);
   await expect(page.locator("[data-volunteer-profile]")).toBeVisible();
-  await expect(page.locator("[data-new-volunteer]")).toHaveCount(0);
+  await expect(page.locator("[data-og-volunteer]")).toHaveCount(0);
   const naloxone = await visitor.post("/api/v1/account/naloxone", {
     headers: { origin: baseURL! },
     data: { userId: volunteer.id, completed: true },
@@ -75,7 +75,7 @@ test("organizers end and restart someone's new volunteer status from a roster an
       "rgb(65, 105, 225)",
     );
     // A typed name has no account to change.
-    await expect(card.locator("[data-new-volunteer]")).toHaveCount(1);
+    await expect(card.locator("[data-og-volunteer]")).toHaveCount(1);
     await row.locator("[data-signup-menu-trigger]").click();
     const option = row.getByRole("menuitem", {
       name: "Mark as OG volunteer",
@@ -89,14 +89,16 @@ test("organizers end and restart someone's new volunteer status from a roster an
     await expect(row.locator(".attendee-new-volunteer")).toHaveCount(0);
     await expect(card.locator(".volunteer-roster")).toHaveAttribute("open", "");
     await row.locator("[data-signup-menu-trigger]").click();
-    await expect(option).toHaveCount(0);
     await expect(
-      row.getByRole("menuitem", { name: "Remove volunteer", exact: true }),
+      row.getByRole("menuitem", {
+        name: "Unmark as OG volunteer",
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page.goto(`/volunteers/${volunteer.id}`);
-    const button = page.locator("[data-new-volunteer] button");
-    await expect(button).toHaveText("Mark as new volunteer");
+    const button = page.locator("[data-og-volunteer] button");
+    await expect(button).toHaveText("Unmark as OG volunteer");
     await expect(button).toBeEnabled();
     await button.scrollIntoViewIfNeeded();
     await page.screenshot({
