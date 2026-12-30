@@ -55,6 +55,33 @@ and sign-up triggers reject bookings that do not fit them. The organizer's open
 page makes the change on time; the minute cron and organizer page loads make any
 that are overdue.
 
+## Unfinished applications
+
+`src/server/application-reminders.ts` runs on the same two Cron Triggers as the
+medic reminders. The daily run deletes expired applications, records who is due a
+reminder, and sends the first emails; hourly runs send the rest, five at a time.
+They stop while fewer than 100 emails remain in the shared budget, to leave room
+for sign-in codes.
+
+The two queries in `unfinished` (`src/server/db/application-reminders.ts`) define who
+is unfinished and when they last changed anything. If the application's steps change,
+update those and the email wording; timing and deletion follow.
+
+`application_reminder` ties each reminder by `waiting_since` to the exact change it
+is about, plus the `finish_by` date the email promised. An application is deleted
+only when that change was reminded, `finish_by` has passed in Vancouver, and it is
+still unfinished and unchanged after 30 days, all checked in the deleting
+transaction. That removes the draft or the profile, volunteer status, medic
+reminders and account name. It keeps the sign-in account and audit entries, which
+hold no answers and show **Deleted application**. The draft generation advances like
+a discard, so other tabs and devices cannot restore the answers.
+
+The same transaction queues the deletion email as a `deleted` row, which is removed
+once sent. A rejected send is retried about once a day; a rejected reminder keeps the
+application, and a rejected deletion email is dropped after 7 days. An unconfirmed
+send is final and counts as sent. Watch the `application_reminders` log for
+aggregate counts.
+
 ## Medic certification reminders
 
 `src/worker.ts` preserves Astro's fetch handler and adds Cron Triggers from

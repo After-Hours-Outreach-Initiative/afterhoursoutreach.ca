@@ -19,6 +19,7 @@ export default defineConfig({
           include: ["tests/*.test.ts"],
           exclude: [
             "tests/auth.test.ts",
+            "tests/application-reminders.test.ts",
             "tests/d1.test.ts",
             "tests/notifications.test.ts",
             "tests/discord.test.ts",
@@ -49,6 +50,7 @@ export default defineConfig({
           name: "runtime",
           include: [
             "tests/auth.test.ts",
+            "tests/application-reminders.test.ts",
             "tests/d1.test.ts",
             "tests/notifications.test.ts",
             "tests/discord.test.ts",

@@ -519,6 +519,42 @@ export function eventNotificationEmail(
   );
 }
 
+/** Never includes answers. `finishBy` is the last Vancouver date to finish. */
+export function applicationReminderEmail(
+  step: "draft" | "submitted" | "deleted",
+  finishBy: string,
+  origin: string,
+): EmailContent {
+  const action = (label: string, path: string) => ({
+    label,
+    textLabel: label,
+    url: `${origin}${path}`,
+  });
+  if (step === "deleted")
+    return emailContent(
+      "Your volunteer application was deleted",
+      "Your application to volunteer with After Hours Outreach was still unfinished after 30 days, so we deleted it and your answers.\n\nIf you'd still like to volunteer, you're welcome to apply again at any time. The form takes about 5 minutes.",
+      action("Apply again", "/apply"),
+    );
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "UTC",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${finishBy}T00:00:00Z`));
+  if (step === "submitted")
+    return emailContent(
+      "One step left in your volunteer application",
+      `Thanks for applying to volunteer with After Hours Outreach. The last step is Naloxone 101, an online course that takes about 1 hour. Once you've taken it, confirm it on our website and an organizer will review your application.\n\nIf you don't confirm it by ${day}, we'll delete your application to protect your privacy. You can always apply again.`,
+      action("Continue application", "/volunteer"),
+    );
+  return emailContent(
+    "Finish your volunteer application",
+    `You started an application to volunteer with After Hours Outreach. Your answers are saved, so you can pick up where you left off.\n\nIf you don't finish or update your application by ${day}, we'll delete it to protect your privacy. You can always apply again.`,
+    action("Continue application", "/apply"),
+  );
+}
+
 export function medicCertificationEmail(
   kind: "warning" | "expired",
   expiry: string,

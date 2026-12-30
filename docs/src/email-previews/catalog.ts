@@ -2,6 +2,7 @@ import {
   accessRegistrationCancelledEmail,
   applicationApprovedNoticeEmail,
   applicationRejectedEmail,
+  applicationReminderEmail,
   applicationSubmittedEmail,
   emailSenders,
   eventCancelledEmail,
@@ -47,6 +48,7 @@ const source = {
   patrols: "src/server/db/patrol-series.ts",
   submission: "src/server/db/submission-notifications.ts",
   medic: "src/server/medic-certifications.ts",
+  reminders: "src/server/application-reminders.ts",
 };
 const optionalDelivery =
   "The saved change itself does not depend on email delivery.";
@@ -474,6 +476,42 @@ export const emailPreviews: EmailPreview[] = [
         patrolSeriesStoppedEmail(reason.value, seriesEvent),
       ),
     ),
+  },
+  {
+    id: "application-reminder",
+    name: "Reminder to finish an application",
+    group: "Applications and access",
+    trigger:
+      "The daily job finds an unsent form, or a sent one still waiting on Naloxone 101, with no change for 3 days.",
+    delivery:
+      "Automatic production-only reminder, sent once per wait. Local development and branch previews do not run these sends.",
+    source: source.reminders,
+    examples: [
+      example(
+        "Unfinished form",
+        applicationReminderEmail("draft", "2026-11-15", origin),
+      ),
+      example(
+        "Waiting on Naloxone 101",
+        applicationReminderEmail("submitted", "2026-11-15", origin),
+      ),
+    ],
+  },
+  {
+    id: "application-deleted",
+    name: "Unfinished application deleted",
+    group: "Applications and access",
+    trigger:
+      "The daily job deletes an application after the date given in its reminder.",
+    delivery:
+      "Automatic production-only message, sent once. Local development and branch previews delete nothing.",
+    source: source.reminders,
+    examples: [
+      example(
+        "Application deleted",
+        applicationReminderEmail("deleted", "", origin),
+      ),
+    ],
   },
   {
     id: "medic-expiring",

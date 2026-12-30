@@ -121,10 +121,13 @@ const account = await loadAccountNavigation(
         Submission makes your profile available for organizer review.
       </p>
       <p class="mt-6">
-        Inactive drafts are not automatically deleted. Draft answers stay saved
-        until you submit or discard them, we remove them under the retention
-        schedule below, or a separate deletion request is handled. Browser
-        copies on offline devices require separate attention.
+        An application is unfinished until you submit the form and confirm
+        Naloxone 101. If it goes 3 days without a change, we email you a
+        reminder. If it goes 30 days without a change, we automatically delete
+        it, including a form you have submitted, and email you to say so. We
+        never delete it sooner than 27 days after the reminder. Your sign-in
+        account stays, so you can apply again. Browser copies on offline devices
+        require separate attention.
       </p>
       <p class="mt-6">
         Successful submission removes the account draft and clears the browser
@@ -206,9 +209,10 @@ const account = await loadAccountNavigation(
         access-change emails also use it when an organizer chooses to send them.
         Their content can include event details, access status, and an
         organizer-entered reason. Production medic-certification reminders
-        include the expiry date listed in the profile. Notification content and
-        delivery records are also stored in D1. Do not put sensitive answers in
-        emailed reasons.
+        include the expiry date listed in the profile. Emails about an
+        unfinished application include none of your answers. Notification
+        content and delivery records are also stored in D1. Do not put sensitive
+        answers in emailed reasons.
       </p>
       <p class="mt-6">
         Cloudflare keeps a copy of each sent message, including any sign-in code
@@ -291,18 +295,20 @@ const account = await loadAccountNavigation(
         exceptions below.
       </p>
       <p class="mt-6">
-        Our Privacy officer is responsible for administering the following
-        schedule through manual reviews and deletion, as well as handling
-        individual requests through the contact below. There is no general
-        automated retention cleanup. The periods below are our retention rules,
-        not a claim that deletion happens automatically.
+        Unfinished applications are deleted automatically. Our Privacy officer
+        is responsible for administering the rest of the following schedule
+        through manual reviews and deletion, as well as handling individual
+        requests through the contact below. Those periods are our retention
+        rules, not a claim that deletion happens automatically.
       </p>
       <ul class="mt-6 list-disc space-y-4 pl-6">
         <li>
-          <strong>Unsubmitted drafts:</strong> delete draft answers after 30
-          days without an answer edit. Browser copies on offline devices cannot
-          be remotely erased and need separate handling when the site is next
-          used.
+          <strong>Unfinished applications:</strong> automatically delete drafts,
+          and submitted applications still waiting on Naloxone 101, after 30
+          days without a change and at least 27 days after a reminder email.
+          Applications an organizer has made a decision on are not included.
+          Browser copies on offline devices cannot be remotely erased and need
+          separate handling when the site is next used.
         </li>
         <li>
           <strong>Accounts without a submitted application:</strong> delete

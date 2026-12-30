@@ -60,6 +60,25 @@ this shows the waiting change as a toast. Undoing an edit reopens its form as it
 was entered. A change that fails when its timer ends stays in its organizer's
 toasts with the reason.
 
+## Unfinished applications
+
+An application is unfinished while its form is an unsent draft, or while it is sent
+but still waiting on an applicant step (**In Progress** on the Applications page).
+
+- Send one reminder after 3 days without a change. It gives the last date to finish
+  before the application is deleted, and includes no answers.
+- That date is 30 days after the last change, and never sooner than 27 days after the
+  reminder, including for applications that were already older. A later change
+  starts a new wait with its own reminder and date.
+- After that date, delete the application and its answers and email the person to
+  say so. Their sign-in account stays, so they can apply again.
+- Never include anyone ready for review, rejected, approved, inactive or an
+  organizer, or anyone an organizer has made a decision on or who has ever had a
+  sign-up.
+
+Local development and hosted branch previews send none of these emails and delete
+nothing.
+
 ## Medic certification reminders
 
 Reminder behavior exists in the implementation, with production activation

@@ -22,6 +22,7 @@ function noSavedActivity(now: number) {
   const references = [
     ["application_draft", "user_id"],
     ["application_draft_generation", "user_id"],
+    ["application_reminder", "user_id"],
     ["two_factor", "user_id"],
     ["discord_link", "user_id"],
     ["discord_oauth", "user_id"],
