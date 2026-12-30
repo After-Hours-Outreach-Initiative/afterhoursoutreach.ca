@@ -1,0 +1,2 @@
+# Migrations and their rules are checked byte for byte, so Windows must keep their line endings.
+*.sql text eol=lf
