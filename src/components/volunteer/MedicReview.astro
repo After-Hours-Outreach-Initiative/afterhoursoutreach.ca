@@ -24,15 +24,20 @@ const date = new Intl.DateTimeFormat("en-CA", {
   dateStyle: "medium",
   timeZone: "America/Vancouver",
 });
-const current = state.active
-  ? state.expiry
-    ? "Verified through " + state.expiry
-    : "Verified · No expiry"
-  : state.untilMs
-    ? "Medic status suspended · Expired " + state.expiry
-    : "Medic status inactive";
+const grace = Boolean(state.active && !state.verified);
+const current = grace
+  ? "Medic status continues until " +
+    date.format(state.graceUntil!) +
+    ". An organizer must verify the certification by then."
+  : state.active
+    ? state.expiry
+      ? "Verified through " + state.expiry
+      : "Verified · No expiry"
+    : state.untilMs
+      ? "Medic status suspended · Expired " + state.expiry
+      : "Medic status inactive";
 const actions = owner
-  ? !pending && !state.active && state.valid
+  ? !pending && !state.verified && state.valid
     ? ["pending"]
     : []
   : [
@@ -80,8 +85,10 @@ const label = (key: string) =>
           <a class="underline" href="#account-profile-team-interests">
             Edit Team interests
           </a>{" "}
-          to update your credential. Saving changes submits it for review. A
-          valid approval continues until expiry unless replaced or revoked.
+          to update your credential. Saving changes submits it for review.{" "}
+          {state.verified
+            ? "A valid approval continues until expiry unless replaced or revoked."
+            : "Your regular volunteer access is unchanged while you wait."}
         </p>
       )}
       {pending && (

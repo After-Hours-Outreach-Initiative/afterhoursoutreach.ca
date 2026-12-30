@@ -80,6 +80,7 @@ test("Discord migration preserves existing volunteers and drafts without inventi
         medic_verified_until: null,
         medic_verified_expiry: null,
         medic_review_id: null,
+        medic_grace_until: null,
         medical_certification_issued: null,
         medical_certification_until: null,
         expired_first_aid_details: "",

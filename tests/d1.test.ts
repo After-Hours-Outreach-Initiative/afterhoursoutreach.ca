@@ -2573,6 +2573,69 @@ test("Unverified existing Medics can request review, receive feedback and resubm
   assert.equal((await state()).expiry, null);
 });
 
+test("Grace-period Medics stay eligible without appearing verified, and can submit for review", async () => {
+  const org = await manualRosterActor("manual-organizer", "organizer");
+  const member = await manualRosterActor("legacy", "volunteer");
+  const userId = member.id;
+  const until = Date.now() + 14 * 86_400_000;
+  const state = async () => (await medicDetails(env.DB, userId)).state;
+  const reset = () =>
+    env.DB.prepare(
+      `UPDATE profile SET teams='["medic"]',medical_certifications='["other"]',medical_certification_issued='2024-01-01',training_experience='Lifetime course',medic_verified_until=NULL,medic_grace_until=? WHERE user_id=?`,
+    )
+      .bind(until, userId)
+      .run();
+  const decide = async (
+    decision: "verified" | "revise" | "declined" | "revoked",
+  ) =>
+    reviewMedic(env.DB, org, {
+      userId,
+      ...(await state()),
+      decision,
+      feedback: "Reason",
+    });
+  const request = async () =>
+    reviewMedic(env.DB, member, {
+      userId,
+      ...(await state()),
+      decision: "pending",
+    });
+  const status = async () => {
+    const { active, verified, graceUntil } = await state();
+    return { active, verified, graceUntil };
+  };
+  await reset();
+  const inGrace = { active: 1, verified: 0, graceUntil: until };
+  assert.deepEqual(await status(), inGrace);
+  await request();
+  assert.deepEqual(await status(), inGrace);
+  await decide("revise");
+  assert.deepEqual(await status(), inGrace);
+  await request();
+  await decide("verified");
+  assert.deepEqual(await status(), {
+    active: 1,
+    verified: 1,
+    graceUntil: null,
+  });
+  const ended = { active: 0, verified: 0, graceUntil: null };
+  await reset();
+  await request();
+  await decide("declined");
+  assert.deepEqual(await status(), ended);
+  await reset();
+  await decide("revoked");
+  assert.deepEqual(await status(), ended);
+  await env.DB.prepare("UPDATE profile SET medic_grace_until=? WHERE user_id=?")
+    .bind(Date.now() - 1, userId)
+    .run();
+  assert.equal((await state()).active, 0);
+  assert.equal(
+    (await storedActor(env, userId, member.sessionId))?.applicationApproved,
+    true,
+  );
+});
+
 test("Medic approval requires an independent organizer, preserves early renewal coverage and audits decisions", async () => {
   const org = await manualRosterActor("manual-organizer", "organizer");
   const dev = await manualRosterActor("dev-reviewer", "organizer");

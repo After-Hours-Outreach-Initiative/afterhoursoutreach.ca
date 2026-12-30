@@ -36,8 +36,11 @@ export const newVolunteerSql = (userId: string) => `NOT EXISTS (
 )`;
 
 // A blank expiry is valid only for a described Other credential.
-export const currentCredentialSql = (alias: string, at = nowMsSql) =>
+export const verifiedCredentialSql = (alias: string, at = nowMsSql) =>
   `(coalesce(${alias}.medic_verified_until,0)>${at})`;
+// Eligibility: verified by an organizer, or still inside the launch grace period.
+export const currentCredentialSql = (alias: string, at = nowMsSql) =>
+  `(max(coalesce(${alias}.medic_verified_until,0),coalesce(${alias}.medic_grace_until,0))>${at})`;
 export const submittedCredentialSql = (alias: string, at = nowMsSql) => `(
   ${alias}.medical_certification_issued IS NOT NULL
   AND json_array_length(${alias}.medical_certifications)=1
