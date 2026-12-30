@@ -345,7 +345,7 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
               .map((event) => ({
                 id: event.id,
                 startsAt: event.startsAt,
-                label: `${event.includesOrientation ? "Orientation + Patrol" : "Patrol"} at ${event.meetingPoint}`,
+                label: `Patrol at ${event.meetingPoint}`,
                 cancelled: Boolean(event.cancelledAt),
               }))}
           />
@@ -442,9 +442,9 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
               <option
                 value={event.id}
                 data-starts-at={event.startsAt}
-                data-calendar-label={`Patrol${event.includesOrientation ? " (includes orientation)" : ""} at ${event.meetingPoint}`}
+                data-calendar-label={`Patrol at ${event.meetingPoint}`}
               >
-                {`Patrol${event.includesOrientation ? " (includes orientation)" : ""} · ${formatEventDate(event.startsAt)}`}
+                {`Patrol · ${formatEventDate(event.startsAt)}`}
               </option>
             ))}
           </optgroup>

@@ -264,7 +264,7 @@
       "index": "a4"
     },
     {
-      "id": "orientation-to-patrol-decision",
+      "id": "booking-to-patrol-decision",
       "type": "arrow",
       "x": 1573.3097349046668,
       "y": 340.4125709396539,
@@ -509,7 +509,7 @@
           "type": "arrow"
         },
         {
-          "id": "orientation-to-patrol-decision",
+          "id": "booking-to-patrol-decision",
           "type": "arrow"
         }
       ],
@@ -546,7 +546,7 @@
       "isDeleted": false,
       "boundElements": [
         {
-          "id": "orientation-to-patrol-decision",
+          "id": "booking-to-patrol-decision",
           "type": "arrow"
         }
       ],
@@ -967,15 +967,15 @@
       "isDeleted": false,
       "boundElements": [
         {
-          "id": "orientation-to-patrol-decision",
+          "id": "booking-to-patrol-decision",
           "type": "arrow"
         }
       ],
       "updated": 1794268919720,
       "link": null,
       "locked": false,
-      "text": "View events\nBook orientation places",
-      "originalText": "View events\nBook orientation places",
+      "text": "View events\nBook patrols",
+      "originalText": "View events\nBook patrols",
       "fontSize": 21,
       "fontFamily": 2,
       "textAlign": "center",
@@ -1052,8 +1052,8 @@
       "updated": 1794268997033,
       "link": null,
       "locked": false,
-      "text": "Separate organizer approval\nRegular patrol sign-ups\nare now available",
-      "originalText": "Separate organizer approval\nRegular patrol sign-ups\nare now available",
+      "text": "Separate organizer approval\nNew volunteer limits\nno longer apply",
+      "originalText": "Separate organizer approval\nNew volunteer limits\nno longer apply",
       "fontSize": 20,
       "fontFamily": 2,
       "textAlign": "center",

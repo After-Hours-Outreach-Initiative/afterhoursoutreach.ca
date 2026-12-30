@@ -10,7 +10,6 @@ import {
 } from "../src/server/pending-changes";
 
 const settings: EventSettings = {
-  includesOrientation: false,
   meetingPoint: "Point",
   meetingPointUrl: null,
   spots: 8,
@@ -26,14 +25,12 @@ test("each changed setting is listed from and to, and unchanged ones are left ou
   assert.deepEqual(
     settingChanges([settings], {
       ...settings,
-      includesOrientation: true,
       meetingPointUrl: "",
       spots: 10,
       unregisterMinutes: 1,
       visible: false,
     }),
     [
-      { label: "Event type", from: "Patrol", to: "Orientation + Patrol" },
       { label: "Volunteer spots", from: "8", to: "10" },
       {
         label: "Registration closes",

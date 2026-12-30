@@ -23,7 +23,6 @@ export function eventFields(values: FormData) {
     unregisterMinutes: Number(
       values.get("unregisterMinutes") ?? defaultUnregisterMinutes,
     ),
-    includesOrientation: str(values, "includesOrientation") === "true",
     open: str(values, "publicVisibility") === "true",
     hidden: str(values, "publicVisibility") !== "true",
   };
@@ -160,9 +159,6 @@ export function initRecurrenceControls(root: Document | HTMLElement) {
     "[data-event-save]",
   )) {
     if (form.dataset.submitting) continue;
-    const orientation = form.querySelector<HTMLInputElement>(
-      '[name="includesOrientation"][value="true"]',
-    );
     const spots = form.querySelector<HTMLInputElement>('[name="spots"]');
     const capacityFeedback = form.querySelector<HTMLElement>(
       '[data-error$="-spots"] span',
@@ -176,10 +172,9 @@ export function initRecurrenceControls(root: Document | HTMLElement) {
     const maxNewVolunteers = form.querySelector<HTMLInputElement>(
       '[name="maxNewVolunteers"]',
     );
-    if (orientation && spots && capacityFeedback) {
+    if (spots && capacityFeedback) {
       const updateCapacity = () => {
         const minimum = minimumEventSpots({
-          includesOrientation: orientation.checked,
           minMedicSpots: Number(
             minMedicSpots?.value ?? defaultEventLimits.minMedicSpots,
           ),
@@ -198,10 +193,6 @@ export function initRecurrenceControls(root: Document | HTMLElement) {
       };
       if (!form.dataset.capacityReady) {
         form.dataset.capacityReady = "true";
-        for (const input of form.querySelectorAll(
-          '[name="includesOrientation"]',
-        ))
-          input.addEventListener("change", updateCapacity);
         for (const input of [minMedicSpots, minNewVolunteerSpots])
           input?.addEventListener("input", updateCapacity);
         form.addEventListener("reset", () => queueMicrotask(updateCapacity));

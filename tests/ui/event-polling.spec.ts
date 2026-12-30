@@ -237,7 +237,6 @@ test("other viewers see signups and cancellations through polling without losing
     data: {
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(Date.now() + 86_400_000).toISOString(),
         meetingPoint,
         meetingPointUrl: "",
@@ -355,7 +354,7 @@ test("other viewers see signups and cancellations through polling without losing
     );
     await expect(
       card(viewer).getByText(
-        "The remaining places are reserved for approved medics or new volunteers awaiting patrol approval.",
+        "The remaining places are reserved for approved medics or new volunteers.",
         { exact: true },
       ),
     ).toHaveCount(1);
@@ -380,11 +379,6 @@ test("other viewers see signups and cancellations through polling without losing
     ).toHaveValue("Unsaved organizer draft");
     await expect(editor).toBeVisible();
     await expect(viewer).toHaveURL(/\?type=orientation$/);
-    await expect(
-      viewer.locator(
-        '[data-live-event][data-includes-orientation="false"]:visible',
-      ),
-    ).toHaveCount(0);
     await editor.getByRole("button", { name: "Close", exact: true }).click();
     await expect(
       organizerCard.locator(".volunteer-roster > summary"),
@@ -503,7 +497,6 @@ test("Unregister is greyed out for the rest of a patrol once its deadline passes
     data: {
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(Date.now() - 40 * 60_000).toISOString(),
         endTime: vancouverInput(Date.now() + 60 * 60_000).slice(11),
         meetingPoint,
@@ -583,7 +576,6 @@ test("events retain recurring dates, polling, actions and past events without fi
         localTime: "20:30",
         intervalWeeks: 1,
         endDate: null,
-        includesOrientation: true,
         meetingPoint: `Recurring polling ${crypto.randomUUID()}`,
         meetingPointUrl: "",
         spots: 8,
@@ -652,7 +644,6 @@ test("events retain recurring dates, polling, actions and past events without fi
           .inputValue(),
       ),
       event: {
-        includesOrientation: true,
         startsAt: new Date(startsAt).toISOString(),
         endTime: vancouverInput(startsAt + 60_000).slice(11),
         meetingPoint: "Starting occurrence",

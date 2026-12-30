@@ -3112,11 +3112,6 @@ test("event editor shows native number and URL errors without submitting invalid
     exact: true,
   });
   const form = dialog.locator("[data-event-save]");
-  const eventType = form.getByRole("group", { name: "Event type" });
-  const orientation = eventType.getByRole("radio", {
-    name: "Orientation + Patrol",
-    exact: true,
-  });
   const recurrence = form.locator("[data-recurrence-controls]");
   const recurring = form.getByLabel("Recurring patrol", {
     exact: true,
@@ -3124,8 +3119,7 @@ test("event editor shows native number and URL errors without submitting invalid
   const interval = form.getByLabel("Repeat every (weeks)", { exact: true });
   const endDate = form.locator('[name="endDate"]');
   await expect(form.locator('[name="type"]')).toHaveCount(0);
-  // New events default to including orientation.
-  await expect(orientation).toBeChecked();
+  await expect(form.getByText(/orientation/i)).toHaveCount(0);
   await expect(
     recurrence.locator(".volunteer-recurrence-label svg"),
   ).toHaveAttribute("aria-hidden", "true");
@@ -3133,8 +3127,6 @@ test("event editor shows native number and URL errors without submitting invalid
   await expect(interval).toHaveValue("2");
   await interval.fill("3");
   await endDate.fill("2030-02-01");
-  await eventType.getByText("Orientation + Patrol", { exact: true }).click();
-  await expect(orientation).toBeChecked();
   await expect(recurrence).toBeVisible();
   await expect(recurring).toBeChecked();
   for (const input of [recurring, interval, endDate])
@@ -3142,19 +3134,15 @@ test("event editor shows native number and URL errors without submitting invalid
   expect(
     await form.evaluate((element: HTMLFormElement) => {
       const values = new FormData(element);
-      return [
-        "includesOrientation",
-        "recurring",
-        "intervalWeeks",
-        "endDate",
-      ].map((key) => values.get(key));
+      return ["recurring", "intervalWeeks", "endDate"].map((key) =>
+        values.get(key),
+      );
     }),
-  ).toEqual(["true", "on", "3", "2030-02-01"]);
+  ).toEqual(["on", "3", "2030-02-01"]);
   await recurring.uncheck();
   await expect(recurrence).toBeVisible();
   await expect(recurring).not.toBeChecked();
   await expect(form.locator("[data-recurrence-fields]")).toBeHidden();
-  await eventType.getByText("Orientation + Patrol", { exact: true }).click();
   const requests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/v1/events/action")
@@ -3207,7 +3195,6 @@ test("event editor shows native number and URL errors without submitting invalid
   await expect(placeholder).toBeHidden();
   await expect(date).toHaveCSS("color", color);
   await form.evaluate((element: HTMLFormElement) => element.reset());
-  await expect(orientation).toBeChecked();
   await expect(recurrence).toBeVisible();
   await expect(recurring).toBeEnabled();
   await expect(interval).toHaveValue("2");
@@ -3342,7 +3329,9 @@ test("event editor shows native number and URL errors without submitting invalid
     .getByLabel("Meeting point", { exact: true })
     .fill("Test meeting point");
   // Patrols have no new volunteer minimum, so the spot limits start at 2.
-  await eventType.getByText("Patrol", { exact: true }).click();
+  await form
+    .getByLabel("Minimum new volunteer spots", { exact: true })
+    .fill("0");
   const spots = form.getByRole("spinbutton", {
     name: "Volunteer spots",
     exact: true,
@@ -3443,9 +3432,11 @@ test("event editor shows native number and URL errors without submitting invalid
     .fill("Test meeting point");
   await spots.fill("8");
   await map.fill("https://example.org/map");
-  // Changing orientation changes the native minimum, not the organizer's draft.
+  // Reserving new volunteer places changes the native minimum, not the organizer's draft.
   await spots.fill("1");
-  await eventType.getByText("Orientation + Patrol", { exact: true }).click();
+  await form
+    .getByLabel("Minimum new volunteer spots", { exact: true })
+    .fill("2");
   await expect(spots).toHaveAttribute("min", "4");
   await expect(spots).toHaveValue("1");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
@@ -3458,7 +3449,9 @@ test("event editor shows native number and URL errors without submitting invalid
   await expect(spots).toHaveValue("4");
   await decrease.click();
   await expect(spots).toHaveValue("4");
-  await eventType.getByText("Patrol", { exact: true }).click();
+  await form
+    .getByLabel("Minimum new volunteer spots", { exact: true })
+    .fill("0");
   await expect(spots).toHaveAttribute("min", "2");
   await decrease.click();
   await expect(spots).toHaveValue("3");
@@ -3500,17 +3493,7 @@ test("event editor shows native number and URL errors without submitting invalid
     editForm.locator('input[type="radio"][name="type"]'),
   ).toHaveCount(0);
   await expect(editForm.locator('[name="type"]')).toHaveCount(0);
-  const editEventType = editForm.getByRole("group", { name: "Event type" });
-  const editOrientation = editEventType.getByRole("radio", {
-    name: "Orientation + Patrol",
-    exact: true,
-  });
-  await expect(editOrientation).toBeChecked();
   await expect(editSpots).toHaveAttribute("min", "4");
-  // Its registered new volunteers need the orientation, so it stays one.
-  await expect(
-    editEventType.getByRole("radio", { name: "Patrol", exact: true }),
-  ).toBeDisabled();
   const editDateGroup = editForm.locator('[data-date-input="startsAt"]');
   const editDate = editDateGroup.locator("[data-native-date]");
   const editTime = editForm.getByLabel("Start time");

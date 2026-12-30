@@ -197,8 +197,8 @@ export async function resetAccountState(
             approvedAt,
           ),
       );
-    if (preset.orientation !== "none") {
-      const eventId = `${id}-orientation-${preset.orientation}`;
+    if (preset.registration !== "none") {
+      const eventId = `${id}-orientation-${preset.registration}`;
       // Keep sample events bounded too. Never discard another volunteer's
       // booking to reset a state that has become a shared event.
       const shared = await db
@@ -210,14 +210,14 @@ export async function resetAccountState(
       if (shared)
         throw new RequestError(
           409,
-          "This test orientation has other volunteers. Remove their sample bookings before resetting it.",
+          "This test patrol has other volunteers. Remove their sample bookings before resetting it.",
         );
       statements.push(
         db
           .prepare(
             `INSERT INTO event
         (id,type,includes_orientation,starts_at,meeting_point,spots,open,created_by,created_at,updated_at)
-        VALUES (?,'patrol',1,?,'Sample state orientation',8,1,?,?,?)
+        VALUES (?,'patrol',1,?,'Sample state patrol',8,1,?,?,?)
         ON CONFLICT(id) DO UPDATE SET starts_at=excluded.starts_at,spots=8,open=1,hidden=0,cancelled_at=NULL,updated_at=excluded.updated_at`,
           )
           .bind(eventId, now + 3 * 86_400_000, organizer, now, now),
@@ -227,12 +227,12 @@ export async function resetAccountState(
           )
           .bind(crypto.randomUUID(), id, eventId, now, now),
       );
-      if (preset.orientation === "attended")
+      if (preset.registration === "attended")
         statements.push(
           db
             .prepare("UPDATE event SET starts_at=?,open=0,hidden=1 WHERE id=?")
             .bind(approvedAt - 3 * 3_600_000, eventId),
-          // Approved presets record approval from the orientation roster.
+          // Approved presets record approval from the patrol roster.
           db
             .prepare(
               `UPDATE signup SET patrol_approved_by=?,patrol_approved_at=?

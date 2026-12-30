@@ -293,7 +293,7 @@ test("DEV panel seeds presets in place without changing the current account or d
     ).toBeVisible();
   for (const [key, count] of [
     ["application", 8],
-    ["orientation", 4],
+    ["new-volunteers", 4],
     ["volunteers", 2],
     // Visitor joins the access presets.
     ["access", 11],
@@ -309,13 +309,15 @@ test("DEV panel seeds presets in place without changing the current account or d
   await expect(
     volunteers.locator('[data-switch-user="new-state:patrol"]'),
   ).toHaveAttribute("title", /Patrol approved/);
-  const orientation = profiles.locator('[data-account-category="orientation"]');
+  const newVolunteers = profiles.locator(
+    '[data-account-category="new-volunteers"]',
+  );
   await expect(
-    orientation.locator('[data-switch-user="new-state:medic-new-volunteer"]'),
+    newVolunteers.locator('[data-switch-user="new-state:medic-new-volunteer"]'),
   ).toHaveAttribute("title", /Not medic eligible/);
   await expect(
-    orientation.locator('[data-switch-user="new-state:orientation-booked"]'),
-  ).toHaveAttribute("title", /Orientation booked/);
+    newVolunteers.locator('[data-switch-user="new-state:orientation-booked"]'),
+  ).toHaveAttribute("title", /Patrol booked/);
   await page.setViewportSize({ width: 375, height: 812 });
   expect(
     await profiles.evaluate(
@@ -342,8 +344,8 @@ test("DEV panel seeds presets in place without changing the current account or d
   ).toContainText("Patrol approved");
   // A fresh session must resolve full application completion and real medic
   // eligibility through the normal portal, not just the development listing.
-  for (const [key, patrolAccess] of [
-    ["accepted", false],
+  for (const [key, patrolsShown] of [
+    ["accepted", true],
     ["patrol", true],
     ["medic", true],
     ["inactive", false],
@@ -357,10 +359,10 @@ test("DEV panel seeds presets in place without changing the current account or d
     expect(portal.match(/data-application-tracker/g) ?? []).toHaveLength(0);
     expect(
       portal.includes('data-live-event="local-account-v2-event-orientation"'),
-    ).toBe(key !== "inactive");
+    ).toBe(patrolsShown);
     expect(
       portal.includes('data-live-event="local-account-v2-event-patrol"'),
-    ).toBe(patrolAccess);
+    ).toBe(patrolsShown);
   }
 });
 

@@ -105,12 +105,11 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
             </span>
           )}
           {person.userId &&
-            Boolean(event.includesOrientation) &&
             !future &&
             !event.cancelledAt &&
             !person.patrolApproved && (
               <form
-                class="event-roster-orientation"
+                class="event-roster-approval"
                 data-organizer-patrol-approval
                 data-email-prompt="access"
                 action="/api/v1/organizer/action"

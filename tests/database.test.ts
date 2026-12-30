@@ -36,11 +36,16 @@ beforeEach(() => {
       "INSERT INTO volunteer_status (user_id, registration_approved, updated_at) VALUES (?, 1, 0)",
     ).run(id);
   }
-  for (const type of ["patrol", "orientation"]) {
+  for (const id of ["patrol", "reserving"]) {
     db.prepare(
-      `INSERT INTO event (id, type, starts_at, meeting_point, spots, created_by, created_at, updated_at)
-      VALUES (?, ?, ?, 'Meeting point', ?, 'organizer', 0, 0)`,
-    ).run(type, type, Date.now() + 86_400_000, type === "orientation" ? 4 : 3);
+      `INSERT INTO event (id, type, starts_at, meeting_point, spots, min_new_volunteer_spots, created_by, created_at, updated_at)
+      VALUES (?, 'patrol', ?, 'Meeting point', ?, ?, 'organizer', 0, 0)`,
+    ).run(
+      id,
+      Date.now() + 86_400_000,
+      id === "reserving" ? 4 : 3,
+      id === "reserving" ? 2 : 0,
+    );
   }
 });
 
@@ -71,79 +76,67 @@ function manualSignup(
 }
 
 test("manual and account registrations share atomic capacity and role reservations", () => {
-  db.exec("UPDATE event SET spots=6 WHERE id='orientation'");
-  manualSignup("general", "orientation");
-  manualSignup("new-medic", "orientation", true, true);
-  signUp("alice", "orientation", "alice");
+  db.exec("UPDATE event SET spots=6 WHERE id='reserving'");
+  manualSignup("general", "reserving");
+  manualSignup("new-medic", "reserving", true, true);
+  signUp("alice", "reserving", "alice");
   approve("bob");
-  signUp("bob", "orientation", "bob");
+  signUp("bob", "reserving", "bob");
   assert.throws(
-    () => manualSignup("extra-general", "orientation"),
+    () => manualSignup("extra-general", "reserving"),
     /signup_places_reserved/,
   );
-  manualSignup("medic-1", "orientation", true);
-  manualSignup("medic-2", "orientation", true);
-  assert.throws(() => manualSignup("full", "orientation", true), /event_full/);
+  manualSignup("medic-1", "reserving", true);
+  manualSignup("medic-2", "reserving", true);
+  assert.throws(() => manualSignup("full", "reserving", true), /event_full/);
   db.exec("UPDATE signup SET status='cancelled' WHERE id='medic-1'");
   assert.throws(
-    () => manualSignup("reserved", "orientation"),
+    () => manualSignup("reserved", "reserving"),
     /signup_places_reserved/,
   );
   // Only organizers correct these badges, so they aren't held to the places.
   db.exec("UPDATE signup SET manual_medic=0 WHERE id='medic-2'");
   db.exec("UPDATE signup SET manual_medic=1 WHERE id='medic-2'");
   db.exec("UPDATE signup SET status='confirmed' WHERE id='medic-1'");
-  db.exec("UPDATE event SET spots=5 WHERE id='orientation'");
-  assert.throws(() => manualSignup("over", "orientation", true), /event_full/);
+  db.exec("UPDATE event SET spots=5 WHERE id='reserving'");
+  assert.throws(() => manualSignup("over", "reserving", true), /event_full/);
   assert.equal(db.prepare("SELECT count(*) n FROM user").get()?.n, 3);
 });
 
-test("manual new volunteers obey orientation requirements and caps on insert, updates and event edits", () => {
-  db.exec(
-    "UPDATE event SET spots=6,max_new_volunteers=2 WHERE id='orientation'",
-  );
-  manualSignup("new", "orientation", false, true);
-  manualSignup("new-medic", "orientation", true, true);
+test("manual new volunteers obey caps on insert and updates", () => {
+  db.exec("UPDATE event SET spots=6,max_new_volunteers=2 WHERE id='reserving'");
+  manualSignup("new", "reserving", false, true);
+  manualSignup("new-medic", "reserving", true, true);
   assert.throws(
-    () => manualSignup("third", "orientation", false, true),
-    /orientation_places_full/,
+    () => manualSignup("third", "reserving", false, true),
+    /new_volunteer_places_full/,
   );
   assert.throws(
-    () => signUp("alice", "orientation", "alice"),
-    /orientation_places_full/,
+    () => signUp("alice", "reserving", "alice"),
+    /new_volunteer_places_full/,
   );
-  assert.throws(
-    () => manualSignup("no-orientation", "patrol", false, true),
-    /signup_not_eligible/,
-  );
-  assert.throws(
-    () => db.exec("UPDATE signup SET event_id='patrol' WHERE id='new-medic'"),
-    /signup_not_eligible/,
-  );
-  assert.throws(
-    () =>
-      db.exec("UPDATE event SET includes_orientation=0 WHERE id='orientation'"),
-    /orientation_edit_conflict/,
-  );
-  manualSignup("general", "orientation");
+  // Another patrol has its own places.
+  db.exec("UPDATE event SET spots=8 WHERE id='patrol'");
+  manualSignup("elsewhere", "patrol", false, true);
+  manualSignup("general", "reserving");
   db.exec("UPDATE signup SET manual_new=1 WHERE id='general'");
   db.exec("UPDATE signup SET manual_new=0 WHERE id='general'");
   db.exec("UPDATE signup SET status='cancelled' WHERE id='new'");
-  signUp("alice", "orientation", "alice");
+  signUp("alice", "reserving", "alice");
   assert.throws(
     () => db.exec("UPDATE signup SET status='confirmed' WHERE id='new'"),
-    /orientation_places_full/,
+    /new_volunteer_places_full/,
   );
 });
 
 test("manual registrations reject malformed identities and unavailable events", () => {
-  db.exec("UPDATE event SET spots=10 WHERE id='orientation'");
+  db.exec("UPDATE event SET spots=10 WHERE id='reserving'");
   for (const name of [null, "", "   ", "x".repeat(201)])
     assert.throws(
       () =>
         db
           .prepare(
-            "INSERT INTO signup (id,event_id,manual_name,created_at,updated_at) VALUES ('invalid','orientation',?,0,0)",
+            "INSERT INTO signup (id,event_id,manual_name,created_at,updated_at) VALUES ('invalid','reserving',?,0,0)",
           )
           .run(name),
       /signup_attendee/,
@@ -151,14 +144,14 @@ test("manual registrations reject malformed identities and unavailable events", 
   assert.throws(
     () =>
       db.exec(
-        "INSERT INTO signup (id,event_id,user_id,manual_name,created_at,updated_at) VALUES ('mixed','orientation','alice','Manual',0,0)",
+        "INSERT INTO signup (id,event_id,user_id,manual_name,created_at,updated_at) VALUES ('mixed','reserving','alice','Manual',0,0)",
       ),
     /signup_attendee/,
   );
   assert.throws(
     () =>
       db.exec(
-        "INSERT INTO signup (id,event_id,manual_name,manual_medic,created_at,updated_at) VALUES ('flags','orientation','Manual',2,0,0)",
+        "INSERT INTO signup (id,event_id,manual_name,manual_medic,created_at,updated_at) VALUES ('flags','reserving','Manual',2,0,0)",
       ),
     /signup_manual_roles/,
   );
@@ -169,32 +162,32 @@ test("manual registrations reject malformed identities and unavailable events", 
     "starts_at=0",
   ]) {
     db.exec("SAVEPOINT unavailable");
-    db.exec(`UPDATE event SET ${change} WHERE id='orientation'`);
+    db.exec(`UPDATE event SET ${change} WHERE id='reserving'`);
     assert.throws(
-      () => manualSignup("blocked", "orientation", true),
+      () => manualSignup("blocked", "reserving", true),
       /signup_not_eligible/,
     );
     db.exec("ROLLBACK TO unavailable; RELEASE unavailable");
   }
 });
 
-function anotherOrientation(id = "other-orientation") {
+function anotherPatrol(id = "other-patrol") {
   db.prepare(
-    `INSERT INTO event (id, type, starts_at, meeting_point, spots, created_by, created_at, updated_at)
-    SELECT ?, type, starts_at, meeting_point, spots, created_by, created_at, updated_at
-    FROM event WHERE id = 'orientation'`,
+    `INSERT INTO event (id, type, starts_at, meeting_point, spots, min_new_volunteer_spots, created_by, created_at, updated_at)
+    SELECT ?, type, starts_at, meeting_point, spots, min_new_volunteer_spots, created_by, created_at, updated_at
+    FROM event WHERE id = 'reserving'`,
   ).run(id);
 }
 
-test("new volunteers can book multiple orientations through inserts, reactivation, moves and reassignment", () => {
-  anotherOrientation();
-  signUp("first", "orientation", "alice");
-  signUp("second", "other-orientation", "alice");
+test("new volunteers can book multiple patrols through inserts, reactivation, moves and reassignment", () => {
+  anotherPatrol();
+  signUp("first", "reserving", "alice");
+  signUp("second", "other-patrol", "alice");
   db.exec("UPDATE signup SET status='cancelled' WHERE id='first'");
   db.exec("UPDATE signup SET status='confirmed' WHERE id='first'");
   db.exec("UPDATE signup SET status='cancelled' WHERE id='second'");
-  db.exec("UPDATE signup SET event_id='other-orientation' WHERE id='first'");
-  signUp("bob-spot", "orientation", "bob");
+  db.exec("UPDATE signup SET event_id='other-patrol' WHERE id='first'");
+  signUp("bob-spot", "reserving", "bob");
   db.exec("UPDATE signup SET user_id='bob' WHERE id='first'");
   assert.equal(
     db
@@ -206,19 +199,19 @@ test("new volunteers can book multiple orientations through inserts, reactivatio
   );
   // Removing the cross-event limit must not admit duplicate seats at one event.
   assert.throws(
-    () => signUp("duplicate", "orientation", "bob"),
+    () => signUp("duplicate", "reserving", "bob"),
     /UNIQUE constraint failed: signup/,
   );
 });
 
-test("patrol-approval changes do not limit orientation bookings or grant patrol access", () => {
+test("patrol-approval changes do not limit new volunteer bookings", () => {
   // Leave room for an approved volunteer as well as reserved new volunteer places.
-  db.exec("UPDATE event SET spots=5 WHERE id='orientation'");
-  anotherOrientation();
-  anotherOrientation("third-orientation");
-  signUp("first", "orientation", "alice");
-  signUp("second", "other-orientation", "alice");
-  signUp("third", "third-orientation", "alice");
+  db.exec("UPDATE event SET spots=5 WHERE id='reserving'");
+  anotherPatrol();
+  anotherPatrol("third-patrol");
+  signUp("first", "reserving", "alice");
+  signUp("second", "other-patrol", "alice");
+  signUp("third", "third-patrol", "alice");
   approve("alice");
   db.exec(
     "UPDATE volunteer_status SET patrol_approved=0 WHERE user_id='alice'",
@@ -238,15 +231,12 @@ test("patrol-approval changes do not limit orientation bookings or grant patrol 
       .get()?.patrol_approved,
     0,
   );
-  assert.throws(
-    () => signUp("patrol", "patrol", "alice"),
-    /signup_not_eligible/,
-  );
+  signUp("patrol", "patrol", "alice");
 });
 
 function capacityPeople(prefix: string, count: number, approved = false) {
   db.exec(`INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-    SELECT 'history','orientation',0,'Past patrol',8,'organizer',0,0
+    SELECT 'history','patrol',0,'Past patrol',8,'organizer',0,0
     WHERE NOT EXISTS(SELECT 1 FROM event WHERE id='history')`);
   return Array.from({ length: count }, (_, index) => {
     const id = `${prefix}-${index}`;
@@ -271,19 +261,19 @@ function capacityPeople(prefix: string, count: number, approved = false) {
 
 test("saved event limits cap new volunteers while preserving medic places", () => {
   db.exec(
-    "UPDATE event SET spots=3,min_medic_spots=1,min_new_volunteer_spots=1,max_new_volunteers=1 WHERE id='orientation'",
+    "UPDATE event SET spots=3,min_medic_spots=1,min_new_volunteer_spots=1,max_new_volunteers=1 WHERE id='reserving'",
   );
-  signUp("alice-custom", "orientation", "alice");
+  signUp("alice-custom", "reserving", "alice");
   assert.throws(
-    () => signUp("bob-custom", "orientation", "bob"),
-    /orientation_places_full/,
+    () => signUp("bob-custom", "reserving", "bob"),
+    /new_volunteer_places_full/,
   );
   approve("bob");
-  signUp("bob-approved", "orientation", "bob");
+  signUp("bob-approved", "reserving", "bob");
 });
 
 test("medic and new volunteer reservations are exclusive, dynamic and freed by cancellation", () => {
-  db.exec("UPDATE event SET spots=6 WHERE id='orientation'");
+  db.exec("UPDATE event SET spots=6 WHERE id='reserving'");
   const medics = capacityPeople("medic", 3, true);
   const newbies = capacityPeople("new-medic", 3, false);
   const general = capacityPeople("general", 3, true);
@@ -292,14 +282,11 @@ test("medic and new volunteer reservations are exclusive, dynamic and freed by c
       id,
     );
   // Completed attendance does not approve these medic-team volunteers for patrols.
-  for (const id of newbies.slice(0, 2)) signUp(id, "orientation", id);
-  for (const id of general.slice(0, 2)) signUp(id, "orientation", id);
+  for (const id of newbies.slice(0, 2)) signUp(id, "reserving", id);
+  for (const id of general.slice(0, 2)) signUp(id, "reserving", id);
   for (const id of [newbies[2], general[2]])
-    assert.throws(
-      () => signUp(id, "orientation", id),
-      /signup_places_reserved/,
-    );
-  for (const id of medics.slice(0, 2)) signUp(id, "orientation", id);
+    assert.throws(() => signUp(id, "reserving", id), /signup_places_reserved/);
+  for (const id of medics.slice(0, 2)) signUp(id, "reserving", id);
   assert.throws(
     () =>
       db
@@ -313,20 +300,20 @@ test("medic and new volunteer reservations are exclusive, dynamic and freed by c
   );
   db.prepare("UPDATE signup SET status='cancelled' WHERE id=?").run(medics[0]);
   assert.throws(
-    () => signUp(general[2], "orientation", general[2]),
+    () => signUp(general[2], "reserving", general[2]),
     /signup_places_reserved/,
   );
   db.prepare("UPDATE signup SET status='confirmed' WHERE id=?").run(medics[0]);
   db.prepare("UPDATE signup SET status='cancelled' WHERE id=?").run(newbies[0]);
   assert.throws(
-    () => signUp(medics[2], "orientation", medics[2]),
+    () => signUp(medics[2], "reserving", medics[2]),
     /signup_places_reserved/,
   );
   db.prepare("UPDATE signup SET status='confirmed' WHERE id=?").run(newbies[0]);
   // Extra medics AND extra new volunteers can share capacity beyond the reserved four.
-  db.exec("UPDATE event SET spots=8 WHERE id='orientation'");
-  signUp(medics[2], "orientation", medics[2]);
-  signUp(newbies[2], "orientation", newbies[2]);
+  db.exec("UPDATE event SET spots=8 WHERE id='reserving'");
+  signUp(medics[2], "reserving", medics[2]);
+  signUp(newbies[2], "reserving", newbies[2]);
   assert.equal(
     db.prepare("SELECT count(*) n FROM signup WHERE status='confirmed'").get()
       ?.n,
@@ -340,13 +327,13 @@ test("medic team alone without patrol approval cannot fill a medic reservation",
     db.prepare("UPDATE profile SET teams='[\"medic\"]' WHERE user_id=?").run(
       id,
     );
-  signUp("alice", "orientation", "alice");
-  signUp("bob", "orientation", "bob");
+  signUp("alice", "reserving", "alice");
+  signUp("bob", "reserving", "bob");
   db.prepare(
     "UPDATE volunteer_status SET patrol_approved=0 WHERE user_id=?",
   ).run(medics[0]);
   assert.throws(
-    () => signUp(medics[0], "orientation", medics[0]),
+    () => signUp(medics[0], "reserving", medics[0]),
     /signup_places_reserved/,
   );
   approve(medics[0]);
@@ -354,28 +341,28 @@ test("medic team alone without patrol approval cannot fill a medic reservation",
     "UPDATE volunteer_status SET registration_approved=0 WHERE user_id=?",
   ).run(medics[0]);
   assert.throws(
-    () => signUp(medics[0], "orientation", medics[0]),
+    () => signUp(medics[0], "reserving", medics[0]),
     /signup_not_eligible/,
   );
   db.prepare(
     "UPDATE volunteer_status SET registration_approved=1 WHERE user_id=?",
   ).run(medics[0]);
-  for (const id of medics) signUp(id, "orientation", id);
+  for (const id of medics) signUp(id, "reserving", id);
 });
 
 test("minimum capacities apply to raw event, series and template inserts and edits", () => {
-  for (const orientation of [0, 1]) {
-    const minimum = orientation ? 4 : 2;
+  for (const reserved of [0, 2]) {
+    const minimum = 2 + reserved;
     for (const spots of [1, minimum - 1]) {
       assert.throws(
         () =>
           db
             .prepare(
               `INSERT INTO event
-        (id,type,includes_orientation,starts_at,meeting_point,spots,created_by,created_at,updated_at)
+        (id,type,min_new_volunteer_spots,starts_at,meeting_point,spots,created_by,created_at,updated_at)
         VALUES ('invalid','patrol',?,0,'Point',?,'organizer',0,0)`,
             )
-            .run(orientation, spots),
+            .run(reserved, spots),
         /event_minimum_capacity/,
       );
       assert.throws(
@@ -383,23 +370,23 @@ test("minimum capacities apply to raw event, series and template inserts and edi
           db
             .prepare(
               `INSERT INTO patrol_series
-        (id,first_date,local_time,interval_weeks,meeting_point,spots,includes_orientation,created_by,created_at,updated_at)
+        (id,first_date,local_time,interval_weeks,meeting_point,spots,min_new_volunteer_spots,created_by,created_at,updated_at)
         VALUES ('invalid','2030-01-01','20:30',1,'Point',?,?,'organizer',0,0)`,
             )
-            .run(spots, orientation),
+            .run(spots, reserved),
         /event_minimum_capacity/,
       );
     }
     db.prepare(
       `INSERT INTO patrol_series
-      (id,first_date,local_time,interval_weeks,meeting_point,spots,includes_orientation,created_by,created_at,updated_at)
+      (id,first_date,local_time,interval_weeks,meeting_point,spots,min_new_volunteer_spots,created_by,created_at,updated_at)
       VALUES (?,'2030-01-01','20:30',1,'Point',?,?,'organizer',0,0)`,
-    ).run(`series-${orientation}`, minimum, orientation);
+    ).run(`series-${reserved}`, minimum, reserved);
     assert.throws(
       () =>
         db
           .prepare("UPDATE patrol_series SET spots=? WHERE id=?")
-          .run(minimum - 1, `series-${orientation}`),
+          .run(minimum - 1, `series-${reserved}`),
       /event_minimum_capacity/,
     );
     assert.throws(
@@ -407,34 +394,31 @@ test("minimum capacities apply to raw event, series and template inserts and edi
         db
           .prepare(
             `INSERT INTO patrol_series_template
-      (id,series_id,effective_date,local_time,meeting_point,spots,open,hidden,includes_orientation)
+      (id,series_id,effective_date,local_time,meeting_point,spots,open,hidden,min_new_volunteer_spots)
       VALUES ('invalid',?,'2030-01-01','20:30','Point',?,1,0,?)`,
           )
-          .run(`series-${orientation}`, minimum - 1, orientation),
+          .run(`series-${reserved}`, minimum - 1, reserved),
       /event_minimum_capacity/,
     );
     db.prepare(
       `INSERT INTO patrol_series_template
-      (id,series_id,effective_date,local_time,meeting_point,spots,open,hidden,includes_orientation)
+      (id,series_id,effective_date,local_time,meeting_point,spots,open,hidden,min_new_volunteer_spots)
       VALUES (?,?,'2030-01-01','20:30','Point',?,1,0,?)`,
-    ).run(
-      `template-${orientation}`,
-      `series-${orientation}`,
-      minimum,
-      orientation,
-    );
+    ).run(`template-${reserved}`, `series-${reserved}`, minimum, reserved);
     assert.throws(
       () =>
         db
           .prepare("UPDATE patrol_series_template SET spots=? WHERE id=?")
-          .run(minimum - 1, `template-${orientation}`),
+          .run(minimum - 1, `template-${reserved}`),
       /event_minimum_capacity/,
     );
   }
 });
 
-test("orientation patrol reserves two total-capacity places without requiring two bookings", () => {
-  db.exec("UPDATE event SET spots=8,includes_orientation=1 WHERE id='patrol'");
+test("a patrol reserves two total-capacity places without requiring two bookings", () => {
+  db.exec(
+    "UPDATE event SET spots=8,min_new_volunteer_spots=2 WHERE id='patrol'",
+  );
   const approved = capacityPeople("approved", 7, true);
   for (const id of approved.slice(0, 2))
     db.prepare("UPDATE profile SET teams='[\"medic\"]' WHERE user_id=?").run(
@@ -470,82 +454,51 @@ test("orientation patrol reserves two total-capacity places without requiring tw
 
 test("four first-timers maximum also guards reactivation, moves and attendee reassignment", () => {
   db.exec(
-    "UPDATE event SET spots=12,includes_orientation=1 WHERE id='orientation'; UPDATE event SET spots=12 WHERE id='patrol'",
+    "UPDATE event SET spots=12 WHERE id='reserving'; UPDATE event SET spots=12 WHERE id='patrol'",
   );
   const people = capacityPeople("new", 5);
-  for (const id of people.slice(0, 4)) signUp(id, "orientation", id);
+  for (const id of people.slice(0, 4)) signUp(id, "reserving", id);
   assert.throws(
-    () => signUp("fifth", "orientation", people[4]),
-    /orientation_places_full/,
+    () => signUp("fifth", "reserving", people[4]),
+    /new_volunteer_places_full/,
   );
   db.prepare(
-    "INSERT INTO signup (id,event_id,user_id,status,created_at,updated_at) VALUES ('reactivate','orientation',?,'cancelled',0,0)",
+    "INSERT INTO signup (id,event_id,user_id,status,created_at,updated_at) VALUES ('reactivate','reserving',?,'cancelled',0,0)",
   ).run(people[4]);
   assert.throws(
     () => db.exec("UPDATE signup SET status='confirmed' WHERE id='reactivate'"),
-    /orientation_places_full/,
+    /new_volunteer_places_full/,
   );
-  // A move from another orientation cannot bypass the new-volunteer cap.
-  anotherOrientation();
-  signUp("move", "other-orientation", people[4]);
+  // A move from another patrol cannot bypass the new-volunteer cap.
+  anotherPatrol();
+  signUp("move", "other-patrol", people[4]);
   assert.throws(
-    () => db.exec("UPDATE signup SET event_id='orientation' WHERE id='move'"),
-    /orientation_places_full/,
+    () => db.exec("UPDATE signup SET event_id='reserving' WHERE id='move'"),
+    /new_volunteer_places_full/,
   );
   assert.equal(
     db.prepare("SELECT event_id FROM signup WHERE id='move'").get()?.event_id,
-    "other-orientation",
+    "other-patrol",
   );
   const approved = capacityPeople("approved", 1, true)[0];
-  signUp("swap", "orientation", approved);
+  signUp("swap", "reserving", approved);
   assert.throws(
     () =>
       db.prepare("UPDATE signup SET user_id=? WHERE id='swap'").run(people[4]),
-    /orientation_places_full/,
+    /new_volunteer_places_full/,
   );
   db.prepare("UPDATE signup SET status='cancelled' WHERE id=?").run(people[0]);
   db.exec("UPDATE signup SET status='cancelled' WHERE id='move'");
   db.exec("UPDATE signup SET status='confirmed' WHERE id='reactivate'");
 });
 
-test("orientation toggles reject incompatible bookings", () => {
-  assert.throws(
-    () => db.exec("UPDATE event SET includes_orientation=1 WHERE id='patrol'"),
-    /event_minimum_capacity|orientation_edit_conflict/,
-  );
-  assert.throws(
-    () =>
-      db.exec(`INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-    SELECT 'invalid-orientation','orientation',starts_at,meeting_point,1,created_by,created_at,updated_at FROM event WHERE id='patrol'`),
-    /event_minimum_capacity/,
-  );
-  db.exec("UPDATE event SET spots=8 WHERE id='patrol'");
-  const approved = capacityPeople("approved", 7, true);
-  for (const id of approved.slice(0, 2))
-    db.prepare("UPDATE profile SET teams='[\"medic\"]' WHERE user_id=?").run(
-      id,
-    );
-  for (const id of approved.slice(0, 6)) signUp(id, "patrol", id);
-  db.exec("UPDATE event SET includes_orientation=1 WHERE id='patrol'");
-  signUp("needs-orientation", "patrol", "alice");
-  assert.throws(
-    () => db.exec("UPDATE event SET includes_orientation=0 WHERE id='patrol'"),
-    /orientation_edit_conflict/,
-  );
-  assert.equal(
-    db.prepare("SELECT count(*) n FROM signup WHERE status='confirmed'").get()
-      ?.n,
-    7,
-  );
-});
-
-test("application approval is required for orientation inserts, reactivation and moves", () => {
-  db.exec("UPDATE event SET spots=5 WHERE id='orientation'");
+test("application approval is required for inserts, reactivation and moves", () => {
+  db.exec("UPDATE event SET spots=5 WHERE id='reserving'");
   db.exec(
     "UPDATE volunteer_status SET registration_approved=0 WHERE user_id='alice'",
   );
   approve("alice");
-  for (const eventId of ["orientation", "patrol"])
+  for (const eventId of ["reserving", "patrol"])
     assert.throws(
       () => signUp(eventId, eventId, "alice"),
       /signup_not_eligible/,
@@ -553,7 +506,7 @@ test("application approval is required for orientation inserts, reactivation and
   db.exec(
     "UPDATE volunteer_status SET registration_approved=1 WHERE user_id='alice'",
   );
-  signUp("spot", "orientation", "alice");
+  signUp("spot", "reserving", "alice");
   db.exec(
     "UPDATE volunteer_status SET registration_approved=0 WHERE user_id='alice'",
   );
@@ -568,21 +521,11 @@ test("application approval is required for orientation inserts, reactivation and
   );
 });
 
-test("only patrol approval allows patrol signups", () => {
-  db.exec("UPDATE event SET spots=5 WHERE id='orientation'");
-  assert.throws(
-    () => signUp("before", "patrol", "alice"),
-    /signup_not_eligible/,
-  );
-  approve("alice");
-  signUp("approved", "patrol", "alice");
+test("new and patrol-approved volunteers can both sign up for any patrol", () => {
+  signUp("new", "patrol", "alice");
+  db.exec("UPDATE event SET spots=5 WHERE id='reserving'");
   approve("bob");
-  signUp("no-orientation", "orientation", "bob");
-});
-
-test("approval without any orientation allows patrol signup", () => {
-  approve("alice");
-  signUp("approved", "patrol", "alice");
+  signUp("approved", "reserving", "bob");
 });
 
 test("only an organizer can be recorded as the approver", () => {
@@ -601,14 +544,14 @@ test("last spot cannot be overbooked, including by reactivation or moving", () =
     db.prepare("UPDATE profile SET teams='[\"medic\"]' WHERE user_id=?").run(
       id,
     );
-    signUp(id, "orientation", id);
+    signUp(id, "reserving", id);
   }
   const reserved = capacityPeople("reserved", 1)[0];
-  signUp("reserved", "orientation", reserved);
-  signUp("first", "orientation", "alice");
-  assert.throws(() => signUp("second", "orientation", "bob"), /event_full/);
+  signUp("reserved", "reserving", reserved);
+  signUp("first", "reserving", "alice");
+  assert.throws(() => signUp("second", "reserving", "bob"), /event_full/);
   db.exec("UPDATE signup SET status = 'cancelled' WHERE id = 'first'");
-  signUp("second", "orientation", "bob");
+  signUp("second", "reserving", "bob");
   assert.throws(
     () => db.exec("UPDATE signup SET status = 'confirmed' WHERE id = 'first'"),
     /event_full/,
@@ -618,84 +561,84 @@ test("last spot cannot be overbooked, including by reactivation or moving", () =
   assert.throws(
     () =>
       db.exec(
-        "UPDATE signup SET event_id = 'orientation' WHERE id = 'patrol-spot'",
+        "UPDATE signup SET event_id = 'reserving' WHERE id = 'patrol-spot'",
       ),
     /event_full/,
   );
 });
 
 test("duplicate confirmed signup is rejected, cancelled signup permits a new one", () => {
-  db.exec("UPDATE event SET spots = 5 WHERE id = 'orientation'");
-  signUp("first", "orientation", "alice");
-  assert.throws(() => signUp("duplicate", "orientation", "alice"), /UNIQUE/);
+  db.exec("UPDATE event SET spots = 5 WHERE id = 'reserving'");
+  signUp("first", "reserving", "alice");
+  assert.throws(() => signUp("duplicate", "reserving", "alice"), /UNIQUE/);
   db.exec("UPDATE signup SET status = 'cancelled' WHERE id = 'first'");
-  signUp("replacement", "orientation", "alice");
+  signUp("replacement", "reserving", "alice");
 });
 
 test("inactive accounts, missing applications, closed, hidden, cancelled and started events reject signups", () => {
   db.exec("UPDATE volunteer_status SET active = 0 WHERE user_id = 'alice'");
   assert.throws(
-    () => signUp("inactive", "orientation", "alice"),
+    () => signUp("inactive", "reserving", "alice"),
     /signup_not_eligible/,
   );
   db.exec(
     "UPDATE volunteer_status SET active = 1 WHERE user_id = 'alice'; DELETE FROM profile WHERE user_id = 'alice'",
   );
   assert.throws(
-    () => signUp("no-application", "orientation", "alice"),
+    () => signUp("no-application", "reserving", "alice"),
     /signup_not_eligible/,
   );
-  db.exec("UPDATE event SET open = 0 WHERE id = 'orientation'");
+  db.exec("UPDATE event SET open = 0 WHERE id = 'reserving'");
   assert.throws(
-    () => signUp("closed", "orientation", "bob"),
+    () => signUp("closed", "reserving", "bob"),
     /signup_not_eligible/,
   );
-  db.exec("UPDATE event SET open = 1, hidden = 1 WHERE id = 'orientation'");
+  db.exec("UPDATE event SET open = 1, hidden = 1 WHERE id = 'reserving'");
   assert.throws(
-    () => signUp("hidden", "orientation", "bob"),
-    /signup_not_eligible/,
-  );
-  db.exec(
-    "UPDATE event SET hidden = 0, cancelled_at = 1 WHERE id = 'orientation'",
-  );
-  assert.throws(
-    () => signUp("cancelled", "orientation", "bob"),
+    () => signUp("hidden", "reserving", "bob"),
     /signup_not_eligible/,
   );
   db.exec(
-    "UPDATE event SET cancelled_at = NULL, starts_at = 0 WHERE id = 'orientation'",
+    "UPDATE event SET hidden = 0, cancelled_at = 1 WHERE id = 'reserving'",
   );
   assert.throws(
-    () => signUp("past", "orientation", "bob"),
+    () => signUp("cancelled", "reserving", "bob"),
+    /signup_not_eligible/,
+  );
+  db.exec(
+    "UPDATE event SET cancelled_at = NULL, starts_at = 0 WHERE id = 'reserving'",
+  );
+  assert.throws(
+    () => signUp("past", "reserving", "bob"),
     /signup_not_eligible/,
   );
 });
 
 test("capacity can shrink below existing signups, which stay and keep it full", () => {
-  db.exec("UPDATE event SET spots = 4 WHERE id = 'orientation'");
-  signUp("first", "orientation", "alice");
-  signUp("second", "orientation", "bob");
+  db.exec("UPDATE event SET spots = 4 WHERE id = 'reserving'");
+  signUp("first", "reserving", "alice");
+  signUp("second", "reserving", "bob");
   db.exec(
-    "UPDATE event SET min_medic_spots = 0, min_new_volunteer_spots = 0, spots = 1 WHERE id = 'orientation'",
+    "UPDATE event SET min_medic_spots = 0, min_new_volunteer_spots = 0, spots = 1 WHERE id = 'reserving'",
   );
   assert.equal(
     db.prepare("SELECT count(*) n FROM signup WHERE status='confirmed'").get()
       ?.n,
     2,
   );
-  assert.throws(() => manualSignup("third", "orientation"), /event_full/);
+  assert.throws(() => manualSignup("third", "reserving"), /event_full/);
 });
 
 test("only an organizer's own addition can go over an event's places", () => {
   db.exec(
-    "UPDATE event SET min_medic_spots = 0, min_new_volunteer_spots = 0, spots = 1 WHERE id = 'orientation'",
+    "UPDATE event SET min_medic_spots = 0, min_new_volunteer_spots = 0, spots = 1 WHERE id = 'reserving'",
   );
-  signUp("first", "orientation", "alice");
+  signUp("first", "reserving", "alice");
   const add = (id: string, addedBy: string | null, overLimits: number) =>
     db
       .prepare(
         `INSERT INTO signup (id, event_id, user_id, added_by, over_limits, created_at, updated_at)
-      VALUES (?, 'orientation', 'bob', ?, ?, 0, 0)`,
+      VALUES (?, 'reserving', 'bob', ?, ?, 0, 0)`,
       )
       .run(id, addedBy, overLimits);
   // The flag means nothing without the organizer who added them.

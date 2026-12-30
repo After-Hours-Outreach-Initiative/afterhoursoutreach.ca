@@ -37,9 +37,6 @@ export function canViewEvents(
 }
 
 export interface SignupEvent extends Partial<EventLimits> {
-  // Legacy callers can keep supplying type; new forms use includesOrientation.
-  type?: "patrol" | "orientation";
-  includesOrientation?: boolean | number;
   startsAt: Date;
   // Defaults to the start.
   closesAt?: Date;
@@ -51,14 +48,15 @@ export interface SignupEvent extends Partial<EventLimits> {
   medicEligible?: boolean | number;
 }
 
-export const orientationFullMessage = "All new volunteer places are booked.";
-export const orientationReservedMessage =
-  "The remaining places are reserved for approved medics or new volunteers awaiting patrol approval.";
+export const newVolunteerPlacesFullMessage =
+  "All new volunteer places are booked.";
+export const placesReservedMessage =
+  "The remaining places are reserved for approved medics or new volunteers.";
 
 /** Why adding these people goes over an event's places, or null when they fit.
  * Organizers can go over them after confirming. */
 export function overLimitsMessage(
-  event: EventLimits & { spots: number; includesOrientation: boolean | number },
+  event: EventLimits & { spots: number },
   booked: { total: number; medics: number; newVolunteers: number },
   added: { total: number; medics: number; newVolunteers: number },
 ) {
@@ -73,12 +71,7 @@ export function overLimitsMessage(
       `This patrol has ${left} ${left === 1 ? "spot" : "spots"} left, and you're adding ${added.total} people.`,
     );
   const newVolunteers = booked.newVolunteers + added.newVolunteers;
-  const orientation = Boolean(event.includesOrientation);
-  if (
-    orientation &&
-    added.newVolunteers &&
-    newVolunteers > event.maxNewVolunteers
-  )
+  if (added.newVolunteers && newVolunteers > event.maxNewVolunteers)
     messages.push(
       `This patrol takes up to ${event.maxNewVolunteers} new ${event.maxNewVolunteers === 1 ? "volunteer" : "volunteers"}, and this would make ${newVolunteers}.`,
     );
@@ -87,9 +80,7 @@ export function overLimitsMessage(
       0,
       event.minMedicSpots - booked.medics - added.medics,
     );
-    const reserved = orientation
-      ? Math.max(0, event.minNewVolunteerSpots - newVolunteers)
-      : 0;
+    const reserved = Math.max(0, event.minNewVolunteerSpots - newVolunteers);
     if (added.total + medics + reserved > left)
       messages.push(
         `This would use spots saved for ${[
@@ -101,14 +92,11 @@ export function overLimitsMessage(
   return messages.join(" ") || null;
 }
 
-export const orientationCapacityMessage =
-  "Volunteer spots must cover the reserved medic places and, with orientation, reserved new volunteer places. The new volunteer maximum cannot be below its reserved places.";
+export const eventCapacityMessage =
+  "Volunteer spots must cover the reserved medic and new volunteer places. The new volunteer maximum cannot be below its reserved places.";
 
-export function validOrientationCapacity(
-  event: Partial<EventLimits> & {
-    includesOrientation: boolean | number;
-    spots: number;
-  },
+export function validEventCapacity(
+  event: Partial<EventLimits> & { spots: number },
 ) {
   return (
     event.spots >= minimumEventSpots(event) &&
@@ -117,18 +105,10 @@ export function validOrientationCapacity(
   );
 }
 
-export function eventIncludesOrientation(
-  event: Pick<SignupEvent, "includesOrientation" | "type">,
-) {
-  return Boolean(event.includesOrientation ?? event.type === "orientation");
-}
-
 /** Capacity for this volunteer's category, before access/booking-policy checks. */
 export function availableSignupSpots(
   event: Pick<
     SignupEvent,
-    | "type"
-    | "includesOrientation"
     | "spots"
     | "newVolunteerConfirmed"
     | "medicConfirmed"
@@ -138,8 +118,7 @@ export function availableSignupSpots(
   confirmed: number,
   volunteer: Pick<SignupVolunteer, "patrolApproved">,
 ) {
-  const orientation = eventIncludesOrientation(event);
-  const newVolunteer = orientation && !volunteer.patrolApproved;
+  const newVolunteer = !volunteer.patrolApproved;
   const medic = !newVolunteer && Boolean(event.medicEligible);
   const medics = event.medicConfirmed ?? 0;
   const newVolunteers = event.newVolunteerConfirmed ?? 0;
@@ -154,9 +133,10 @@ export function availableSignupSpots(
       0,
       limits.minMedicSpots - medics - (medic ? added : 0),
     );
-    const outstandingNewVolunteers = orientation
-      ? Math.max(0, limits.minNewVolunteerSpots - afterNewVolunteers)
-      : 0;
+    const outstandingNewVolunteers = Math.max(
+      0,
+      limits.minNewVolunteerSpots - afterNewVolunteers,
+    );
     if (
       confirmed + added + outstandingMedics + outstandingNewVolunteers >
       event.spots
@@ -195,17 +175,13 @@ export function eventSignupBlockReason(
   const closesAt = event.closesAt ?? event.startsAt;
   if (!Number.isFinite(closesAt.getTime()) || closesAt <= now)
     return "Registration has closed for this event.";
-  const includesOrientation = eventIncludesOrientation(event);
-  if (!includesOrientation && !volunteer.patrolApproved)
-    return "Organizer approval is required to register for patrols.";
   if (confirmed >= event.spots) return "This event is full.";
   if (!availableSignupSpots(event, confirmed, volunteer))
-    return includesOrientation &&
-      !volunteer.patrolApproved &&
+    return !volunteer.patrolApproved &&
       (event.newVolunteerConfirmed ?? 0) >=
         (event.maxNewVolunteers ?? defaultEventLimits.maxNewVolunteers)
-      ? orientationFullMessage
-      : orientationReservedMessage;
+      ? newVolunteerPlacesFullMessage
+      : placesReservedMessage;
   return null;
 }
 

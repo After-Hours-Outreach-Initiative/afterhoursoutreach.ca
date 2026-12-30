@@ -73,17 +73,13 @@ const events: { name: string; event: EmailEvent }[] = [
   {
     name: "Patrol",
     event: {
-      type: "patrol",
-      includesOrientation: 0,
       startsAt: Date.parse("2026-11-07T03:00:00Z"),
       meetingPoint: "Sample community centre, main entrance",
     },
   },
   {
-    name: "Patrol with orientation",
+    name: "Patrol at another location",
     event: {
-      type: "patrol",
-      includesOrientation: 1,
       startsAt: Date.parse("2026-11-14T02:30:00Z"),
       meetingPoint: "Sample outreach hub, welcome desk",
     },
@@ -91,7 +87,6 @@ const events: { name: string; event: EmailEvent }[] = [
 ];
 const seriesEvent = {
   startsAt: events[0].event.startsAt,
-  includesOrientation: false,
 };
 const reasons = [
   { name: "without a reason", value: "" },
@@ -174,7 +169,7 @@ export const emailPreviews: EmailPreview[] = [
     source: source.volunteers,
     examples: [
       {
-        name: "Orientation still required",
+        name: "New volunteer",
         active: true,
         patrolApproved: false,
       },
@@ -280,7 +275,7 @@ export const emailPreviews: EmailPreview[] = [
           { active: true, applicationApproved: true, patrolApproved: false },
           ["patrolApproved"],
           undefined,
-          "Please attend another orientation before your next patrol.",
+          "Please come as a new volunteer again for your next patrol.",
         ),
       ),
       notification(
@@ -335,13 +330,7 @@ export const emailPreviews: EmailPreview[] = [
     delivery: `${optionalDelivery} This is a separate message from the access or approval notification.`,
     source: source.volunteers,
     examples: events.map(({ name, event }) =>
-      notification(
-        name,
-        accessRegistrationCancelledEmail(
-          event.startsAt,
-          Boolean(event.includesOrientation),
-        ),
-      ),
+      notification(name, accessRegistrationCancelledEmail(event.startsAt)),
     ),
   },
   {

@@ -118,21 +118,6 @@ test("meeting and volunteer-limit defaults are submitted without replacing draft
   await meeting.fill("Custom meeting point");
   await map.fill("");
   await form.getByLabel("Minimum medic spots", { exact: true }).fill("3");
-  // New events include orientation by default; patrols hide its limits.
-  await form
-    .getByRole("group", { name: "Event type" })
-    .getByText("Patrol", { exact: true })
-    .click();
-  await expect(
-    form.getByLabel("Minimum new volunteer spots", { exact: true }),
-  ).toBeHidden();
-  await expect(
-    form.getByLabel("Maximum new volunteers", { exact: true }),
-  ).toBeHidden();
-  await form
-    .getByRole("group", { name: "Event type" })
-    .getByText("Orientation + Patrol", { exact: true })
-    .click();
   await form
     .getByLabel("Minimum new volunteer spots", { exact: true })
     .fill("1");
@@ -176,12 +161,6 @@ test("meeting and volunteer-limit defaults are submitted without replacing draft
     await expect(editMap).toHaveValue(url);
     await editMeeting.fill("");
     await editMap.fill("");
-    await edit
-      .getByRole("group", { name: "Event type" })
-      .getByText("Orientation + Patrol", { exact: true })
-      .click();
-    await expect(editMeeting).toHaveValue("");
-    await expect(editMap).toHaveValue("");
     await edit
       .locator("[data-event-save]")
       .evaluate((element: HTMLFormElement) => element.reset());

@@ -16,17 +16,12 @@ export const applicationStatusSql = `CASE
   WHEN ${applicationReadyForReviewSql} THEN 'awaiting'
   ELSE 'in-progress' END`;
 
-// Backend-owned aliases only. Null preserves deployed orientation events while
-// allowing an explicit override on both standalone and recurring patrols.
-export const includesOrientationSql = (alias = "e") =>
-  `coalesce(${alias}.includes_orientation, ${alias}.type = 'orientation')`;
-
 // Manual patrol approval determines progression; attendance is historical only.
 export const newVolunteerSql = (userId: string) => `NOT EXISTS (
   SELECT 1 FROM volunteer_status nv WHERE nv.user_id = ${userId} AND nv.patrol_approved = 1
 )`;
 
-// Use the authoritative approvals and medic team, never orientation attendance.
+// Use the authoritative approvals and medic team, never attendance.
 export const approvedMedicSql = (userId: string) => `EXISTS (
   SELECT 1 FROM profile mp JOIN volunteer_status mv ON mv.user_id = mp.user_id
   WHERE mp.user_id = ${userId} AND mv.registration_approved = 1 AND mv.patrol_approved = 1

@@ -85,8 +85,8 @@ out-of-band operation, not a claim that the referenced organizer signed in.
 
 Deactivation signs the user out and cancels future registrations. Revoking
 application approval cancels future bookings for volunteers; organizer access
-retains the application's organizer exception. Revoking patrol approval cancels
-future non-orientation bookings. Neither reactivation nor reapproval restores
+retains the application's organizer exception. Revoking patrol approval
+keeps bookings. Neither reactivation nor reapproval restores
 cancelled registrations automatically.
 
 **Dashboard actions do not send notification emails.** Review affected bookings

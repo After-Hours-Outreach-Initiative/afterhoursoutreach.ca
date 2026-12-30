@@ -23,7 +23,7 @@ async function revokePatrols(preview: Frame) {
   if (await trigger.isVisible()) await trigger.click();
   await preview
     .getByRole("textbox", { name: "Reason for revoking patrol approval" })
-    .fill("Missed the required orientation.");
+    .fill("Needs another patrol with an organizer.");
   await preview
     .getByRole("button", { name: "Revoke and send email", exact: true })
     .click();
@@ -93,8 +93,8 @@ test("organizer profile catalogue exposes every real profile state without accou
     rejected: "Application review",
     "medic-applicant": "Application review",
     accepted: "Awaiting patrol approval",
-    "orientation-booked": "Awaiting patrol approval",
-    "orientation-attended": "Awaiting patrol approval",
+    "patrol-booked": "Awaiting patrol approval",
+    "patrol-attended": "Awaiting patrol approval",
     "medic-new-volunteer": "Awaiting patrol approval",
     "outreach-volunteer": "Revoke patrol approval",
     medic: "Revoke patrol approval",

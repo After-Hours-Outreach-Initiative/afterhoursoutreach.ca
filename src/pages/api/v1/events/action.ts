@@ -10,7 +10,7 @@ import {
   runEventAction,
 } from "@/server/events/actions";
 import { actionEmailResult } from "@/server/events/notifications";
-import { orientationCapacityMessage } from "@/server/db/policy";
+import { eventCapacityMessage } from "@/server/db/policy";
 import {
   assertUnlocked,
   schedulePendingAction,
@@ -31,7 +31,7 @@ export const POST: APIRoute = async ({ request }) => {
       throw new RequestError(
         400,
         parsed.error.issues.find(
-          (issue) => issue.message === orientationCapacityMessage,
+          (issue) => issue.message === eventCapacityMessage,
         )?.message ??
           parsed.error.issues.find((issue) => issue.code === "custom")
             ?.message ??

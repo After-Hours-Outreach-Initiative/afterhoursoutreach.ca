@@ -56,7 +56,7 @@ try {
       "Preview seeding failed. Check authentication and preview migrations.",
     );
   console.log(
-    "Preview sample volunteers, events, and orientation rosters are ready. Existing records and edits are preserved; no emails or organizer privileges are created.",
+    "Preview sample volunteers, events, and rosters are ready. Existing records and edits are preserved; no emails or organizer privileges are created.",
   );
 } finally {
   await unlink(file);

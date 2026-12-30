@@ -140,7 +140,7 @@ const volunteerProfiles = [
   "outreach-volunteer",
   "accepted",
   "medic-new-volunteer",
-  "orientation-attended",
+  "patrol-attended",
   "legacy-patrol",
   "inactive",
 ];

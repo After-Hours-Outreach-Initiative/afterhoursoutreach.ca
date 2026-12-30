@@ -2,7 +2,7 @@
 import type {
   viewVolunteerProfile,
   VolunteerRow,
-  VolunteerOrientation,
+  VolunteerPatrol,
 } from "@/server/db/volunteers";
 import { profileFormSections } from "@/data/application";
 import { personFullName } from "@/data/person-name";
@@ -17,10 +17,10 @@ import type { ApplicationProgress } from "@/server/db/application-progress";
 interface Props {
   profile: NonNullable<Awaited<ReturnType<typeof viewVolunteerProfile>>>;
   person: VolunteerRow;
-  orientation: VolunteerOrientation | null;
+  patrol: VolunteerPatrol | null;
   progress: ApplicationProgress;
 }
-const { profile, person, orientation, progress } = Astro.props;
+const { profile, person, patrol, progress } = Astro.props;
 const profileSections = profileFormSections();
 const contents = [
   { id: "patrol-approval-heading", heading: "Patrol Approval" },
@@ -60,7 +60,7 @@ const contents = [
   <div data-volunteer-profile-body>
     <PatrolApproval
       {person}
-      {orientation}
+      {patrol}
       accessChangedBy={profile.patrolAccessChangedBy}
     />
     {Boolean(person.applicationApproved) && (

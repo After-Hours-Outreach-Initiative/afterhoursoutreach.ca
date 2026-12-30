@@ -39,7 +39,6 @@ export function previewEventFixtures(now = Date.now()) {
   const events = [
     {
       key: "orientation",
-      type: "orientation",
       days: 3,
       time: "18:00",
       point: "Strathcona Community Centre",
@@ -47,7 +46,6 @@ export function previewEventFixtures(now = Date.now()) {
     },
     {
       key: "patrol",
-      type: "patrol",
       days: 5,
       time: "20:30",
       point: "Lord Strathcona Elementary School",
@@ -55,7 +53,6 @@ export function previewEventFixtures(now = Date.now()) {
     },
     {
       key: "full-orientation",
-      type: "orientation",
       days: 7,
       time: "18:00",
       point: "Strathcona Community Centre",
@@ -63,7 +60,6 @@ export function previewEventFixtures(now = Date.now()) {
     },
     {
       key: "closed-patrol",
-      type: "patrol",
       days: 10,
       time: "20:30",
       point: "Lord Strathcona Elementary School",
@@ -72,7 +68,6 @@ export function previewEventFixtures(now = Date.now()) {
     },
     {
       key: "hidden-orientation",
-      type: "orientation",
       days: 14,
       time: "18:00",
       point: "Location to be confirmed",
@@ -84,7 +79,7 @@ export function previewEventFixtures(now = Date.now()) {
   for (const event of events) {
     statements.push(`INSERT INTO event (id, type, starts_at, meeting_point,
       spots, open, hidden, created_by, created_at, updated_at)
-      SELECT ${quote(previewEventId(event.key))}, ${quote(event.type)}, ${date(event.days, event.time)},
+      SELECT ${quote(previewEventId(event.key))}, 'patrol', ${date(event.days, event.time)},
       ${quote(`[Sample] ${event.point}`)}, ${event.spots}, ${event.closed ? 0 : 1}, ${event.hidden ? 1 : 0},
       ${quote(previewUserId("robin"))}, ${now}, ${now}
       WHERE NOT EXISTS (SELECT 1 FROM event WHERE id = ${quote(previewEventId(event.key))})
@@ -109,7 +104,6 @@ export function previewEventFixtures(now = Date.now()) {
         JOIN profile p ON p.user_id = v.user_id
         WHERE e.id = ${eventId} AND e.open = 1 AND e.hidden = 0 AND e.cancelled_at IS NULL
         AND e.starts_at > ${nowMsSql} AND v.active = 1 AND v.registration_approved = 1
-        AND (e.type = 'orientation' OR v.patrol_approved = 1)
         AND (SELECT count(*) FROM signup WHERE event_id = e.id AND status = 'confirmed') < e.spots)`);
   }
   return statements;

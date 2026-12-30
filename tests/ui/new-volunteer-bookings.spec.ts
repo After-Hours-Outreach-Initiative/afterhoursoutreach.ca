@@ -6,7 +6,7 @@ import {
   signInLocalAuthenticatorAccount,
 } from "../helpers/local-account";
 
-test("a new volunteer can register for multiple orientations and be added to another by an organizer", async ({
+test("a new volunteer can register for multiple patrols and be added to another by an organizer", async ({
   page,
   browser,
   baseURL,
@@ -15,7 +15,7 @@ test("a new volunteer can register for multiple orientations and be added to ano
   const organizer = await browser.newContext({ baseURL });
   try {
     const account = await createLocalAccount(page.request, baseURL!, false);
-    const name = `Orientation ${crypto.randomUUID().slice(0, 8)}`;
+    const name = `Newcomer ${crypto.randomUUID().slice(0, 8)}`;
     const application = await page.request.post("/api/v1/account/profile", {
       headers: { origin: baseURL! },
       data: {
@@ -38,9 +38,8 @@ test("a new volunteer can register for multiple orientations and be added to ano
     const events: string[] = [];
     for (let day = 1; day <= 3; day++) {
       const event = {
-        includesOrientation: true,
         startsAt: new Date(Date.now() + day * 86_400_000).toISOString(),
-        meetingPoint: `Multiple orientations ${crypto.randomUUID()}`,
+        meetingPoint: `Multiple patrols ${crypto.randomUUID()}`,
         meetingPointUrl: "",
         spots: 8,
         open: true,
@@ -85,11 +84,6 @@ test("a new volunteer can register for multiple orientations and be added to ano
       await expect(
         card(id).getByRole("button", { name: "Unregister", exact: true }),
       ).toBeVisible();
-    await expect(
-      page.getByText("You can book one upcoming orientation at a time", {
-        exact: false,
-      }),
-    ).toHaveCount(0);
     const organizerPage = await organizer.newPage();
     await organizerPage.goto(
       `/events?occurrence=${encodeURIComponent(events[2])}`,

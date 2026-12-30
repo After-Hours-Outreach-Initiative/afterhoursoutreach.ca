@@ -75,9 +75,9 @@ async function organizer(id = "pending-organizer"): Promise<Actor> {
 
 async function patrol(actor: Actor, id: string, spots: number, booked: number) {
   await env.DB.prepare(
-    `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
+    `INSERT INTO event (id,type,starts_at,meeting_point,spots,
     min_medic_spots,min_new_volunteer_spots,max_new_volunteers,created_by,created_at,updated_at)
-    VALUES (?,'patrol',0,?,'Point',?,0,0,2,?,0,0)`,
+    VALUES (?,'patrol',?,'Point',?,0,0,2,?,0,0)`,
   )
     .bind(id, startsAt, spots, actor.id)
     .run();
@@ -111,7 +111,6 @@ const save = (
     id,
     version: 0,
     event: {
-      includesOrientation: false,
       startsAt: new Date(startsAt).toISOString(),
       meetingPoint: "Point",
       meetingPointUrl: "",
@@ -337,50 +336,29 @@ test("cancelling or deleting an event waits even when it emails nobody", async (
   }
 });
 
-test("dropping the orientation with new volunteers booked is refused before it waits", async () => {
-  const actor = await organizer();
-  // An account booking, so the edit would email someone and wait.
-  await patrol(actor, "oriented", 8, 1);
-  await env.DB.prepare(
-    "UPDATE event SET includes_orientation = 1 WHERE id = 'oriented'",
-  ).run();
-  await addManualSignup(env.DB, actor, "oriented", {
-    name: "New person",
-    medic: false,
-    newVolunteer: true,
+test("the retired orientation setting is ignored on every edit that could name it", () => {
+  const event = {
+    startsAt: new Date(startsAt).toISOString(),
+    meetingPoint: "Point",
+    meetingPointUrl: "",
+    spots: 8,
+    open: true,
+    hidden: false,
+  };
+  const saved = eventActionSchema.parse({
+    action: "save",
+    event: { ...event, includesOrientation: true },
   });
-  const version = (await env.DB.prepare(
-    "SELECT updated_at AS v FROM event WHERE id = 'oriented'",
-  ).first<number>("v"))!;
-  const input = save("oriented", 8);
-  if (input.action === "save") input.version = version;
-  await assert.rejects(
-    schedulePendingAction(bindings, actor, "events", input),
-    (error: unknown) =>
-      error instanceof RequestError &&
-      error.status === 409 &&
-      error.message.startsWith("New volunteers are registered"),
-  );
-  assert.equal(await count("SELECT count(*) n FROM pending_action"), 0);
-  // Editing selected events the same way is refused just as early.
-  await assert.rejects(
-    schedulePendingAction(
-      bindings,
-      actor,
-      "events",
-      eventActionSchema.parse({
-        action: "bulk-save",
-        selection: [{ id: "oriented", version }],
-        changes: { includesOrientation: false },
-        notify: true,
-      }),
-    ),
-    (error: unknown) =>
-      error instanceof RequestError &&
-      error.status === 409 &&
-      error.message.startsWith("New volunteers are registered"),
-  );
-  assert.equal(await count("SELECT count(*) n FROM pending_action"), 0);
+  assert.deepEqual(saved.action === "save" && saved.event, event);
+  const bulk = (changes: object) =>
+    eventActionSchema.safeParse({
+      action: "bulk-save",
+      selection: [{ id: "patrol", version: 1 }],
+      changes,
+    });
+  assert.ok(bulk({ includesOrientation: false, spots: 9 }).success);
+  assert.ok(!bulk({ includesOrientation: false }).success);
+  assert.ok(!bulk({ unknown: true, spots: 9 }).success);
 });
 
 test("only the author can undo a waiting change or make it early", async () => {
@@ -519,7 +497,6 @@ test("moving a series' last date before its upcoming dates waits even when it em
     spots: 8,
     open: true,
     hidden: false,
-    includesOrientation: false,
   };
   const { id } = await savePatrolSeries(env.DB, actor, series);
   await ensurePatrolOccurrences(env.DB, id);

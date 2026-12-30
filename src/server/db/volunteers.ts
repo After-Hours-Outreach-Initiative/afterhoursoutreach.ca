@@ -8,7 +8,6 @@ import {
   volunteerAccessEmail,
 } from "../../data/email-templates";
 import { contactEmail } from "../../data/site";
-import { emailTextSql } from "./email-text";
 import { emailButtonValue } from "./notifications";
 import {
   requireOrganizer,
@@ -28,7 +27,6 @@ import {
   applicationReadyForReviewSql,
   applicationStatusSql,
   attendeeCategorySql,
-  includesOrientationSql,
   medicMarkSql,
   nowMsSql,
   personDisplayNameSql,
@@ -196,7 +194,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
     .first<VolunteerRow>();
 }
 
-export interface VolunteerOrientation {
+export interface VolunteerPatrol {
   eventId: string;
   startsAt: number;
   meetingPoint: string;
@@ -210,8 +208,8 @@ export interface VolunteerPatrolAccessChange {
   changedAt: number;
 }
 
-/** Prefer the next booked orientation, otherwise the latest started orientation. */
-export function findVolunteerOrientation(
+/** Prefer the next booked patrol, otherwise the latest started one. */
+export function findVolunteerPatrol(
   db: Env["DB"],
   actor: Actor,
   userId: string,
@@ -222,13 +220,12 @@ export function findVolunteerOrientation(
       `SELECT e.id AS eventId, e.starts_at AS startsAt, e.meeting_point AS meetingPoint
        FROM event e JOIN signup s ON s.event_id=e.id
        WHERE s.user_id=? AND s.status='confirmed' AND e.cancelled_at IS NULL
-         AND ${includesOrientationSql()}
        ORDER BY e.starts_at > ${nowMsSql} DESC,
          CASE WHEN e.starts_at > ${nowMsSql} THEN e.starts_at ELSE -e.starts_at END, e.id
        LIMIT 1`,
     )
     .bind(userId)
-    .first<VolunteerOrientation>();
+    .first<VolunteerPatrol>();
 }
 
 /** Log before reading sensitive answers; failed logging means no disclosure. */
@@ -548,20 +545,17 @@ export async function setVolunteerStatus(
   // read fall back to the undated template inside the atomic write.
   const upcoming = await db
     .prepare(
-      `SELECT e.id, e.starts_at AS startsAt, ${includesOrientationSql()} AS includesOrientation
+      `SELECT e.id, e.starts_at AS startsAt
       FROM signup s JOIN event e ON e.id = s.event_id
       WHERE s.user_id = ? AND s.status = 'confirmed' AND e.starts_at > ?`,
     )
     .bind(userId, now)
-    .all<{ id: string; startsAt: number; includesOrientation: number }>();
+    .all<{ id: string; startsAt: number }>();
   const cancellations = JSON.stringify(
     Object.fromEntries(
       upcoming.results.map((event) => [
         event.id,
-        accessRegistrationCancelledEmail(
-          event.startsAt,
-          Boolean(event.includesOrientation),
-        ),
+        accessRegistrationCancelledEmail(event.startsAt),
       ]),
     ),
   );
@@ -623,12 +617,7 @@ export async function setVolunteerStatus(
           `INSERT INTO event_notification (id, operation_id, user_id, subject, body, created_at, delivery_to)
           SELECT lower(hex(randomblob(16))), ?, s.user_id,
             coalesce(json_extract(dated.value, '$.subject'), ?),
-            coalesce(json_extract(dated.value, '$.text'), ${emailTextSql(
-              accessRegistrationCancelledTemplate.text,
-              {
-                eventType: `CASE WHEN ${includesOrientationSql()} THEN 'Orientation + Patrol' ELSE 'Patrol' END`,
-              },
-            )}), ?, u.email
+            coalesce(json_extract(dated.value, '$.text'), ?), ?, u.email
           FROM signup s
           JOIN event e ON e.id = s.event_id
           JOIN user u ON u.id=s.user_id AND u.email_verified=1
@@ -636,20 +625,20 @@ export async function setVolunteerStatus(
           WHERE s.user_id = ?
             AND s.status = 'confirmed'
             AND e.starts_at > ?
-            AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = s.user_id AND role != 'organizer')) OR (? = 0 AND NOT ${includesOrientationSql()}))
+            AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = s.user_id AND role != 'organizer')))
             AND EXISTS(SELECT 1 FROM audit_log WHERE id = ?)
             AND ? = 1`,
         )
         .bind(
           operation,
           accessRegistrationCancelledTemplate.subject,
+          accessRegistrationCancelledTemplate.text,
           now,
           cancellations,
           userId,
           now,
           Number(active),
           Number(applicationApproved),
-          Number(patrolApproved),
           operation,
           Number(notify),
         ),
@@ -661,7 +650,7 @@ export async function setVolunteerStatus(
             AND status = 'confirmed'
             AND event_id IN(
               SELECT e.id FROM event e
-              WHERE e.starts_at > ? AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = signup.user_id AND role != 'organizer')) OR (? = 0 AND NOT ${includesOrientationSql()}))
+              WHERE e.starts_at > ? AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = signup.user_id AND role != 'organizer')))
             )
             AND EXISTS(SELECT 1 FROM audit_log WHERE id = ?)`,
         )
@@ -671,7 +660,6 @@ export async function setVolunteerStatus(
           now,
           Number(active),
           Number(applicationApproved),
-          Number(patrolApproved),
           operation,
         ),
       db
@@ -912,7 +900,7 @@ export const patrolApprovalSchema = z.strictObject({
   notify: z.boolean().default(false),
 });
 
-/** Grant patrol access independently of orientation attendance. */
+/** Grant patrol access independently of attendance. */
 export async function approveForPatrols(
   db: Env["DB"],
   actor: Actor,
@@ -991,7 +979,7 @@ export async function approveForPatrols(
           `UPDATE signup SET patrol_approved_by=?, patrol_approved_at=?
           WHERE user_id=? AND event_id=? AND status='confirmed'
             AND EXISTS(SELECT 1 FROM event e WHERE e.id=signup.event_id
-              AND ${includesOrientationSql()} AND e.cancelled_at IS NULL
+              AND e.cancelled_at IS NULL
               AND e.starts_at <= ${nowMsSql})
             AND EXISTS(SELECT 1 FROM audit_log WHERE id=?)
             AND ${writePermission(true)}`,

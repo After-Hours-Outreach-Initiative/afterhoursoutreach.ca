@@ -415,8 +415,8 @@ export const event = sqliteTable(
   "event",
   {
     id: text().primaryKey(),
-    // Legacy storage only: every event is a patrol. Null overrides below inherit
-    // this historical orientation flag without rewriting events or their history.
+    // Every event is a patrol. This and the includes_orientation columns are no
+    // longer read; a later migration removes them.
     type: text({ enum: ["patrol", "orientation"] }).notNull(),
     includes_orientation: integer({ mode: "boolean" }),
     series_id: text().references(() => patrolSeries.id),

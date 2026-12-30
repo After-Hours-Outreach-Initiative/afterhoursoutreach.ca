@@ -167,8 +167,8 @@ describe(
         email,
       };
     };
-    const eventInput = (type = "orientation", spots = 4) => ({
-      type,
+    const eventInput = (minNewVolunteerSpots = 2, spots = 4) => ({
+      minNewVolunteerSpots,
       startsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       meetingPoint: "Sample meeting point",
       meetingPointUrl: "https://example.org/map",
@@ -275,8 +275,8 @@ describe(
       await ok(await send("/volunteers"), 302);
     });
 
-    const createEvent = async (type = "orientation", spots = 5) => {
-      const data = eventInput(type, spots);
+    const createEvent = async (minNewVolunteerSpots = 2, spots = 5) => {
+      const data = eventInput(minNewVolunteerSpots, spots);
       await ok(
         await send(
           "/api/v1/events/action",
@@ -291,13 +291,13 @@ describe(
       return { ...row, data };
     };
     describe("with scheduled events", () => {
-      let orientation: Awaited<ReturnType<typeof createEvent>>;
+      let smallPatrol: Awaited<ReturnType<typeof createEvent>>;
       let patrol: Awaited<ReturnType<typeof createEvent>>;
       let destination: Awaited<ReturnType<typeof createEvent>>;
       beforeAll(async () => {
-        orientation = await createEvent("orientation", 4);
-        patrol = await createEvent("patrol", 5);
-        destination = await createEvent("orientation", 4);
+        smallPatrol = await createEvent(2, 4);
+        patrol = await createEvent(0, 5);
+        destination = await createEvent(2, 4);
       });
       const join = (eventId: string, cookie: string) =>
         send("/api/v1/events/action", { action: "join", id: eventId }, cookie);
@@ -348,7 +348,7 @@ describe(
         );
       });
 
-      test("application approval and Naloxone gate orientations without Discord while linking is paused", async () => {
+      test("application approval and Naloxone gate patrols without Discord while linking is paused", async () => {
         for (const person of [alice, bob]) {
           const page = await ok(
             await send("/volunteer", undefined, person.cookie),
@@ -361,7 +361,7 @@ describe(
             /Sample meeting point|data-live-event=|data-event-list/,
           );
           await ok(await send("/api/v1/events", undefined, person.cookie), 403);
-          await ok(await join(orientation.id, person.cookie), 403);
+          await ok(await join(smallPatrol.id, person.cookie), 403);
           await ok(
             await send(
               "/api/v1/organizer/action",
@@ -415,10 +415,9 @@ describe(
             listing.match(
               new RegExp(`<li[^>]*data-live-event="${id}"[\\s\\S]*?</li>`),
             )?.[0] ?? "";
-          assert.match(card(orientation.id), /class="btn btn-green"/);
-          assert.match(card(orientation.id), /value="join"/);
-          assert.equal(card(patrol.id), "");
-          await ok(await join(patrol.id, person.cookie), 403);
+          assert.match(card(smallPatrol.id), /class="btn btn-green"/);
+          assert.match(card(smallPatrol.id), /value="join"/);
+          assert.match(card(patrol.id), /value="join"/);
           const audit = await DB.prepare(
             "SELECT changed_fields FROM audit_log WHERE subject_id=? AND action='approval_changed'",
           )
@@ -429,10 +428,10 @@ describe(
       });
 
       test("last spot is atomic across simultaneous signups without queuing email", async () => {
-        await ok(await join(orientation.id, organizer.cookie));
+        await ok(await join(smallPatrol.id, organizer.cookie));
         const responses = await Promise.all([
-          join(orientation.id, alice.cookie),
-          join(orientation.id, bob.cookie),
+          join(smallPatrol.id, alice.cookie),
+          join(smallPatrol.id, bob.cookie),
         ]);
         assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
         const result = (await responses
@@ -463,15 +462,14 @@ describe(
             await DB.prepare(
               "SELECT count(*) AS n FROM signup WHERE event_id=? AND status='confirmed'",
             )
-              .bind(orientation.id)
+              .bind(smallPatrol.id)
               .first()
           )?.n,
           2,
         );
       });
 
-      test("approval without orientation grants patrol access, arbitrary client role does not", async () => {
-        await ok(await join(patrol.id, alice.cookie), 403);
+      test("patrol approval is recorded, and an arbitrary client role is rejected", async () => {
         await ok(await status(alice.id));
         await ok(await join(patrol.id, alice.cookie));
         await ok(
@@ -491,8 +489,8 @@ describe(
       });
 
       test("volunteer signups and cancellations preserve records and audits without emails", async () => {
-        for (const type of ["orientation", "patrol"]) {
-          const event = await createEvent(type);
+        for (const reserved of [2, 0]) {
+          const event = await createEvent(reserved);
           const before = await DB.prepare(
             "SELECT count(*) AS n FROM event_notification",
           ).first();
@@ -609,7 +607,6 @@ describe(
       });
 
       test("capacity, optimistic edit conflicts, hidden and closed events are enforced", async () => {
-        await ok(await join(patrol.id, bob.cookie), 403);
         const row = await DB.prepare(
           "SELECT updated_at AS version FROM event WHERE id=?",
         )
@@ -671,7 +668,7 @@ describe(
       });
 
       test("visibility off, including legacy mixed states, hides listings but preserves existing spots", async () => {
-        const event = await createEvent("orientation");
+        const event = await createEvent(2);
         const listed = new RegExp(`data-live-event="${event.id}"`);
         await ok(await join(event.id, alice.cookie));
         for (const flags of [
@@ -731,7 +728,7 @@ describe(
         const signedUp = await DB.prepare(
           "SELECT id,user_id AS userId FROM signup WHERE event_id=? AND user_id=? AND status='confirmed'",
         )
-          .bind(orientation.id, organizer.id)
+          .bind(smallPatrol.id, organizer.id)
           .first<{ id: string; userId: string }>();
         // Fill the destination's four real places, respecting both manual
         // progression categories instead of treating approved volunteers as new.
@@ -894,7 +891,7 @@ describe(
           )?.status,
           "cancelled",
         );
-        await ok(await join(orientation.id, alice.cookie), 403);
+        await ok(await join(smallPatrol.id, alice.cookie), 403);
         await ok(
           await send(
             "/api/v1/organizer/action",
@@ -906,11 +903,11 @@ describe(
         await ok(await status(organizer.id, false, false), 409);
       });
 
-      test("revoking application approval cancels future orientations and patrols without changing patrol approval", async () => {
+      test("revoking application approval cancels future patrols without changing patrol approval", async () => {
         await ok(await status(alice.id, true, true));
-        const orientationEvent = await createEvent("orientation", 5);
-        const patrolEvent = await createEvent("patrol");
-        for (const event of [orientationEvent, patrolEvent])
+        const firstEvent = await createEvent(2, 5);
+        const secondEvent = await createEvent(0);
+        for (const event of [firstEvent, secondEvent])
           await ok(await join(event.id, alice.cookie));
         const row = await DB.prepare(
           "SELECT updated_at AS version FROM volunteer_status WHERE user_id=?",
@@ -943,7 +940,7 @@ describe(
           .first();
         assert.equal(statusRow?.registration_approved, 0);
         assert.equal(statusRow?.patrol_approved, 1);
-        for (const event of [orientationEvent, patrolEvent]) {
+        for (const event of [firstEvent, secondEvent]) {
           assert.equal(
             (
               await DB.prepare(
@@ -965,7 +962,7 @@ describe(
       });
 
       test("opted-in cancellation preserves records, cancels spots and queues notifications atomically", async () => {
-        const event = await createEvent("patrol", 4);
+        const event = await createEvent(0, 4);
         await ok(await join(event.id, bob.cookie));
         await ok(
           await send(
@@ -1068,14 +1065,14 @@ describe(
         // Alice needs actual attendance for the merged approval action.
         await DB.prepare(
           `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-          VALUES ('browser-orientation','orientation',?,'Browser orientation',8,?,0,0)`,
+          VALUES ('browser-patrol','patrol',?,'Browser patrol',8,?,0,0)`,
         )
           .bind(Date.now() + 86_400_000, organizer.id)
           .run();
         await ok(await status(alice.id, true, false));
-        await ok(await join("browser-orientation", alice.cookie));
+        await ok(await join("browser-patrol", alice.cookie));
         await DB.prepare(
-          "UPDATE event SET starts_at=0 WHERE id='browser-orientation'",
+          "UPDATE event SET starts_at=0 WHERE id='browser-patrol'",
         ).run();
         await ok(await status(alice.id, false, false));
         // Earlier API cases share this actor; give the browser its own action budget.
@@ -1379,18 +1376,6 @@ describe(
             exact: true,
           });
           await expect(dialog.locator('[name="type"]')).toHaveCount(0);
-          const newEventType = dialog.getByRole("group", {
-            name: "Event type",
-          });
-          const includesOrientation = newEventType.getByRole("radio", {
-            name: "Orientation + Patrol",
-            exact: true,
-          });
-          // New events default to including orientation.
-          await expect(includesOrientation).toBeChecked();
-          await expect(includesOrientation).toBeEnabled();
-          await newEventType.getByText("Patrol", { exact: true }).click();
-          await expect(includesOrientation).not.toBeChecked();
           const visibilityChoices = dialog.getByRole("group", {
             name: "Public visibility",
             exact: true,
@@ -1458,18 +1443,6 @@ describe(
               editor.locator('input[type="radio"][name="type"]'),
             ).toHaveCount(0);
             await expect(editor.locator('[name="type"]')).toHaveCount(0);
-            const eventType = editor.getByRole("group", { name: "Event type" });
-            const orientationToggle = eventType.getByRole("radio", {
-              name: "Orientation + Patrol",
-              exact: true,
-            });
-            if (spots === 9) await expect(orientationToggle).not.toBeChecked();
-            else await expect(orientationToggle).toBeChecked();
-            await eventType
-              .getByText(spots === 9 ? "Orientation + Patrol" : "Patrol", {
-                exact: true,
-              })
-              .click();
             const visibility = editor.getByRole("group", {
               name: "Public visibility",
               exact: true,
@@ -1841,8 +1814,8 @@ describe(
             "Sample Bob V.",
           );
           routeCookie = organizer.cookie;
-          const attendance = await createEvent("orientation", 5);
-          const otherAttendance = await createEvent("orientation", 5);
+          const attendance = await createEvent(2, 5);
+          const otherAttendance = await createEvent(2, 5);
           await ok(await status(bob.id, true, false));
           await ok(await join(attendance.id, bob.cookie));
           await ok(await join(attendance.id, alice.cookie));

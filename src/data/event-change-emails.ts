@@ -6,8 +6,6 @@ const emailedEventFields = new Set([
   "startTime",
   "localTime",
   "dayOffset",
-  "includesOrientation",
-  "type",
   "meetingPoint",
   "intervalWeeks",
   "endDate",

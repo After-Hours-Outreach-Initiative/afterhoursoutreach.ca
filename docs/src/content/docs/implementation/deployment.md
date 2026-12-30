@@ -64,7 +64,7 @@ preview database, and run `wrangler preview`. The preview name defaults to the G
 
 After migrations, run `pnpm db:seed:preview` to add six synthetic volunteers,
 five upcoming sample events (including full, closed, and hidden examples), and
-four orientation signups to the shared preview database. Names and meeting points
+four signups to the shared preview database. Names and meeting points
 are labelled as samples; email addresses use the non-deliverable `.invalid` domain.
 The command verifies the preview binding and refuses production targets. It
 refreshes incomplete synthetic sample profiles without submission snapshots,

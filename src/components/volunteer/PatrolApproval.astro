@@ -1,6 +1,6 @@
 ---
 import type {
-  VolunteerOrientation,
+  VolunteerPatrol,
   VolunteerPatrolAccessChange,
   VolunteerRow,
 } from "@/server/db/volunteers";
@@ -10,10 +10,10 @@ import { formatApplicationSubmittedTime } from "@/data/application";
 
 interface Props {
   person: VolunteerRow;
-  orientation: VolunteerOrientation | null;
+  patrol: VolunteerPatrol | null;
   accessChangedBy: VolunteerPatrolAccessChange | null;
 }
-const { person, orientation, accessChangedBy } = Astro.props;
+const { person, patrol, accessChangedBy } = Astro.props;
 ---
 
 <section
@@ -25,13 +25,13 @@ const { person, orientation, accessChangedBy } = Astro.props;
   <h2 id="patrol-approval-heading" data-contents-section>
     Patrol Approval
   </h2>
-  {orientation && !person.patrolApproved && (
-    <p data-orientation-event>
-      Registered orientation:{" "}
-      <time datetime={new Date(orientation.startsAt).toISOString()}>
-        {formatEventDate(orientation.startsAt)}
+  {patrol && !person.patrolApproved && (
+    <p data-registered-patrol>
+      Registered patrol:{" "}
+      <time datetime={new Date(patrol.startsAt).toISOString()}>
+        {formatEventDate(patrol.startsAt)}
       </time>{" "}
-      · {orientation.meetingPoint}
+      · {patrol.meetingPoint}
     </p>
   )}
   {Boolean(person.applicationApproved) && !person.patrolApproved && (
@@ -70,9 +70,7 @@ const { person, orientation, accessChangedBy } = Astro.props;
     </div>
   )}
   {!person.active && <p>Volunteer account inactive</p>}
-  {Boolean(person.applicationApproved) && (
-    <div data-pending-slot="patrol" />
-  )}
+  {Boolean(person.applicationApproved) && <div data-pending-slot="patrol" />}
   {Boolean(person.applicationApproved) && (
     <div class="patrol-approval-actions">
       <AccessDecision

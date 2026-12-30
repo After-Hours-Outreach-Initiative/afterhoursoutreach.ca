@@ -28,18 +28,16 @@ import { formatEventDate } from "../src/data/event-time";
 
 const origin = "https://example.invalid";
 const event: EmailEvent = {
-  type: "patrol",
-  includesOrientation: 1,
   startsAt: Date.parse("2026-11-07T03:00:00Z"),
   meetingPoint: "Sample volunteer's meeting point",
 };
 
-const seriesEvent = { startsAt: event.startsAt, includesOrientation: false };
+const seriesEvent = { startsAt: event.startsAt };
 
 test("subjects omit the organization name already shown by the sender", () => {
   const messages = [
     signInEmailContent({ code: "123456", url: "", purpose: "change-email" }),
-    accessRegistrationCancelledEmail(event.startsAt, true),
+    accessRegistrationCancelledEmail(event.startsAt),
     volunteerAccessEmail(
       { active: true, applicationApproved: true, patrolApproved: true },
       ["patrolApproved"],
@@ -119,7 +117,7 @@ test("application approval messages follow account and patrol status", () => {
               content.text.endsWith(
                 patrolApproved
                   ? "You can register for any upcoming patrol with open spots."
-                  : "You can register for any upcoming orientation patrol with open spots.",
+                  : "You can register for any upcoming patrol with open new volunteer spots.",
               ),
             );
           const delivered = eventNotificationEmail(content, origin);
@@ -151,14 +149,14 @@ test("access messages describe the change that was made", () => {
       { ...approved, patrolApproved: true },
       ["patrolApproved"],
       "You're approved for patrols",
-      /^You can now register for any upcoming patrol/,
+      /^You're no longer counted as a new volunteer, so you can register for any upcoming patrol/,
       undefined,
     ],
     [
       { ...approved, patrolApproved: false },
       ["patrolApproved"],
       "Your patrol approval was revoked",
-      /^Reason: Sample reason\n\nYou can still register for any upcoming orientation patrol.*separate email for each\.$/,
+      /^Reason: Sample reason\n\nYou're counted as a new volunteer again\. Your registrations haven't changed/,
       undefined,
     ],
     [
@@ -179,7 +177,7 @@ test("access messages describe the change that was made", () => {
       { ...approved, patrolApproved: false },
       ["active"],
       "Your volunteer account is active again",
-      /^You can register for any upcoming orientation patrol with open spots\.$/,
+      /^You can register for any upcoming patrol with open new volunteer spots\.$/,
       undefined,
     ],
     [
@@ -213,45 +211,40 @@ test("access messages describe the change that was made", () => {
   }
 });
 
-test("event messages list date and type, optional reasons and delivery footer", () => {
-  const withoutOrientation = { ...event, includesOrientation: 0 };
+test("event messages list the date, optional reasons and delivery footer", () => {
   const first = formatEventDate(event.startsAt);
   const second = formatEventDate(event.startsAt + 7 * 86_400_000);
   const changed = eventChangedEmail(event);
   assert.equal(changed.subject, "Your event on Fri, Nov 6 changed");
   assert.equal(
     changed.text,
-    `Date: ${first}\nEvent type: Orientation + Patrol\nMeeting point: ${event.meetingPoint}\n\nYour spot is still reserved.`,
-  );
-  assert.match(
-    eventChangedEmail(withoutOrientation).text,
-    /^Date: .*\nEvent type: Patrol\n/,
+    `Date: ${first}\nMeeting point: ${event.meetingPoint}\n\nYour spot is still reserved.`,
   );
   const cancelled = eventCancelledEmail(event, "Sample reason");
   assert.equal(cancelled.subject, "Your event on Fri, Nov 6 was cancelled");
   assert.equal(
     cancelled.text,
-    `Date: ${first}\nEvent type: Orientation + Patrol\nReason: Sample reason\n\nAn organizer cancelled this event.`,
+    `Date: ${first}\nReason: Sample reason\n\nAn organizer cancelled this event.`,
   );
   const removed = registrationChangedEmail(event, null, "");
   assert.equal(removed.subject, "Your registration for Fri, Nov 6 was removed");
   assert.equal(
     removed.text,
-    `Date: ${first}\nEvent type: Orientation + Patrol\n\nAn organizer removed your registration.`,
+    `Date: ${first}\n\nAn organizer removed your registration.`,
   );
   const next = {
-    ...withoutOrientation,
+    ...event,
     startsAt: event.startsAt + 7 * 86_400_000,
     meetingPoint: "Next meeting point",
   };
   const moved = registrationChangedEmail(event, next, "Sample reason");
   assert.equal(
     patrolSeriesShortenedEmail(seriesEvent).text,
-    `Date: ${first}\nEvent type: Patrol\n\nThis recurring patrol now ends earlier, so this event and your registration were cancelled.`,
+    `Date: ${first}\n\nThis recurring patrol now ends earlier, so this event and your registration were cancelled.`,
   );
   assert.equal(
     patrolSeriesStoppedEmail("Sample reason", seriesEvent).text,
-    `Date: ${first}\nEvent type: Patrol\nReason: Sample reason\n\nThis recurring patrol was stopped, so this event and your registration were cancelled.`,
+    `Date: ${first}\nReason: Sample reason\n\nThis recurring patrol was stopped, so this event and your registration were cancelled.`,
   );
   assert.equal(
     patrolSeriesStoppedEmail("Sample reason").text,
@@ -260,12 +253,12 @@ test("event messages list date and type, optional reasons and delivery footer", 
   assert.equal(moved.subject, "Your registration moved to Fri, Nov 13");
   assert.equal(
     moved.text,
-    `New event\nDate: ${second}\nEvent type: Patrol\nMeeting point: Next meeting point\n\nPrevious event\nDate: ${first}\nEvent type: Orientation + Patrol\n\nReason: Sample reason\n\nAn organizer moved your registration.`,
+    `New event\nDate: ${second}\nMeeting point: Next meeting point\n\nPrevious event\nDate: ${first}\n\nReason: Sample reason\n\nAn organizer moved your registration.`,
   );
   for (const reason of ["", "Sample reason"]) {
     for (const content of [
       eventCancelledEmail(event, reason),
-      registrationChangedEmail(event, withoutOrientation, reason),
+      registrationChangedEmail(event, event, reason),
       registrationChangedEmail(event, null, reason),
       patrolSeriesStoppedEmail(reason),
       patrolSeriesStoppedEmail(reason, seriesEvent),
@@ -307,24 +300,12 @@ test("SQL-composed messages match pure formatting, including escaped HTML", () =
     assert.match(String(submissionHtml?.html), /O&#39;Neil &amp; &lt;tag&gt;/);
     assert.match(String(submissionHtml?.html), /#test&amp;value=&quot;&#39;/);
 
-    const cancellationSql = emailTextSql(
-      accessRegistrationCancelledTemplate.text,
-      {
-        eventType: "CASE WHEN ? THEN 'Orientation + Patrol' ELSE 'Patrol' END",
-      },
+    // The undated fallback ends exactly like the dated message.
+    assert.ok(
+      accessRegistrationCancelledEmail(event.startsAt).text.endsWith(
+        accessRegistrationCancelledTemplate.text,
+      ),
     );
-    for (const includesOrientation of [true, false]) {
-      const cancellation = db
-        .prepare(`SELECT ${cancellationSql} AS text`)
-        .get(Number(includesOrientation));
-      // The undated fallback ends exactly like the dated message.
-      assert.ok(
-        accessRegistrationCancelledEmail(
-          event.startsAt,
-          includesOrientation,
-        ).text.endsWith(String(cancellation?.text)),
-      );
-    }
     const literal = "It's a literal\n{{value}}";
     const compiled = emailTextSql(literal, { value: "?" });
     assert.equal(
