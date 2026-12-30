@@ -10,6 +10,7 @@ import {
   medicDiscoveryCron,
   processMedicCertificationNotifications,
 } from "./server/medic-certifications";
+import { finishFirstPatrols } from "./server/db/new-volunteers";
 import { runDuePendingActions } from "./server/pending-actions";
 
 export default {
@@ -21,6 +22,11 @@ export default {
         await runDuePendingActions(bindings);
       } catch {
         console.error(JSON.stringify({ event: "pending_actions_failed" }));
+      }
+      try {
+        await finishFirstPatrols(bindings.DB);
+      } catch {
+        console.error(JSON.stringify({ event: "first_patrols_failed" }));
       }
       await runDiscordJob(bindings);
     }

@@ -528,7 +528,7 @@ const requestedSettings = (next: {
 
 /** Which controls on a person's page made a change, so its banner sits
  * beside them. Event changes have none. */
-export type PendingArea = "application" | "patrol" | "access";
+export type PendingArea = "application" | "access";
 
 /** What the timer shows, what it locks, and the limits it holds. */
 async function describe(
@@ -595,11 +595,12 @@ async function describe(
         targets,
         holds,
       };
-    if (organizer.action === "approve-patrols")
+    // Never waits: it emails no one and is as easily reversed.
+    if (organizer.action === "new-volunteer")
       return {
-        summary: `Approving ${name} for patrols`,
-        area: "patrol",
-        verb: "Approve",
+        summary: `Updating ${name}'s access`,
+        area: "access",
+        verb: "Update",
         targets,
         holds,
       };
@@ -613,14 +614,13 @@ async function describe(
       };
     const old = await db
       .prepare(
-        `SELECT active, registration_approved AS applicationApproved, patrol_approved AS patrolApproved
+        `SELECT active, registration_approved AS applicationApproved
         FROM volunteer_status WHERE user_id = ?`,
       )
       .bind(organizer.userId)
       .first<{
         active: number;
         applicationApproved: number;
-        patrolApproved: number;
       }>();
     const applicationApproved =
       organizer.applicationApproved ?? organizer.registrationApproved;
@@ -639,11 +639,7 @@ async function describe(
                 "Revoke",
                 "application",
               ]
-          : old && Boolean(old.patrolApproved) !== organizer.patrolApproved
-            ? organizer.patrolApproved
-              ? [`Approving ${name} for patrols`, "Approve", "patrol"]
-              : [`Revoking ${name}'s patrol approval`, "Revoke", "patrol"]
-            : [`Updating ${name}'s access`, "Update", "access"];
+          : [`Updating ${name}'s access`, "Update", "access"];
     return { summary, verb, area, targets, holds };
   }
   const event = input as EventActionInput;

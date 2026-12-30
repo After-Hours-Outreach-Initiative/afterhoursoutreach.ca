@@ -302,7 +302,6 @@ function initializeProfileSimulator() {
           "This volunteer's status changed. Reload before saving.",
         );
       const next = { ...current };
-      const patrolControl = "[data-patrol-approval] [data-decision-open]";
       let selector = "[data-decision-open]";
       if (form.hasAttribute("data-organizer-role")) {
         next.role =
@@ -310,18 +309,16 @@ function initializeProfileSimulator() {
         selector = "[data-organizer-role] select";
       } else if (form.hasAttribute("data-organizer-rejection")) {
         next.rejection = String(values.get("reason") ?? "").trim();
-      } else if (values.has("approvePatrols")) {
-        next.patrol = true;
-        selector = patrolControl;
+      } else if (form.hasAttribute("data-new-volunteer")) {
+        next.patrol = values.get("newVolunteer") !== "true";
+        selector = '[data-new-volunteer] button[type="submit"]';
       } else {
         next.approved = values.has("applicationApproved");
-        next.patrol = next.approved && values.has("patrolApproved");
         next.active = values.has("active");
         if (next.approved) next.rejection = null;
         if (form.dataset.accessKind === "active")
           selector =
             '[data-organizer-status][data-access-kind="active"] input[name="active"]';
-        else if (form.dataset.accessKind === "patrol") selector = patrolControl;
       }
       if (
         next.approved &&
@@ -330,7 +327,6 @@ function initializeProfileSimulator() {
         throw new Error(
           "The applicant must complete Naloxone 101 before approval.",
         );
-      if (next.patrol !== current.patrol) next.patrolChangedAt = Date.now();
       if (!(await refreshProfile(next, selector, actionGeneration))) return;
       phase =
         outcome === "email-failure" && notify ? "saved-email-failed" : "saved";

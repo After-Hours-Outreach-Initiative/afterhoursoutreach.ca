@@ -31,7 +31,7 @@ including unfinished applications and older seeded presets. Choosing a saved
 user replaces only this browser's
 session; choosing Visitor signs out. Switching simulates a verified two-factor
 session for users with an enrolled authenticator, without changing their role,
-email verification, active status, profile, or patrol approval. Create new
+email verification, active status, profile, or new volunteer status. Create new
 accounts through the regular sign-in form.
 
 **Account states** reuses one temporary sandbox identity per browser, identified
@@ -45,7 +45,7 @@ sandboxes. Switching to a saved account or Visitor does not reset saved work.
 
 Resets are atomic and limited to the marked temporary identity. They revoke its
 old sessions and rotate the draft generation so old browser backups cannot restore
-discarded test answers. A fixed internal sample organizer supports patrol approvals;
+discarded test answers. A fixed internal sample organizer supports approvals;
 it is not listed as a saved account. Sample events are
 reused too, and refuse to reset if that would affect another volunteer's booking.
 A real Discord link must be handled before resetting the sandbox;
@@ -73,7 +73,7 @@ with no token or Discord API call; it cannot be processed by the real sync job. 
 button enables after its prerequisite and shows Completed afterward. Step 1 uses
 fictional seed answers and normal submission validation, never replaces an
 existing submission, and clears its draft. The shortcuts send no email and do
-not grant organizer or patrol approval. They update actual local records, not a
+not make anyone an organizer or OG volunteer. They update actual local records, not a
 visual override; choose Draft application or Not applied to reset the temporary
 sandbox and begin again. Saved accounts are never reset by these buttons.
 Signed-out requests, cross-origin requests, and requests for a different account
@@ -90,13 +90,13 @@ session, and sends no emails. **Visitor** signs out; the remaining choices are g
 - **Application:** Not applied (always empty), Draft application (sample draft, not
   submitted), Form submitted (Naloxone incomplete), Awaiting review (Naloxone
   complete, application unapproved).
-- **New volunteers:** Ready to register, First patrol booked, Attended first patrol
-  (not yet patrol approved), New medic.
+- **New volunteers:** Ready to register, First patrol booked, First patrol
+  ended, New medic.
 - **Active volunteers:** Patrol volunteer and Medic. Both have completed
-  applications, a past patrol and organizer-granted patrol approval. Medic also has the medic team and a valid fictional certification;
+  applications and a past patrol. Medic also has the medic team and a valid fictional certification;
   selecting the team alone does not qualify for reserved medic places.
 - **Access:** Inactive (completed application, inactive account) and Organizer
-  (active organizer with application and patrol approval). The older seeded
+  (active organizer with an approved application). The older seeded
   Organizer account additionally has an enrolled authenticator.
 
 All categories stay expanded. State buttons describe their reset points, while

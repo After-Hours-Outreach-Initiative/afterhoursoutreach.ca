@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { accountContext, requireOrganizer } from "@/server/db/access";
+import { finishFirstPatrols } from "@/server/db/new-volunteers";
 import { forwardCookies } from "@/server/auth";
 import { takeRateLimit } from "@/server/db/rate-limits";
 import { readJson, RequestError, errorResponse } from "@/server/http";
@@ -26,6 +27,7 @@ export const GET: APIRoute = async ({ request }) => {
     // as local development. Due changes are made even when the page asking
     // has been signed out; they run as their author.
     await runDuePendingActions(bindings).catch(() => {});
+    await finishFirstPatrols(env.DB).catch(() => {});
     requireOrganizer(actor);
     const response = Response.json(
       { actions: await listPendingActions(env.DB, actor) },

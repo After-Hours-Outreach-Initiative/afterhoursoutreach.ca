@@ -74,7 +74,7 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
         group: "New volunteers",
         label: "Attended a patrol",
         description:
-          "Registered for a patrol that has started, awaiting patrol approval.",
+          "Registered for a first patrol that has started but not ended.",
         approved: true,
         attended: true,
       },
@@ -83,7 +83,7 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
         group: "New volunteers",
         label: "New medic volunteer",
         description:
-          "Medic team interest and certification, before patrol approval.",
+          "Medic team interest and certification, before a first patrol.",
         approved: true,
         medic: true,
       },
@@ -91,7 +91,7 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
         id: "outreach-volunteer",
         group: "Volunteer access",
         label: "Outreach volunteer",
-        description: "Application and patrol access approved.",
+        description: "Application approved, and no longer new.",
         approved: true,
         attended: true,
         patrol: true,
@@ -101,7 +101,7 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
         group: "Volunteer access",
         label: "Medic",
         description:
-          "An oriented, patrol-approved volunteer with medic team interest.",
+          "A volunteer with medic team interest who is no longer new.",
         approved: true,
         attended: true,
         patrol: true,
@@ -160,8 +160,8 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
       {
         id: "legacy-patrol",
         group: "Historical records",
-        label: "Patrol access without attendance",
-        description: "A historical patrol approval without a registration.",
+        label: "Marked as OG without a patrol",
+        description: "An organizer's choice, without a registration.",
         approved: true,
         patrol: true,
         medic: true,
@@ -200,7 +200,6 @@ export interface ProfilePreviewOptions {
 export interface ProfileSimulationState {
   approved: boolean;
   patrol: boolean;
-  patrolChangedAt: number | null;
   active: boolean;
   role: "volunteer" | "organizer";
   rejection: string | null;
@@ -259,16 +258,9 @@ export function readProfileState(
   params: URLSearchParams,
 ): ProfileSimulationState | undefined {
   if (!params.has("simulated")) return;
-  const patrolChangedAt = Number(params.get("patrolChangedAt") ?? NaN);
   return {
     approved: params.get("approved") === "1",
     patrol: params.get("patrol") === "1",
-    patrolChangedAt:
-      Number.isSafeInteger(patrolChangedAt) &&
-      patrolChangedAt >= 0 &&
-      patrolChangedAt <= 8.64e15
-        ? patrolChangedAt
-        : null,
     active: params.get("active") === "1",
     role: params.get("role") === "organizer" ? "organizer" : "volunteer",
     rejection: (params.get("rejection") ?? "").slice(0, 2000) || null,
@@ -283,8 +275,6 @@ export function profileStateQuery(
   query.set("simulated", "1");
   for (const key of ["approved", "patrol", "active"] as const)
     query.set(key, state[key] ? "1" : "0");
-  if (state.patrolChangedAt !== null)
-    query.set("patrolChangedAt", String(state.patrolChangedAt));
   query.set("role", state.role);
   query.set("rejection", state.rejection ?? "");
   return query;
@@ -296,7 +286,6 @@ export function profileSimulationState(
   return {
     approved: Boolean(fixture.person.applicationApproved),
     patrol: Boolean(fixture.person.patrolApproved),
-    patrolChangedAt: fixture.profile.patrolAccessChangedBy?.changedAt ?? null,
     active: Boolean(fixture.person.active),
     role: fixture.person.role,
     rejection: fixture.person.applicationRejectionReason,
@@ -409,16 +398,6 @@ export function createProfileFixture(
     options.scenario === "historic-approval"
       ? null
       : timestamp + 2 * 86_400_000;
-  const registeredPatrol = {
-    eventId: "ui-fictional-patrol",
-    startsAt: Date.UTC(2026, 1, 7, 21),
-    meetingPoint: "Fictional Community Centre · Main entrance",
-  };
-  const patrolChangedAt =
-    state?.patrolChangedAt ??
-    (patrol && options.scenario !== "legacy-patrol"
-      ? registeredPatrol.startsAt + 86_400_000
-      : null);
   return {
     person: {
       id: "ui-fictional-volunteer",
@@ -452,15 +431,6 @@ export function createProfileFixture(
               approvedAt,
             }
           : null,
-      patrolAccessChangedBy:
-        patrolChangedAt !== null
-          ? {
-              id: "ui-fictional-organizer",
-              profileId: "ui-fictional-organizer",
-              name: "Morgan C.",
-              changedAt: patrolChangedAt,
-            }
-          : null,
       submission:
         options.scenario === "legacy-application"
           ? null
@@ -480,10 +450,5 @@ export function createProfileFixture(
       applicationApprovedAt: approved ? approvedAt : null,
       applicationRejectionReason: rejection,
     },
-    patrol: scenario.booked
-      ? { ...registeredPatrol, startsAt: Date.UTC(2027, 0, 16, 21) }
-      : scenario.attended
-        ? registeredPatrol
-        : null,
   };
 }

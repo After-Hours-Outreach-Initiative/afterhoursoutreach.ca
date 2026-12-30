@@ -76,6 +76,15 @@ export function initSignupMenus(page?: PageScope) {
     "click",
     (event) => {
       if (!(event.target instanceof Element)) return;
+      // A submitting item still submits its own form once the menu closes.
+      const submitting = event.target
+        .closest('[role="menuitem"][type="submit"]')
+        ?.closest<HTMLElement>("[data-signup-menu]");
+      if (submitting) {
+        submitting.hidePopover();
+        triggerFor(submitting)?.focus();
+        return;
+      }
       const item = event.target.closest<HTMLButtonElement>(
         "[data-signup-change]",
       );

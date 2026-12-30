@@ -194,9 +194,6 @@ export interface RosterRow {
   addedById: string | null;
   addedByName: string | null;
   patrolApproved: number;
-  patrolApprovedById: string | null;
-  patrolApprovedByName: string | null;
-  patrolApprovedAt: number | null;
   statusVersion: number;
   category: AttendeeCategory;
   // Display-only marker; category and approvedMedicSql still govern capacity.
@@ -319,11 +316,12 @@ async function requireWithinLimits(
     'newVolunteers', coalesce(sum(${signupNewVolunteerSql("s")}), 0)) FROM ${table} s)`;
   const row = await db
     .prepare(
-      `WITH booked AS (SELECT user_id, manual_medic, manual_new FROM signup
+      `WITH booked AS (SELECT user_id, manual_medic, manual_new, patrol_approved_at FROM signup
         WHERE event_id = ? AND status = 'confirmed'),
       added AS (SELECT json_extract(value, '$.userId') AS user_id,
         coalesce(json_extract(value, '$.medic'), 0) AS manual_medic,
-        coalesce(json_extract(value, '$.newVolunteer'), 0) AS manual_new FROM json_each(?))
+        coalesce(json_extract(value, '$.newVolunteer'), 0) AS manual_new,
+        NULL AS patrol_approved_at FROM json_each(?))
       SELECT ${counts("booked")} AS booked, ${counts("added")} AS added
       WHERE ${writePermission(true)}`,
     )
@@ -1550,22 +1548,12 @@ export async function listRosters(
           preferredName: "adder_profile.preferred_name",
           legacyName: "adder.name",
         })} END AS addedByName,
-         coalesce(v.patrol_approved, 0) AS patrolApproved, coalesce(v.updated_at, 0) AS statusVersion,
-         approver_profile.user_id AS patrolApprovedById,
-         CASE WHEN approver.id IS NOT NULL THEN ${personDisplayNameSql({
-           firstName: "approver_profile.first_name",
-           lastName: "approver_profile.last_name",
-           preferredName: "approver_profile.preferred_name",
-           legacyName: "approver.name",
-         })} END AS patrolApprovedByName,
-         s.patrol_approved_at AS patrolApprovedAt
+         coalesce(v.patrol_approved, 0) AS patrolApproved, coalesce(v.updated_at, 0) AS statusVersion
       FROM signup s
       JOIN event e ON e.id = s.event_id
       LEFT JOIN profile p ON p.user_id = s.user_id
        LEFT JOIN user u ON u.id = s.user_id
        LEFT JOIN volunteer_status v ON v.user_id = s.user_id
-       LEFT JOIN user approver ON approver.id = s.patrol_approved_by AND approver.deleted_at IS NULL
-       LEFT JOIN profile approver_profile ON approver_profile.user_id = approver.id
        LEFT JOIN user adder ON adder.id = s.added_by AND adder.deleted_at IS NULL
        LEFT JOIN profile adder_profile ON adder_profile.user_id = adder.id
        WHERE s.event_id IN (SELECT value FROM json_each(?)) AND s.status = 'confirmed'
@@ -1640,10 +1628,9 @@ export async function manageSignup(
       statements.push(
         db
           .prepare(
-            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, over_limits, status, created_at, updated_at,
-              patrol_approved_by, patrol_approved_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, moved.patrol_approved_by, moved.patrol_approved_at
-            FROM signup moved WHERE EXISTS(SELECT 1 FROM event_audit WHERE id = ?) AND moved.id = ?`,
+            `INSERT INTO signup (id, event_id, user_id, added_by, manual_name, manual_medic, manual_new, over_limits, status, created_at, updated_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?
+            WHERE EXISTS(SELECT 1 FROM event_audit WHERE id = ?)`,
           )
           .bind(
             crypto.randomUUID(),
@@ -1657,7 +1644,6 @@ export async function manageSignup(
             now,
             now,
             operation,
-            signupId,
           ),
       );
     statements.push(

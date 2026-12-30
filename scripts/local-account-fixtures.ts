@@ -27,7 +27,7 @@ export function localAccountFixtures(now = Date.now()) {
   const submittedAt = now - 14 * 86_400_000;
   const naloxoneAt = now - 13 * 86_400_000;
   const approvedAt = now - 12 * 86_400_000;
-  // Create every identity first: patrol approvals must reference a real organizer.
+  // Create every identity first: approvals must reference a real organizer.
   for (const preset of manualAccountPresets) {
     const person = manualProfileFixture(preset, now);
     statements.push(`INSERT INTO user (id, name, email, email_verified, role, created_at, updated_at)

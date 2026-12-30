@@ -3,10 +3,8 @@ import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
 import {
   findVolunteer,
-  findVolunteerPatrol,
   viewVolunteerProfile,
   type VolunteerRow,
-  type VolunteerPatrol,
 } from "@/server/db/volunteers";
 import { forwardCookies } from "@/server/auth";
 import { RequestError } from "@/server/http";
@@ -21,7 +19,6 @@ import "@/styles/volunteer.css";
 export const prerender = false;
 let profile;
 let person: VolunteerRow | null = null;
-let patrol: VolunteerPatrol | null = null;
 let applicationProgress: Awaited<ReturnType<typeof loadApplicationProgress>>;
 let accountName = "";
 let accountGreeting = "";
@@ -46,7 +43,6 @@ try {
     env.DB,
     Astro.params.id ?? "",
   );
-  patrol = await findVolunteerPatrol(env.DB, actor, Astro.params.id ?? "");
 } catch (error) {
   return new Response(
     error instanceof RequestError
@@ -84,12 +80,7 @@ const returnUrl = volunteerListReturnUrl(
     </span>
   </a>
   <section class="volunteer-panel">
-    <VolunteerProfileView
-      {profile}
-      {person}
-      {patrol}
-      progress={applicationProgress}
-    />
+    <VolunteerProfileView {profile} {person} progress={applicationProgress} />
   </section>
 </AccountLayout>
 <script>

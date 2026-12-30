@@ -61,9 +61,11 @@ import {
   setVolunteerStatus,
   rejectApplication,
   viewVolunteerProfile,
-  approveForPatrols,
-  findVolunteerPatrol,
 } from "../src/server/db/volunteers";
+import {
+  finishFirstPatrols,
+  setNewVolunteer,
+} from "../src/server/db/new-volunteers";
 import {
   medicNotificationDates,
   pendingMedicNotifications,
@@ -1847,7 +1849,7 @@ test("public and organizer rosters share earliest-registration-first order with 
   );
 });
 
-test("manual approvals recolour existing signups consistently", async () => {
+test("ending the new volunteer status recolours existing signups consistently", async () => {
   const actors: Actor[] = [];
   for (const id of ["organizer", "blue", "attended", "green", "red"]) {
     const actor: Actor = {
@@ -1902,7 +1904,11 @@ test("manual approvals recolour existing signups consistently", async () => {
   await changeSignup(env.DB, volunteers[1], "other-orientation", "join");
 
   for (const userId of ["green", "red"])
-    await approveForPatrols(env.DB, organizer, { userId, version: 0 });
+    await setNewVolunteer(env.DB, organizer, {
+      userId,
+      version: 0,
+      newVolunteer: false,
+    });
   const target = (await listEvents(env.DB, organizer)).find(
     ({ id }) => id === "november-patrol",
   )!;
@@ -2635,19 +2641,18 @@ test("review queue loads every submitted entry and counts search matches indepen
       "Your volunteer account is active again",
       /^You can register for any upcoming patrol with open spots\.$/,
     ],
-    [
-      true,
-      false,
-      "Your patrol approval was revoked",
-      /^You're counted as a new volunteer again\./,
-    ],
   ] as const) {
+    await setNewVolunteer(env.DB, actor, {
+      userId: "pending-02",
+      version: (await listVolunteers(env.DB, actor, "pending-02")).rows[0]
+        .updatedAt,
+      newVolunteer: !patrolApproved,
+    });
     const current = (await listVolunteers(env.DB, actor, "pending-02")).rows[0];
     const accessChange = await setVolunteerStatus(env.DB, actor, {
       userId: current.id,
       version: current.updatedAt,
       active,
-      patrolApproved,
       notify: true,
     });
     const email = await env.DB.prepare(
@@ -2662,7 +2667,7 @@ test("review queue loads every submitted entry and counts search matches indepen
       email!.body,
       /Includes orientation|Sign in to view your events/,
     );
-    // Patrol-approved legacy profiles need no new course confirmation.
+    // OG legacy profiles need no new course confirmation.
     if (patrolApproved)
       assert.doesNotMatch(email!.body, /Naloxone|Volunteer page/);
   }
@@ -3338,7 +3343,7 @@ test("application progress and organizer attribution use application audits, not
   ); // Reapproval uses the latest applicationApproved audit, not the old approver.
 });
 
-async function patrolApprovalFixture() {
+async function newVolunteerFixture() {
   const organizer = {
     ...(await draftActor("patrol-organizer")),
     role: "organizer" as const,
@@ -3356,276 +3361,189 @@ async function patrolApprovalFixture() {
       organizer.id,
     ),
     env.DB.prepare(
-      "UPDATE volunteer_status SET registration_approved=1, active=1, updated_at=0",
+      `UPDATE volunteer_status SET registration_approved=1, active=1, updated_at=0`,
     ),
+    // Only the volunteer is new here.
     env.DB.prepare(
-      `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-      VALUES ('patrol-orientation','patrol',1,?,'Orientation meeting point',8,?,0,0)`,
-    ).bind(Date.now() + 86_400_000, organizer.id),
-    env.DB.prepare(
-      "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES ('patrol-orientation-signup','patrol-orientation',?,0,0)",
-    ).bind(volunteer.id),
+      "UPDATE volunteer_status SET patrol_approved=1, approved_by=user_id, approved_at=0 WHERE user_id=?",
+    ).bind(organizer.id),
   ]);
+  const day = 86_400_000;
+  const tomorrow = Date.now() + day;
+  const book = async (id: string, startsAt: number) => {
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
+        VALUES (?,'patrol',?,'Meeting point',8,?,0,0)`,
+      ).bind(id, tomorrow, organizer.id),
+      env.DB.prepare(
+        "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES (?,?,?,0,0)",
+      ).bind(`${id}-signup`, id, volunteer.id),
+      env.DB.prepare("UPDATE event SET starts_at=? WHERE id=?").bind(
+        startsAt,
+        id,
+      ),
+    ]);
+    return patrolEnd({ startsAt });
+  };
+  const status = async () =>
+    (await env.DB.prepare(
+      "SELECT patrol_approved AS og, approved_by AS approvedBy, updated_at AS version FROM volunteer_status WHERE user_id=?",
+    )
+      .bind(volunteer.id)
+      .first<{ og: number; approvedBy: string | null; version: number }>())!;
+  const categories = async (...ids: string[]) =>
+    Object.fromEntries(
+      (await listRosters(env.DB, organizer, ids)).map((row) => [
+        row.eventId,
+        row.category,
+      ]),
+    );
+  const count = (table: "event_notification" | "audit_log") =>
+    env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>("n");
   await env.DB.prepare("DELETE FROM audit_log").run();
-  return { organizer, volunteer, input: { userId: volunteer.id, version: 0 } };
+  return { organizer, volunteer, day, book, status, categories, count };
 }
 
-test("patrol access attribution follows approvals and revocations, not unrelated organizer changes", async () => {
-  const { organizer, volunteer, input } = await patrolApprovalFixture();
-  const reviewer: Actor = {
-    ...(await draftActor("patrol-reviewer")),
-    role: "organizer",
-    applicationSubmitted: true,
-    active: true,
-  };
-  await saveProfile(env.DB, reviewer.id, {
-    ...completeAnswers(),
-    firstName: "Taylor",
-    lastName: "Reviewer",
-    preferredName: "Taylor",
-    codeOfConductAccepted: true,
-  });
-  await env.DB.prepare(
-    "UPDATE user SET role='organizer', name='Taylor Reviewer' WHERE id=?",
-  )
-    .bind(reviewer.id)
+test("a volunteer stops being new when their first patrol ends, which its roster keeps showing", async () => {
+  const { volunteer, day, book, status, categories, count } =
+    await newVolunteerFixture();
+  await env.DB.prepare("UPDATE profile SET teams='[\"medic\"]' WHERE user_id=?")
+    .bind(volunteer.id)
     .run();
-  const readChange = async () =>
-    (await viewVolunteerProfile(env.DB, organizer, volunteer.id))!
-      .patrolAccessChangedBy;
-  const version = async () =>
-    (await env.DB.prepare(
-      "SELECT updated_at FROM volunteer_status WHERE user_id=?",
-    )
-      .bind(volunteer.id)
-      .first<number>("updated_at"))!;
-  assert.equal(await readChange(), null);
-  await approveForPatrols(env.DB, organizer, input);
-  const approval = await readChange();
-  assert.deepEqual(approval, {
-    id: organizer.id,
-    profileId: organizer.id,
-    name: applicationDisplayName(completeAnswers()),
-    changedAt: await version(),
+  const start = Date.now() - 3 * day;
+  const end = await book("first", start);
+  await book("second", start + day);
+  await book("upcoming", Date.now() + day);
+  const ids = ["first", "second", "upcoming"];
+  for (const now of [start - 1, start + 1, end - 1])
+    assert.equal(await finishFirstPatrols(env.DB, now), 0);
+  assert.equal((await status()).og, 0);
+  // A new medic counts only as a new volunteer until then.
+  assert.deepEqual(Object.values(await categories(...ids)), [
+    "new-volunteer",
+    "new-volunteer",
+    "new-volunteer",
+  ]);
+  assert.equal(await finishFirstPatrols(env.DB, end), 1);
+  const saved = await status();
+  assert.deepEqual([saved.og, saved.approvedBy], [1, volunteer.id]);
+  assert.deepEqual(await categories(...ids), {
+    first: "new-volunteer",
+    second: "medic",
+    upcoming: "medic",
   });
-  await setVolunteerStatus(env.DB, reviewer, {
-    userId: volunteer.id,
-    version: await version(),
-    active: false,
-    applicationApproved: true,
-    patrolApproved: true,
-  });
-  await env.DB.prepare(
-    `INSERT INTO audit_log (id, actor_id, subject_id, action, changed_fields, created_at)
-      VALUES ('unrelated-application-approval', ?, ?, 'approval_changed', '["applicationApproved"]', ?)`,
-  )
-    .bind(reviewer.id, volunteer.id, await version())
-    .run();
-  assert.deepEqual(await readChange(), approval);
-  await setVolunteerStatus(env.DB, reviewer, {
-    userId: volunteer.id,
-    version: await version(),
-    active: false,
-    applicationApproved: true,
-    patrolApproved: false,
-  });
-  const revocation = await readChange();
-  assert.deepEqual(revocation, {
-    id: reviewer.id,
-    profileId: reviewer.id,
-    name: "Taylor R.",
-    changedAt: await version(),
-  });
-  assert.ok(revocation!.changedAt > approval!.changedAt);
-  assert.equal(
-    await env.DB.prepare(
-      "SELECT approved_by FROM volunteer_status WHERE user_id=?",
-    )
-      .bind(volunteer.id)
-      .first("approved_by"),
-    null,
-  );
-  await approveForPatrols(env.DB, organizer, {
-    userId: volunteer.id,
-    version: await version(),
-  });
-  assert.deepEqual(await readChange(), {
-    ...approval,
-    changedAt: await version(),
-  });
-  assert.equal(
-    "patrolAccessChangedBy" in (await loadProfile(env.DB, volunteer.id))!,
-    false,
-  );
-  await assert.rejects(
-    viewVolunteerProfile(env.DB, volunteer, volunteer.id),
-    statusError(403),
-  );
+  // Later runs change nothing, and nobody is emailed.
+  assert.equal(await finishFirstPatrols(env.DB, Date.now()), 0);
+  assert.deepEqual(await status(), saved);
+  assert.equal(await count("event_notification"), 0);
+  assert.equal(await count("audit_log"), 0);
 });
 
-test("legacy patrol approval attribution retains its recorded organizer and epoch timestamp without an audit", async () => {
-  const { organizer, volunteer } = await patrolApprovalFixture();
-  await env.DB.prepare(
-    "UPDATE volunteer_status SET patrol_approved=1, approved_by=?, approved_at=0 WHERE user_id=?",
-  )
-    .bind(organizer.id, volunteer.id)
-    .run();
-  assert.deepEqual(
-    (await viewVolunteerProfile(env.DB, organizer, volunteer.id))
-      ?.patrolAccessChangedBy,
-    {
-      id: organizer.id,
-      profileId: organizer.id,
-      name: applicationDisplayName(completeAnswers()),
-      changedAt: 0,
-    },
-  );
-});
-
-test("roster approval attribution belongs to the specific signup, independent of account approval", async () => {
-  const { organizer, volunteer, input } = await patrolApprovalFixture();
+test("cancelled patrols, cancelled registrations and unapproved applications don't end the new volunteer status", async () => {
+  const { volunteer, day, book, status } = await newVolunteerFixture();
+  await book("cancelled-patrol", Date.now() - 4 * day);
+  await book("cancelled-signup", Date.now() - 3 * day);
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-      VALUES ('other-orientation','orientation',?,'Other point',8,?,0,0)`,
-    ).bind(Date.now() + 86_400_000, organizer.id),
+      "UPDATE event SET cancelled_at=1 WHERE id='cancelled-patrol'",
+    ),
     env.DB.prepare(
-      "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES ('other-signup','other-orientation',?,0,0)",
-    ).bind(volunteer.id),
-    env.DB.prepare("UPDATE event SET starts_at=0"),
+      "UPDATE signup SET status='cancelled' WHERE id='cancelled-signup-signup'",
+    ),
   ]);
-  const rosters = () =>
-    listRosters(env.DB, organizer, ["patrol-orientation", "other-orientation"]);
-  const version = async () =>
-    (await env.DB.prepare(
-      "SELECT updated_at FROM volunteer_status WHERE user_id=?",
+  assert.equal(await finishFirstPatrols(env.DB), 0);
+  await book("attended", Date.now() - 2 * day);
+  const setApplication = (approved: number) =>
+    env.DB.prepare(
+      "UPDATE volunteer_status SET registration_approved=? WHERE user_id=?",
     )
-      .bind(volunteer.id)
-      .first<number>("updated_at"))!;
-  // Profile approval, even with past orientation registrations, does not attribute any roster entry.
-  await approveForPatrols(env.DB, organizer, input);
-  for (const row of await rosters()) {
-    assert.equal(row.patrolApproved, 1);
-    assert.equal(row.patrolApprovedById, null);
-    assert.equal(row.patrolApprovedByName, null);
-    assert.equal(row.patrolApprovedAt, null);
-  }
-  await env.DB.prepare(
-    "UPDATE volunteer_status SET patrol_approved=0,approved_by=NULL,approved_at=NULL WHERE user_id=?",
-  )
-    .bind(volunteer.id)
-    .run();
-  await approveForPatrols(env.DB, organizer, {
-    ...input,
-    version: await version(),
-    eventId: "patrol-orientation",
-  });
-  const approved = (await rosters()).find(
-    ({ eventId }) => eventId === "patrol-orientation",
-  )!;
-  assert.equal(approved.patrolApprovedById, organizer.id);
-  assert.equal(
-    approved.patrolApprovedByName,
-    applicationDisplayName(completeAnswers()),
-  );
-  assert.equal(approved.patrolApprovedAt, await version());
-  const other = (await rosters()).find(
-    ({ eventId }) => eventId === "other-orientation",
-  )!;
-  assert.equal(other.patrolApprovedAt, null);
-  // Later profile approvals cannot rewrite the original entry's attribution.
-  await env.DB.prepare(
-    "UPDATE volunteer_status SET patrol_approved=0,approved_by=NULL,approved_at=NULL WHERE user_id=?",
-  )
-    .bind(volunteer.id)
-    .run();
-  await approveForPatrols(env.DB, organizer, {
-    ...input,
-    version: await version(),
-  });
-  assert.equal(
-    (await rosters()).find(({ eventId }) => eventId === "patrol-orientation")
-      ?.patrolApprovedAt,
-    approved.patrolApprovedAt,
-  );
-  assert.equal(
-    (await rosters()).find(({ eventId }) => eventId === "other-orientation")
-      ?.patrolApprovedAt,
-    null,
-  );
+      .bind(approved, volunteer.id)
+      .run();
+  await setApplication(0);
+  assert.equal(await finishFirstPatrols(env.DB), 0);
+  assert.equal((await status()).og, 0);
+  await setApplication(1);
+  assert.equal(await finishFirstPatrols(env.DB), 1);
 });
 
-test("roster patrol approval saves access and the signup's attribution", async () => {
-  const { organizer, volunteer, input } = await patrolApprovalFixture();
-  const rosterInput = { ...input, eventId: "patrol-orientation" };
-  assert.equal(
-    (await findVolunteerPatrol(env.DB, organizer, volunteer.id))?.eventId,
-    "patrol-orientation",
-  );
+test("removing someone from their first patrol makes them new again until another one ends", async () => {
+  const { day, book, status, categories } = await newVolunteerFixture();
+  await book("missed", Date.now() - 3 * day);
+  await finishFirstPatrols(env.DB);
+  assert.equal((await status()).og, 1);
   await env.DB.prepare(
-    "UPDATE event SET starts_at=0 WHERE id='patrol-orientation'",
+    "UPDATE signup SET status='cancelled' WHERE id='missed-signup'",
   ).run();
-  await env.DB.prepare("UPDATE volunteer_status SET active=0 WHERE user_id=?")
-    .bind(volunteer.id)
-    .run();
-  const attempts = await Promise.allSettled(
-    Array.from({ length: 2 }, () =>
-      approveForPatrols(env.DB, organizer, { ...rosterInput, notify: true }),
-    ),
-  );
-  const winner = attempts.find((attempt) => attempt.status === "fulfilled");
-  assert.ok(winner?.status === "fulfilled");
-  assert.equal(
-    attempts.filter((attempt) => attempt.status === "rejected").length,
-    1,
-  );
-  const result = winner.value;
-  const approval = await env.DB.prepare(
-    "SELECT active, patrol_approved, approved_by, approved_at, updated_at FROM volunteer_status WHERE user_id=?",
-  )
-    .bind(volunteer.id)
-    .first();
-  assert.equal(approval?.active, 0);
-  assert.equal(approval?.patrol_approved, 1);
-  assert.equal(approval?.approved_by, organizer.id);
   assert.deepEqual(
-    await env.DB.prepare(
-      "SELECT patrol_approved_by, patrol_approved_at FROM signup WHERE user_id=? AND event_id='patrol-orientation'",
-    )
-      .bind(volunteer.id)
-      .first(),
-    {
-      patrol_approved_by: organizer.id,
-      patrol_approved_at: approval?.approved_at,
-    },
+    [(await status()).og, (await status()).approvedBy],
+    [0, null],
   );
-  // Approval is the only record; nothing else marks the orientation.
+  assert.equal(await finishFirstPatrols(env.DB), 0);
+  await book("attended", Date.now() - 2 * day);
+  assert.equal(await finishFirstPatrols(env.DB), 1);
+  assert.deepEqual(await categories("attended"), {
+    attended: "new-volunteer",
+  });
+});
+
+test("organizers can mark someone as an OG volunteer or as new again, without emails", async () => {
+  const { organizer, volunteer, day, book, status, categories, count } =
+    await newVolunteerFixture();
+  await book("history", Date.now() - 3 * day);
+  const nextEnd = await book("next", Date.now() + day);
+  const choose = async (newVolunteer: boolean, version?: number) =>
+    setNewVolunteer(env.DB, organizer, {
+      userId: volunteer.id,
+      version: version ?? (await status()).version,
+      newVolunteer,
+    });
+  assert.equal((await choose(false)).message, "Marked as an OG volunteer.");
+  let saved = await status();
+  assert.deepEqual([saved.og, saved.approvedBy], [1, organizer.id]);
+  // Their choice applies to every patrol and outlasts a removal.
+  assert.deepEqual(await categories("history", "next"), {
+    history: "outreach-volunteer",
+    next: "outreach-volunteer",
+  });
+  await env.DB.prepare(
+    "UPDATE signup SET status='cancelled' WHERE id='history-signup'",
+  ).run();
+  assert.equal((await status()).og, 1);
+  await book("recent", Date.now() - 2 * day);
+  await assert.rejects(choose(true, 0), statusError(409));
+  assert.equal((await choose(true)).message, "Marked as a new volunteer.");
+  // Earlier patrols no longer count; bookings stay.
+  assert.equal(await finishFirstPatrols(env.DB, Date.now() + 1000), 0);
+  assert.deepEqual(await categories("recent", "next"), {
+    recent: "new-volunteer",
+    next: "new-volunteer",
+  });
+  assert.equal(await finishFirstPatrols(env.DB, nextEnd), 1);
+  saved = await status();
+  assert.deepEqual([saved.og, saved.approvedBy], [1, volunteer.id]);
+  assert.equal(await count("event_notification"), 0);
   assert.deepEqual(
     (
       await env.DB.prepare(
-        "SELECT action FROM audit_log WHERE subject_id=? AND action<>'profile_viewed'",
-      )
-        .bind(volunteer.id)
-        .all<{ action: string }>()
-    ).results.map(({ action }) => action),
-    ["approval_changed"],
-  );
-  assert.equal(
-    await env.DB.prepare(
-      "SELECT count(*) AS n FROM event_notification WHERE operation_id=?",
-    )
-      .bind(result.operation)
-      .first("n"),
-    1,
-  );
-  await assert.rejects(
-    approveForPatrols(env.DB, organizer, input),
-    statusError(409),
+        "SELECT actor_id AS actor, action, changed_fields AS fields FROM audit_log",
+      ).all()
+    ).results,
+    Array(2).fill({
+      actor: organizer.id,
+      action: "approval_changed",
+      fields: '["patrolApproved"]',
+    }),
   );
 });
 
-test("an invalid orientation does not block approval; application and organizer permissions still apply", async () => {
-  const { organizer, volunteer, input } = await patrolApprovalFixture();
+test("only organizers with a current session can change who is new, and only for approved applications", async () => {
+  const { organizer, volunteer, status } = await newVolunteerFixture();
+  const input = { userId: volunteer.id, version: 0, newVolunteer: false };
+  await assert.rejects(
+    setNewVolunteer(env.DB, volunteer, input),
+    statusError(403),
+  );
   for (const [invalidate, restore] of [
     [
       "UPDATE volunteer_status SET registration_approved=0 WHERE user_id='patrol-new-volunteer'",
@@ -3638,99 +3556,20 @@ test("an invalid orientation does not block approval; application and organizer 
   ]) {
     await env.DB.prepare(invalidate).run();
     await assert.rejects(
-      approveForPatrols(env.DB, organizer, {
-        ...input,
-        eventId: "patrol-orientation",
-        notify: true,
-      }),
+      setNewVolunteer(env.DB, organizer, input),
       statusError(409),
     );
     await env.DB.prepare(restore).run();
   }
-  // A future/cancelled orientation, missing signup or unknown event cannot
-  // prevent the role change; only a valid past signup records the approver.
-  await env.DB.prepare("UPDATE event SET cancelled_at=1").run();
-  await env.DB.prepare("UPDATE signup SET status='cancelled'").run();
-  await approveForPatrols(env.DB, organizer, {
-    ...input,
-    eventId: "patrol-orientation",
-  });
-  const version = await env.DB.prepare(
-    "SELECT updated_at FROM volunteer_status WHERE user_id=?",
-  )
-    .bind(volunteer.id)
-    .first<number>("updated_at");
-  await approveForPatrols(env.DB, organizer, {
-    ...input,
-    version: version!,
-    eventId: "not-the-registered-event",
-  });
-  assert.equal(
-    await env.DB.prepare(
-      "SELECT patrol_approved FROM volunteer_status WHERE user_id=?",
-    )
-      .bind(volunteer.id)
-      .first("patrol_approved"),
-    1,
+  assert.equal((await status()).og, 0);
+  const attempts = await Promise.allSettled(
+    [1, 2].map(() => setNewVolunteer(env.DB, organizer, input)),
   );
-  assert.equal(
-    await env.DB.prepare(
-      "SELECT count(*) AS n FROM signup WHERE patrol_approved_at IS NOT NULL",
-    ).first("n"),
-    0,
-  );
+  assert.deepEqual(attempts.map(({ status }) => status).sort(), [
+    "fulfilled",
+    "rejected",
+  ]);
 });
-
-test.each(["unbooked", "booked", "started"] as const)(
-  "patrol approval supports the %s orientation state without attributing a roster entry",
-  async (state) => {
-    const { organizer, volunteer, input } = await patrolApprovalFixture();
-    if (state === "unbooked")
-      await env.DB.prepare(
-        "UPDATE signup SET status='cancelled' WHERE user_id=?",
-      )
-        .bind(volunteer.id)
-        .run();
-    if (state === "started")
-      await env.DB.prepare(
-        "UPDATE event SET starts_at=0 WHERE id='patrol-orientation'",
-      ).run();
-    await approveForPatrols(env.DB, organizer, { ...input, notify: true });
-    const saved = await env.DB.prepare(
-      "SELECT patrol_approved, approved_by, updated_at FROM volunteer_status WHERE user_id=?",
-    )
-      .bind(volunteer.id)
-      .first();
-    assert.equal(saved?.patrol_approved, 1);
-    assert.equal(saved?.approved_by, organizer.id);
-    assert.equal(
-      await env.DB.prepare(
-        "SELECT count(*) AS n FROM signup WHERE patrol_approved_at IS NOT NULL",
-      ).first("n"),
-      0,
-    );
-    assert.equal(
-      await env.DB.prepare(
-        "SELECT count(*) AS n FROM event_notification",
-      ).first("n"),
-      1,
-    );
-    await assert.rejects(
-      approveForPatrols(env.DB, organizer, input),
-      statusError(409),
-    );
-    await env.DB.prepare("UPDATE session SET expires_at=0 WHERE user_id=?")
-      .bind(organizer.id)
-      .run();
-    await assert.rejects(
-      approveForPatrols(env.DB, organizer, {
-        ...input,
-        version: Number(saved!.updated_at),
-      }),
-      statusError(409),
-    );
-  },
-);
 
 test("new volunteers see and book every patrol and roster once their application is complete, whatever it was stored as", async () => {
   const organizer = await draftActor("visibility-organizer");

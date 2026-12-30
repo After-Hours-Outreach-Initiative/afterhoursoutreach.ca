@@ -204,7 +204,7 @@ test("new volunteers can book multiple patrols through inserts, reactivation, mo
   );
 });
 
-test("patrol-approval changes do not limit new volunteer bookings", () => {
+test("new volunteer status changes do not limit new volunteer bookings", () => {
   // Leave room for an approved volunteer as well as reserved new volunteer places.
   db.exec("UPDATE event SET spots=5 WHERE id='reserving'");
   anotherPatrol();
@@ -528,13 +528,23 @@ test("new and patrol-approved volunteers can both sign up for any patrol", () =>
   signUp("approved", "reserving", "bob");
 });
 
-test("only an organizer can be recorded as the approver", () => {
+test("only an organizer, or a volunteer's own first patrol, can end their new status", () => {
   assert.throws(
     () =>
       db.exec(
         "UPDATE volunteer_status SET patrol_approved = 1, approved_by = 'bob', approved_at = 0 WHERE user_id = 'alice'",
       ),
     /approval_requires_organizer/,
+  );
+  assert.throws(
+    () =>
+      db.exec(
+        "UPDATE volunteer_status SET patrol_approved = 1 WHERE user_id = 'alice'",
+      ),
+    /approval_requires_organizer/,
+  );
+  db.exec(
+    "UPDATE volunteer_status SET patrol_approved = 1, approved_by = 'alice', approved_at = 0 WHERE user_id = 'alice'",
   );
 });
 

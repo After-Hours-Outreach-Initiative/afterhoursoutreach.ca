@@ -69,7 +69,7 @@ not connect production to the Worker, migrate databases or deploy anything.
 Search by name/email and filter awaiting approval, organizers or inactive users.
 Each account exposes reviewed controls for:
 
-- application and patrol approvals;
+- application approval and new volunteer status;
 - organizer/volunteer role changes;
 - deactivation/reactivation;
 - revoking all sign-in sessions;
@@ -78,14 +78,14 @@ Each account exposes reviewed controls for:
 New organizers need verified email and a submitted, active, approved application.
 This also allows first-organizer provisioning after those steps, without
 creating a fake app login. The last usable organizer cannot be demoted,
-deactivated or deleted. Patrol approvals reference
+deactivated or deleted. OG volunteer changes reference
 an existing active organizer, while the dashboard's local activity log records
 the administrative operation under the local OS operator. This is a privileged
 out-of-band operation, not a claim that the referenced organizer signed in.
 
 Deactivation signs the user out and cancels future registrations. Revoking
 application approval cancels future bookings for volunteers; organizer access
-retains the application's organizer exception. Revoking patrol approval
+retains the application's organizer exception. Marking someone as new again
 keeps bookings. Neither reactivation nor reapproval restores
 cancelled registrations automatically.
 

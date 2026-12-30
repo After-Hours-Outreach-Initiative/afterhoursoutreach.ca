@@ -2,25 +2,16 @@
 import type { HTMLAttributes } from "astro/types";
 
 interface Props extends HTMLAttributes<"button"> {
-  kind: "application" | "patrol";
   approved?: boolean;
 }
 
 const {
-  kind,
   approved = false,
   type = "submit",
   class: className,
   ...attributes
 } = Astro.props;
-const label =
-  kind === "application"
-    ? approved
-      ? "Revoke application approval"
-      : "Approve application"
-    : approved
-      ? "Revoke patrol approval"
-      : "Approve for patrols";
+const label = approved ? "Revoke application approval" : "Approve application";
 ---
 
 <button

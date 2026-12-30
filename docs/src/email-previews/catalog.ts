@@ -174,7 +174,7 @@ export const emailPreviews: EmailPreview[] = [
         patrolApproved: false,
       },
       {
-        name: "Patrol access already approved",
+        name: "OG volunteer",
         active: true,
         patrolApproved: true,
       },
@@ -258,26 +258,10 @@ export const emailPreviews: EmailPreview[] = [
     name: "Volunteer access changed",
     group: "Applications and access",
     trigger:
-      "An organizer changes active status or patrol approval without changing application approval.",
-    delivery: `${optionalDelivery} Approving or revoking patrol approval from a volunteer profile always sends this email; revocation includes the organizer's reason.`,
+      "An organizer deactivates or reactivates a volunteer without changing application approval.",
+    delivery: optionalDelivery,
     source: source.volunteers,
     examples: [
-      notification(
-        "Patrol access approved",
-        volunteerAccessEmail(
-          { active: true, applicationApproved: true, patrolApproved: true },
-          ["patrolApproved"],
-        ),
-      ),
-      notification(
-        "Patrol access revoked",
-        volunteerAccessEmail(
-          { active: true, applicationApproved: true, patrolApproved: false },
-          ["patrolApproved"],
-          undefined,
-          "Please come as a new volunteer again for your next patrol.",
-        ),
-      ),
       notification(
         "Account deactivated",
         volunteerAccessEmail(
@@ -287,7 +271,7 @@ export const emailPreviews: EmailPreview[] = [
       ),
       ...[true, false].map((patrolApproved) =>
         notification(
-          `Account reactivated, patrol ${patrolApproved ? "approved" : "not approved"}`,
+          `Account reactivated, ${patrolApproved ? "OG" : "new"} volunteer`,
           volunteerAccessEmail(
             { active: true, applicationApproved: true, patrolApproved },
             ["active"],
@@ -299,13 +283,6 @@ export const emailPreviews: EmailPreview[] = [
         volunteerAccessEmail(
           { active: true, applicationApproved: false, patrolApproved: false },
           ["active"],
-        ),
-      ),
-      notification(
-        "Patrol access approved while inactive",
-        volunteerAccessEmail(
-          { active: false, applicationApproved: true, patrolApproved: true },
-          ["patrolApproved"],
         ),
       ),
     ],

@@ -62,7 +62,7 @@ export async function completeLocalApplicationStep(
   if (progress.applicationApproved) return;
   const now = Date.now();
   // This deliberate development-only approval bypass changes only this account's
-  // application approval. It neither upgrades the role/patrol approval nor sends mail.
+  // application approval. It neither upgrades the role nor ends the new volunteer status, nor sends mail.
   const results = await db.batch([
     db
       .prepare(

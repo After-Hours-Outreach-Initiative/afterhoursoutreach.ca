@@ -116,7 +116,7 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
         empty,
       )
       .run();
-    // Three patrol-approved medics, three volunteers awaiting patrol approval
+    // Three medics, three new volunteers
     // (one with approved medic-team interest), then returning outreach volunteers.
     for (let index = 0; index < 100; index++) {
       const id = `avatar-attendee-${index}`;

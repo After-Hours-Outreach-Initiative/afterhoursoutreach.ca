@@ -6,6 +6,7 @@ import DialogHeader from "@/components/DialogHeader.astro";
 import EllipsisIcon from "@/components/icons/EllipsisIcon.astro";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
+import UserCheckIcon from "@/components/icons/UserCheckIcon.astro";
 import TrashIcon from "@/components/icons/TrashIcon.astro";
 import SignupMoveCalendar from "./SignupMoveCalendar.astro";
 
@@ -68,6 +69,19 @@ const actions = ["move", "remove"] as const;
       </button>
     )
   }
+  {
+    signup.userId && !signup.patrolApproved && (
+      <button
+        type="submit"
+        role="menuitem"
+        tabindex="-1"
+        form={`signup-og-${signup.id}`}
+      >
+        <UserCheckIcon class="size-5" />
+        Mark as OG volunteer
+      </button>
+    )
+  }
   <button
     type="button"
     role="menuitem"
@@ -90,6 +104,21 @@ const actions = ["move", "remove"] as const;
     Remove volunteer
   </button>
 </div>
+{
+  signup.userId && !signup.patrolApproved && (
+    <form
+      id={`signup-og-${signup.id}`}
+      data-new-volunteer
+      action="/api/v1/organizer/action"
+      method="post"
+    >
+      <input type="hidden" name="userId" value={signup.userId} />
+      <input type="hidden" name="version" value={signup.statusVersion} />
+      <input type="hidden" name="newVolunteer" value="false" />
+      <p data-form-message role="status" hidden />
+    </form>
+  )
+}
 {
   signup.userId === null && (
     <dialog

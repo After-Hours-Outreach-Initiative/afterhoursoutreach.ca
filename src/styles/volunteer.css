@@ -1867,28 +1867,6 @@ body:has(
   padding-top: 0;
   border-top: 0;
 }
-.patrol-approval {
-  min-width: 0;
-  margin-bottom: 2.5rem;
-  padding: 1rem;
-  border: 1px solid #27272a;
-  border-radius: 0.625rem;
-  background: #111318;
-}
-.patrol-approval > h2 {
-  @apply text-lg;
-}
-.patrol-approval > p {
-  margin-top: 0.5rem;
-  color: #a1a1aa;
-  font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: break-word;
-}
-.patrol-approval .account-profile-summary dl {
-  grid-template-columns: minmax(0, 1fr);
-}
-.patrol-approval-actions,
 .organizer-application-review-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1896,7 +1874,6 @@ body:has(
   gap: 0.75rem;
   margin-top: 1rem;
 }
-.patrol-approval-actions > .volunteer-form,
 .organizer-application-review-actions > .volunteer-form {
   min-width: 0;
   max-width: 100%;
@@ -1904,7 +1881,6 @@ body:has(
   padding: 0;
   border: 0;
 }
-.patrol-approval .btn,
 .organizer-application-review-details .btn {
   max-width: 100%;
   white-space: normal;
@@ -2270,13 +2246,6 @@ body:has(
   white-space: normal;
   @apply text-sm/[inherit];
   color: #a1a1aa;
-}
-.event-roster-approval {
-  margin-top: 0.75rem;
-}
-.event-roster-approval .btn {
-  max-width: 100%;
-  white-space: normal;
 }
 .event-roster-actions {
   flex-shrink: 0;

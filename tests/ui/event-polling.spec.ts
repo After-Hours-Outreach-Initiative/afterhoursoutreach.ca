@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { addCalendarDays, vancouverInput } from "../../src/data/event-time";
 import { fillDateInput } from "../helpers/date-input";
 import {
@@ -8,11 +8,19 @@ import {
   signInLocalAuthenticatorAccount,
 } from "../helpers/local-account";
 
+// Loading waiting changes ends the new status of sample volunteers whose first
+// patrol is over. Do that first, so events don't change during a polling test.
+async function finishSamplePatrols(page: Page) {
+  const response = await page.request.get("/api/v1/pending-actions");
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 test("event checks run every five seconds, retry failures, and pause without overlapping requests", async ({
   page,
   baseURL,
 }) => {
   await signInLocalAuthenticatorAccount(page.request, baseURL!);
+  await finishSamplePatrols(page);
   await page.clock.install();
   await page.clock.pauseAt(new Date());
   let checks = 0;
@@ -115,6 +123,7 @@ test("event polling pauses after five idle minutes and checks for updates on ret
   baseURL,
 }) => {
   await signInLocalAuthenticatorAccount(page.request, baseURL!);
+  await finishSamplePatrols(page);
   await page.clock.install();
   await page.clock.pauseAt(new Date());
   let checks = 0;
@@ -612,7 +621,7 @@ test("events retain recurring dates, polling, actions and past events without fi
   // into management history at its end without losing attendance actions.
   const occurrence = occurrences.first();
   const occurrenceId = (await occurrence.getAttribute("data-live-event"))!;
-  // Robin is already patrol approved, so add a volunteer who still needs it.
+  // Add a new volunteer, whose first patrol this is.
   const volunteerRequest = await playwright.request.newContext({ baseURL });
   const volunteer = await createLocalAccount(volunteerRequest, baseURL!);
   const completed = await volunteerRequest.post("/api/v1/account/naloxone", {
@@ -680,28 +689,15 @@ test("events retain recurring dates, polling, actions and past events without fi
   await expect(pastOccurrence.locator("[data-event-cancel]")).toHaveCount(0);
   // The ended date moves to history; every later date was already listed.
   await expect(cards).toHaveCount(before + added + 1);
-  const approval = page.waitForResponse((response) =>
-    response.url().endsWith("/api/v1/organizer/action"),
-  );
-  await pastOccurrence
-    .getByRole("button", { name: "Approve for patrols", exact: true })
-    .click();
-  // Approving from a roster leaves only a toast that links to the person's
-  // banner, so make the waiting change as its button would.
-  const { pendingAction } = (await (await approval).json()) as {
-    pendingAction: { id: string };
-  };
-  expect(
-    (
-      await page.request.post("/api/v1/pending-actions", {
-        headers: { origin: baseURL! },
-        data: { action: "run", id: pendingAction.id },
-      })
-    ).status(),
-  ).toBe(200);
+  // Their first patrol has ended, so they stop being new everywhere but here.
+  await expect(async () => {
+    const profile = await page.request.get(`/volunteers/${volunteer.id}`);
+    expect(await profile.text()).toContain("Mark as new volunteer");
+  }).toPass({ timeout: 25_000 });
+  await expect(pastOccurrence.locator("[data-new-volunteer]")).toHaveCount(0);
   await expect(
-    pastOccurrence.locator("[data-patrol-approval-status]"),
-  ).toContainText("Approved by");
+    pastOccurrence.locator(".event-roster-row .attendee-new-volunteer"),
+  ).toHaveCount(1);
   await expect(pastOccurrence.locator(".volunteer-roster")).toHaveAttribute(
     "open",
     "",

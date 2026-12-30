@@ -369,8 +369,8 @@ function Users({
                         </span>
                         <span>
                           {user.patrolApproved
-                            ? "Patrol approved"
-                            : "Patrol not approved"}
+                            ? "OG volunteer"
+                            : "New volunteer"}
                         </span>
                       </div>
                     </td>
@@ -408,8 +408,8 @@ function Users({
                             onClick={() => access(user, "patrolApproved")}
                           >
                             {user.patrolApproved
-                              ? "Revoke patrol approval"
-                              : "Approve for patrols"}
+                              ? "Mark as new volunteer"
+                              : "Mark as OG volunteer"}
                           </button>
                           <button
                             disabled={!canWrite}

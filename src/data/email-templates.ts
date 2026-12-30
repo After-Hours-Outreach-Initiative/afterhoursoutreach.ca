@@ -205,8 +205,7 @@ interface VolunteerAccess {
   patrolApproved: boolean;
 }
 
-export type VolunteerAccessField =
-  "active" | "applicationApproved" | "patrolApproved";
+export type VolunteerAccessField = "active" | "applicationApproved";
 
 export function volunteerAccessEmail(
   { active, applicationApproved, patrolApproved }: VolunteerAccess,
@@ -231,7 +230,7 @@ export function volunteerAccessEmail(
     ? `Your volunteer account is inactive, so you can't register for events yet. ${inactive}`
     : register;
   if (!changed.includes("applicationApproved")) {
-    if (changed.includes("active") && !active)
+    if (!active)
       return {
         ...emailContent(
           "Your volunteer account is inactive",
@@ -239,36 +238,15 @@ export function volunteerAccessEmail(
         ),
         action: "none",
       };
-    if (changed.includes("active"))
-      return applicationApproved
-        ? emailContent(
+    return applicationApproved
+      ? emailContent("Your volunteer account is active again", register)
+      : {
+          ...emailContent(
             "Your volunteer account is active again",
-            `${reason}${register}`,
-          )
-        : {
-            ...emailContent(
-              "Your volunteer account is active again",
-              "Your application is awaiting organizer approval.",
-            ),
-            action: applicationButton,
-          };
-    const subject = patrolApproved
-      ? "You're approved for patrols"
-      : "Your patrol approval was revoked";
-    if (!active)
-      return {
-        ...emailContent(
-          subject,
-          `${reason}Your volunteer account is inactive, so you can't register for events yet. ${inactive}`,
-        ),
-        action: "none",
-      };
-    return emailContent(
-      subject,
-      patrolApproved
-        ? "You're no longer counted as a new volunteer, so you can register for any upcoming patrol with open spots."
-        : `${reason}You're counted as a new volunteer again. Your registrations haven't changed, and you can still register for any upcoming patrol with open new volunteer spots.`,
-    );
+            "Your application is awaiting organizer approval.",
+          ),
+          action: applicationButton,
+        };
   }
   if (!applicationApproved)
     return {

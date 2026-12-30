@@ -21,7 +21,7 @@ export interface PendingAction {
   changes?: { label: string; from?: string; to: string }[];
   /** Which controls on a person's page made it: its banner goes in the
    * matching `data-pending-slot`. */
-  area?: "application" | "patrol" | "access";
+  area?: "application" | "access";
   verb: string;
   runAt: number;
   createdAt: number;

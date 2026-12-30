@@ -34,12 +34,6 @@ const { person } = Astro.props;
           checked={Boolean(person.applicationApproved)}
           hidden
         />
-        <input
-          type="checkbox"
-          name="patrolApproved"
-          checked={Boolean(person.patrolApproved)}
-          hidden
-        />
         <label class="volunteer-check">
           <input
             type="checkbox"
@@ -64,6 +58,32 @@ const { person } = Astro.props;
             Save active status
           </button>
         </noscript>
+      </form>
+      <form
+        class="volunteer-form"
+        data-new-volunteer
+        action="/api/v1/organizer/action"
+        method="post"
+      >
+        <input type="hidden" name="userId" value={person.id} />
+        <input type="hidden" name="version" value={person.updatedAt} />
+        <input
+          type="hidden"
+          name="newVolunteer"
+          value={String(Boolean(person.patrolApproved))}
+        />
+        <button
+          class="btn btn-outline"
+          type="submit"
+          data-loading-label="Saving…"
+          data-volunteer-control
+          disabled
+        >
+          {person.patrolApproved
+            ? "Mark as new volunteer"
+            : "Mark as OG volunteer"}
+        </button>
+        <p data-form-message role="status" hidden />
       </form>
       <form
         class="volunteer-form"

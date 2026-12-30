@@ -52,20 +52,20 @@ is both the unique identity mapping and a durable, versioned role-sync outbox.
 Eligibility triggers enqueue changes in the same transaction as website writes.
 See the [Discord operations guide](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/docs/src/content/docs/implementation/discord.md).
 A patrol signup is neither an application-completion milestone nor a
-substitute for patrol approval. Only an organizer's patrol approval turns a new
-volunteer into an Outreach Volunteer.
+substitute for application approval. A new volunteer becomes an Outreach Volunteer
+when their first patrol ends, or when an organizer marks them as an OG volunteer.
 Organizer volunteer profiles display Applicant, New volunteer, and Outreach Volunteer/Medic
 progression, with a compact application tracker and the registered patrol.
 Unapproved applications are **Application in progress** until form submission and
 Naloxone 101 confirmation are complete, then **Ready for review**. The review
 filter and its count include only ready, unrejected applications.
-**Approve for patrols** is available after application approval, without requiring
-a patrol booking. When the same action
-is used from a past patrol roster with an explicit event, it also records that
-entry's approver and approval time on `signup` in the version-guarded transaction.
-The roster's **Approved by** line uses only this attribution. Existing account-wide
-approvals do not imply approval from a particular entry. Both paths retain audit records
-and optional access emails, and do not alter the volunteer's active/inactive status.
+`volunteer_status.patrol_approved` stores "no longer new". `finishFirstPatrols` runs
+from the minute cron and organizers' waiting-changes poll: once an application-approved
+volunteer's first uncancelled patrol ends, it sets the flag with the volunteer as
+`approved_by` and marks that signup's `patrol_approved_at`, so the patrol's roster keeps
+showing them as new. Removing them from that patrol makes them new again. Organizers
+can set the flag either way (`setNewVolunteer`); after marking someone as new, only
+patrols ending later count. Neither path sends email or changes active status.
 
 `profile.preferred_name` historically stored a combined full-or-preferred-name
 answer. The name-component migration adds nullable `first_name`, `middle_names`,
@@ -112,13 +112,11 @@ two), and `maxNewVolunteers` (new volunteer cap, default four).
 These are reservations, not minimum attendance requirements. Limits are whole
 numbers from 0–100; zero removes that reservation or disallows new volunteers.
 The new volunteer maximum cannot be below its reserved places.
-A medic must have `medic` in `profile.teams`, both authoritative organizer
-approvals (`registration_approved` and `patrol_approved`). No extra certification gate is imposed.
+A medic must have `medic` in `profile.teams`, both
+`registration_approved` and `patrol_approved`. No extra certification gate is imposed.
 
-Anyone without manual patrol approval,
-including someone registered for a past patrol or with medic team interest,
-counts only as a new volunteer. Patrol-approved volunteers are outreach volunteers
-or approved medics. Each person occupies one place.
+Anyone without `patrol_approved`, including someone with medic team interest,
+counts only as a new volunteer. Everyone else is an outreach volunteer or medic. Each person occupies one place.
 The same categories drive event counts, public/organizer rosters, volunteer-list
 avatars, profile progression, capacity reservations, and Discord Medic eligibility.
 
@@ -157,10 +155,9 @@ silently cancel spots. All existing access, visibility, session and
 application-readiness checks still apply.
 
 `listEvents` includes `newVolunteerConfirmed`
-(confirmed volunteers awaiting patrol approval), `medicConfirmed` (manually approved
-medics), `medicEligible` (the viewer's medic eligibility), and category-aware
+(confirmed new volunteers), `medicConfirmed` (medics who are no longer new), `medicEligible` (the viewer's medic eligibility), and category-aware
 `availableSpots`.
-`signupBlockReason` accepts the manual approval and category counts and explains full categories or
+`signupBlockReason` accepts the new volunteer status and category counts and explains full categories or
 reserved places. Availability is capacity-only; the eligibility/booking-limit
 reason must still be checked. Both counts and viewer status participate in the
 existing view-version polling. `listPublicRosters` separately authorizes approved
@@ -196,10 +193,7 @@ bookings. Rebooking, reactivation, and organizer moves follow the same rule.
 Each event still enforces its capacity, reserved places, new-volunteer maximum,
 and one confirmed registration per account. Recurring signup windows also apply.
 
-Account age and past registrations do not determine who is new. Only
-explicit manual patrol approval changes that status. Revoking it makes someone new
-again and keeps their bookings. Approving from a patrol roster records the approver on
-that signup. Existing bookings and cancellation history are preserved.
+Marking someone as new again keeps their bookings. Existing bookings and cancellation history are preserved.
 
 `0034_remove_orientation_completion.sql` drops the `orientation_completion` table,
 which duplicated patrol approval. Its legacy `orientation_completed` audit rows

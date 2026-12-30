@@ -34,7 +34,6 @@ let values: ApplicationAnswers | null = null;
 let submission: Awaited<ReturnType<typeof loadSubmittedApplication>> = null;
 let applicationProgress: Awaited<ReturnType<typeof loadApplicationProgress>>;
 let accountCreatedAt: Date | null = null;
-let patrolApprovedAt: Date | null = null;
 const accountDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Vancouver",
   dateStyle: "long",
@@ -80,7 +79,6 @@ try {
     where: eq(volunteerStatus.user_id, current.user.id),
   });
   active = status?.active ?? false;
-  patrolApprovedAt = status?.patrol_approved ? status.approved_at : null;
 } catch {
   return new Response("Your account is temporarily unavailable.", {
     status: 503,
@@ -173,18 +171,6 @@ const contents = [
                   </time>
                 ) : (
                   "Unavailable"
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Approved to patrol</dt>
-              <dd>
-                {patrolApprovedAt ? (
-                  <time datetime={patrolApprovedAt.toISOString()}>
-                    {accountDate.format(patrolApprovedAt)}
-                  </time>
-                ) : (
-                  "Not yet approved"
                 )}
               </dd>
             </div>

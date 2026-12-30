@@ -379,7 +379,10 @@ export class Application {
             "The user must submit their application before approval.",
           );
         if (!enabled && field === "active") protectsOrganizer();
-        plan.title = `${enabled ? "Enable" : "Disable"} ${field === "active" ? "account access" : field === "applicationApproved" ? "application approval" : "patrol approval"}`;
+        plan.title =
+          field === "patrolApproved"
+            ? `Mark as ${enabled ? "OG" : "new"} volunteer`
+            : `${enabled ? "Enable" : "Disable"} ${field === "active" ? "account access" : "application approval"}`;
         let approver: string | null = null;
         if (field === "patrolApproved" && enabled) {
           approver = String(
@@ -389,14 +392,14 @@ export class Application {
           );
           if (!approver)
             plan.blocked.push(
-              "Create an active organizer before granting patrol approval.",
+              "Create an active organizer before marking an OG volunteer.",
             );
           else
             plan.statements.push(
               assertion(`EXISTS(${usableOrganizer} AND u.id=?)`, [approver]),
             );
           plan.details.push(
-            "Patrol approval will reference an existing active organizer; the local dashboard activity log identifies this administrative operation.",
+            "The change will reference an existing active organizer; the local dashboard activity log identifies this administrative operation.",
           );
         }
         plan.statements.push({
@@ -410,13 +413,7 @@ export class Application {
               : `UPDATE volunteer_status SET ${fields[field]}=?,updated_at=max(updated_at+1,?) WHERE user_id=?`,
           params:
             field === "patrolApproved"
-              ? [
-                  Number(enabled),
-                  enabled ? approver : null,
-                  enabled ? now : null,
-                  now,
-                  user.id,
-                ]
+              ? [Number(enabled), enabled ? approver : null, now, now, user.id]
               : [Number(enabled), now, user.id],
         });
         if (!enabled) {

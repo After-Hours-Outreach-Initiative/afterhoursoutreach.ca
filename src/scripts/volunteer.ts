@@ -541,8 +541,8 @@ onPageLoad((page) => {
         ? "[data-decision-open]"
         : element.hasAttribute("data-submit-on-change")
           ? '[data-organizer-status][data-submit-on-change] input[name="active"]'
-          : element.dataset.accessKind === "patrol"
-            ? "[data-patrol-approval] [data-decision-open]"
+          : element.matches("[data-new-volunteer]")
+            ? '[data-new-volunteer] button[type="submit"]'
             : `[data-organizer-status][data-access-kind="${element.dataset.accessKind}"] button[type="submit"]`;
     if (profile.isConnected) {
       disposeVolunteerProfileContents(profile);
@@ -1135,25 +1135,17 @@ onPageLoad((page) => {
   form(
     "[data-organizer-status]",
     "/api/v1/organizer/action",
-    (v) =>
-      v.has("approvePatrols")
-        ? {
-            action: "approve-patrols",
-            userId: str(v, "userId"),
-            version: Number(v.get("version")),
-          }
-        : {
-            action: "status",
-            userId: str(v, "userId"),
-            version: Number(v.get("version")),
-            active: v.has("active"),
-            applicationApproved: v.has("applicationApproved"),
-            patrolApproved: v.has("patrolApproved"),
-            ...(v.has("approvalMessage")
-              ? { approvalMessage: str(v, "approvalMessage") }
-              : {}),
-            ...(v.has("reason") ? { reason: str(v, "reason") } : {}),
-          },
+    (v) => ({
+      action: "status",
+      userId: str(v, "userId"),
+      version: Number(v.get("version")),
+      active: v.has("active"),
+      applicationApproved: v.has("applicationApproved"),
+      ...(v.has("approvalMessage")
+        ? { approvalMessage: str(v, "approvalMessage") }
+        : {}),
+      ...(v.has("reason") ? { reason: str(v, "reason") } : {}),
+    }),
     refreshVolunteer,
   );
 
@@ -1180,12 +1172,20 @@ onPageLoad((page) => {
     refreshVolunteer,
   );
 
-  form("[data-organizer-patrol-approval]", "/api/v1/organizer/action", (v) => ({
-    action: "approve-patrols",
-    userId: str(v, "userId"),
-    eventId: str(v, "eventId"),
-    version: Number(v.get("version")),
-  }));
+  form(
+    "[data-new-volunteer]",
+    "/api/v1/organizer/action",
+    (v) => ({
+      action: "new-volunteer",
+      userId: str(v, "userId"),
+      version: Number(v.get("version")),
+      newVolunteer: v.get("newVolunteer") === "true",
+    }),
+    (element) =>
+      element.closest("[data-volunteer-profile]")
+        ? refreshVolunteer(element)
+        : refreshEvents(element),
+  );
 
   page.onDocument("change", (event) => {
     if (!(event.target instanceof Element)) return;

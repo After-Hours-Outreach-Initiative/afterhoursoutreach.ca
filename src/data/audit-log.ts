@@ -304,7 +304,7 @@ const fieldLabels: Record<string, string> = {
   cancelledAt: "Cancellation",
   applicationApproved: "Application approval",
   registrationApproved: "Application approval",
-  patrolApproved: "Patrol approval",
+  patrolApproved: "New volunteer status",
   naloxoneCompletedAt: "Naloxone course completion",
   active: "Account active",
   role: "Account role",

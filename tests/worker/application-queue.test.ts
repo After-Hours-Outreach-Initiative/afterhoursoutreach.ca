@@ -554,7 +554,6 @@ test("organizers review pending and approved applications with persistent list c
     await expect(answer("Code of Conduct accepted")).toHaveText(
       formatApplicationSubmittedTime(submittedAt),
     );
-    await expect(page.locator("[data-patrol-approval]")).toHaveCount(0);
     // Profile editing and patrol controls belong to the volunteer profile.
     await page.goto(`${origin}${profileHref}`);
     await expect(page.locator("[data-volunteer-profile-dialog]")).toHaveCount(
@@ -572,12 +571,7 @@ test("organizers review pending and approved applications with persistent list c
       exact: true,
     });
     await expect(page.getByRole("tab")).toHaveCount(0);
-    const patrolApproval = page.getByRole("region", {
-      name: "Patrol Approval",
-      exact: true,
-    });
-    await expect(patrolApproval).toBeVisible();
-    await expect(patrolApproval.getByRole("list")).toHaveCount(0);
+    const newVolunteer = page.locator("[data-new-volunteer] button");
     const applicationProgress = application.locator(
       "[data-application-progress-mini]",
     );
@@ -590,7 +584,7 @@ test("organizers review pending and approved applications with persistent list c
     await expect(
       applicationProgress.locator('[data-application-mini-step="naloxone"]'),
     ).toHaveAttribute("data-state", "complete");
-    await expect(patrolApproval.getByRole("button")).toHaveCount(0);
+    await expect(newVolunteer).toHaveCount(0);
     await expect(profile).toHaveCount(0);
     const applicationForm = applicationProgress.locator(
       '[data-application-mini-step="form"] details',
@@ -744,18 +738,11 @@ test("organizers review pending and approved applications with persistent list c
     await page.goto(`${origin}${profileHref}`);
     await expect(application).toBeVisible();
     await expect(profile).toBeVisible();
-    await expect(patrolApproval.locator("[data-patrol-status]")).toHaveText(
-      "Awaiting patrol approval",
-    );
+    await expect(newVolunteer).toHaveText("Mark as OG volunteer");
     await expect(
       applicationProgress.locator('[data-state="complete"]'),
     ).toHaveCount(3);
-    await expect(
-      patrolApproval.getByRole("button", {
-        name: "Approve for patrols",
-        exact: true,
-      }),
-    ).toBeEnabled();
+    await expect(newVolunteer).toBeEnabled();
     await expect(profile.getByRole("heading").first()).toHaveText("Profile");
     await expect(
       applicationProgress.locator('[data-application-mini-step="review"]'),
@@ -764,60 +751,12 @@ test("organizers review pending and approved applications with persistent list c
     await expect(
       application.getByText("PRIVATE QUEUE ANSWER", { exact: true }),
     ).toHaveCount(0);
-    // An organizer can approve patrols before anything is booked.
-    const approvePatrols = patrolApproval.getByRole("button", {
-      name: "Approve for patrols",
-      exact: true,
-    });
-    await approvePatrols.click();
-    await page
-      .getByRole("button", { name: "Approve and send email", exact: true })
-      .click();
-    await closeEmailFeedback("Approve");
-    await expect(patrolApproval.locator("[data-patrol-status]")).toHaveCount(0);
-    await expect(
-      patrolApproval.locator("[data-patrol-access-change]"),
-    ).toContainText("Approved by");
-    await expect(
-      patrolApproval.locator("[data-patrol-access-change] dd").first(),
-    ).toHaveText("organizer");
-    await expect(
-      patrolApproval.locator("[data-volunteer-profile-link]"),
-    ).toHaveAttribute("href", "/volunteers/organizer");
-    await patrolApproval
-      .getByRole("button", { name: "Revoke patrol approval", exact: true })
-      .click();
-    await page
-      .getByLabel("Reason for revoking patrol approval")
-      .fill("Needs another patrol with an organizer.");
-    await page
-      .getByRole("button", { name: "Revoke and send email", exact: true })
-      .click();
-    await closeEmailFeedback("Revoke");
-    await expect(approvePatrols).toBeEnabled();
-    await expect(
-      patrolApproval.locator("[data-patrol-access-change]"),
-    ).toContainText("Revoked by");
-    await DB.batch([
-      DB.prepare(
-        `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-        VALUES ('queue-patrol','patrol',?,'Queue patrol',8,'organizer',0,0)`,
-      ).bind(Date.now() + 86_400_000),
-      DB.prepare(
-        "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES ('queue-signup','queue-patrol','applicant-50',0,0)",
-      ),
-    ]);
-    await page.reload();
-    await expect(patrolApproval).toContainText("Queue patrol");
-    await expect(
-      patrolApproval.getByRole("button", {
-        name: "Approve for patrols",
-        exact: true,
-      }),
-    ).toBeEnabled();
-    await DB.prepare(
-      "UPDATE event SET starts_at=0 WHERE id='queue-patrol'",
-    ).run();
+    // An organizer can change it either way, before anything is booked.
+    await newVolunteer.click();
+    await expect(newVolunteer).toHaveText("Mark as new volunteer");
+    await expect(newVolunteer).toBeFocused();
+    await newVolunteer.click();
+    await expect(newVolunteer).toHaveText("Mark as OG volunteer");
     await DB.prepare(
       `UPDATE profile SET teams='["medic"]' WHERE user_id='applicant-50'`,
     ).run();
@@ -834,40 +773,14 @@ test("organizers review pending and approved applications with persistent list c
     await expect(
       summary.getByText("Other training and experience", { exact: true }),
     ).toHaveCount(1);
-    await expect(
-      patrolApproval.locator("[data-registered-patrol]"),
-    ).toContainText("Queue patrol");
-    await expect(approvePatrols).toBeEnabled();
-    await expect(patrolApproval.getByRole("button")).toHaveCount(1);
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
     }
-    await approvePatrols.click();
-    await patrolApproval
-      .getByRole("button", { name: "Cancel", exact: true })
-      .click();
-    await expect(approvePatrols).toBeFocused();
-    await approvePatrols.click();
-    await page
-      .getByRole("button", { name: "Approve and send email", exact: true })
-      .click();
-    await closeEmailFeedback("Approve");
-    await expect(patrolApproval.locator("[data-patrol-status]")).toHaveCount(0);
-    await expect(
-      patrolApproval.locator("[data-patrol-access-change]"),
-    ).toContainText("Approved by");
-    await expect(
-      patrolApproval.locator("[data-patrol-access-change] time"),
-    ).toHaveAttribute("datetime", /T.*Z$/);
-    await expect(
-      page.locator('.volunteer-profile-controls [data-access-kind="patrol"]'),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Revoke patrol approval", exact: true }),
-    ).toBeFocused();
+    await newVolunteer.click();
+    await expect(newVolunteer).toHaveText("Mark as new volunteer");
     const recorded = await DB.prepare(
       "SELECT patrol_approved, approved_by, approved_at FROM volunteer_status WHERE user_id='applicant-50'",
     ).first();
@@ -879,10 +792,6 @@ test("organizers review pending and approved applications with persistent list c
       await approvedDirectory.text(),
       /data-volunteer-profile-link[^>]*><span>applicant-50 d\.</,
     );
-    // Approval replaces the registered patrol in the summary.
-    await expect(
-      patrolApproval.locator("[data-registered-patrol]"),
-    ).toHaveCount(0);
     assert.deepEqual(
       (
         await DB.prepare(
@@ -893,13 +802,7 @@ test("organizers review pending and approved applications with persistent list c
           subject.replace(/^Volunteer application from .+ approved$/, "notice"),
         )
         .sort(),
-      [
-        "You're approved for patrols",
-        "You're approved for patrols",
-        "Your patrol approval was revoked",
-        "Your volunteer application is approved",
-        "notice",
-      ],
+      ["Your volunteer application is approved", "notice"],
     );
     await page.getByRole("link", { name: "Back to applications" }).click();
     await expect(count).toHaveText("52");

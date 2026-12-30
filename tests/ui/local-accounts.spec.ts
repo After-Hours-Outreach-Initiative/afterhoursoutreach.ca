@@ -308,7 +308,7 @@ test("DEV panel seeds presets in place without changing the current account or d
   ).toHaveAttribute("title", /Medic eligible/);
   await expect(
     volunteers.locator('[data-switch-user="new-state:patrol"]'),
-  ).toHaveAttribute("title", /Patrol approved/);
+  ).toHaveAttribute("title", /OG volunteer/);
   const newVolunteers = profiles.locator(
     '[data-account-category="new-volunteers"]',
   );
@@ -341,7 +341,7 @@ test("DEV panel seeds presets in place without changing the current account or d
   expect(organizer.user.twoFactorEnabled).toBe(true);
   await expect(
     profiles.locator('[data-switch-user="local-account-v2-user-organizer"]'),
-  ).toContainText("Patrol approved");
+  ).toContainText("OG volunteer");
   // A fresh session must resolve full application completion and real medic
   // eligibility through the normal portal, not just the development listing.
   for (const [key, patrolsShown] of [

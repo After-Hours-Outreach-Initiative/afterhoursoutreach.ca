@@ -46,7 +46,7 @@ BEGIN
     >= (SELECT spots FROM event WHERE id = NEW.event_id)
     AND NOT (NEW.added_by IS NOT NULL AND (NEW.over_limits = 1
       OR EXISTS (SELECT 1 FROM event WHERE id = NEW.event_id AND starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER))));
-  -- Volunteers awaiting patrol approval are new, regardless of attendance or team.
+  -- Volunteers are new until their first patrol ends or an organizer decides.
   SELECT RAISE(ABORT, 'new_volunteer_places_full')
   WHERE (CASE WHEN NEW.user_id IS NULL THEN NEW.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = NEW.user_id AND v.patrol_approved = 1) END)
     AND (SELECT count(*) FROM signup s WHERE s.event_id = NEW.event_id AND s.status = 'confirmed'
@@ -319,18 +319,32 @@ BEGIN
     + NEW.min_new_volunteer_spots;
 END;
 --> statement-breakpoint
+-- Volunteers stop being new when their first patrol ends, recorded as their own
+-- approval, or when an organizer decides.
 CREATE TRIGGER approval_organizer_insert
 BEFORE INSERT ON volunteer_status WHEN NEW.patrol_approved = 1
 BEGIN
   SELECT RAISE(ABORT, 'approval_requires_organizer')
-  WHERE NOT EXISTS (SELECT 1 FROM user WHERE id = NEW.approved_by AND role = 'organizer');
+  WHERE NEW.approved_by IS NOT NEW.user_id
+    AND NOT EXISTS (SELECT 1 FROM user WHERE id = NEW.approved_by AND role = 'organizer');
 END;
 --> statement-breakpoint
 CREATE TRIGGER approval_organizer_update
 BEFORE UPDATE OF patrol_approved, approved_by ON volunteer_status WHEN NEW.patrol_approved = 1
 BEGIN
   SELECT RAISE(ABORT, 'approval_requires_organizer')
-  WHERE NOT EXISTS (SELECT 1 FROM user WHERE id = NEW.approved_by AND role = 'organizer');
+  WHERE NEW.approved_by IS NOT NEW.user_id
+    AND NOT EXISTS (SELECT 1 FROM user WHERE id = NEW.approved_by AND role = 'organizer');
+END;
+--> statement-breakpoint
+
+-- Someone removed from their first patrol did not finish it, so they are new again.
+CREATE TRIGGER first_patrol_removed AFTER UPDATE OF status ON signup
+WHEN OLD.status = 'confirmed' AND NEW.status != 'confirmed' AND OLD.patrol_approved_at IS NOT NULL
+BEGIN
+  UPDATE signup SET patrol_approved_by = NULL, patrol_approved_at = NULL WHERE id = NEW.id;
+  UPDATE volunteer_status SET patrol_approved = 0, approved_by = NULL, approved_at = NULL, updated_at = updated_at + 1
+    WHERE user_id = OLD.user_id AND patrol_approved = 1 AND approved_by = user_id;
 END;
 --> statement-breakpoint
 
