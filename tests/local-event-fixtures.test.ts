@@ -532,13 +532,13 @@ test("reseeding upgrades only untouched old manual fixtures without replacing th
 
 function previousOrganizerPreset(db: DatabaseSync, now: number) {
   db.exec(localAccountFixtures(now).join(";\n"));
-  // Recreate the exact previous seed version, before Organizer had patrol approval.
+  // Recreate the exact previous seed version, when Organizer was still new.
   db.exec(`UPDATE volunteer_status SET patrol_approved=0, approved_by=NULL, approved_at=NULL
     WHERE user_id='local-account-v2-user-organizer';
     UPDATE audit_log SET changed_fields='["applicationApproved"]' WHERE id='local-account-v2-approval-organizer'`);
 }
 
-test("reseeding grants untouched existing Organizer presets patrol approval once and preserves their profile and authenticator", () => {
+test("reseeding makes untouched existing Organizer presets regular volunteers once and preserves their profile and authenticator", () => {
   const db = database();
   try {
     const now = Date.now();

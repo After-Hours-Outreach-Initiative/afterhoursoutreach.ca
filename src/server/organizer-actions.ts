@@ -4,12 +4,11 @@ import type { Actor } from "./db/access";
 import {
   setVolunteerStatus,
   setRole,
-  approveForPatrols,
-  patrolApprovalSchema,
   statusSchema,
   rejectionSchema,
   rejectApplication,
 } from "./db/volunteers";
+import { ogVolunteerSchema, setOgVolunteer } from "./db/new-volunteers";
 import { submissionNotificationMode } from "./db/submission-notifications";
 import { RequestError } from "./http";
 
@@ -17,7 +16,7 @@ const id = z.string().min(1).max(200);
 export const organizerActionSchema = z.discriminatedUnion("action", [
   statusSchema.extend({ action: z.literal("status") }),
   rejectionSchema.extend({ action: z.literal("reject-application") }),
-  patrolApprovalSchema.extend({ action: z.literal("approve-patrols") }),
+  ogVolunteerSchema.extend({ action: z.literal("og-volunteer") }),
   z.strictObject({
     action: z.literal("role"),
     userId: id,
@@ -64,19 +63,17 @@ export async function runOrganizerAction(
         applicationApproved: input.applicationApproved,
         registrationApproved: input.registrationApproved,
         approvalMessage: input.approvalMessage,
-        patrolApproved: input.patrolApproved,
         notify: input.notify,
         reason: input.reason,
       },
       // Branch previews never email the organization inbox.
       submissionNotificationMode(bindings) !== "preview",
     );
-  if (input.action === "approve-patrols")
-    return approveForPatrols(db, actor, {
+  if (input.action === "og-volunteer")
+    return setOgVolunteer(db, actor, {
       userId: input.userId,
       version: input.version,
-      eventId: input.eventId,
-      notify: input.notify,
+      og: input.og,
     });
   if (input.action === "reject-application")
     return rejectApplication(db, actor, {

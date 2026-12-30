@@ -1,51 +1,8 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const unexpectedRequests = new WeakMap<Page, string[]>();
 const currentProfileState =
-  '[data-patrol-status], [data-decision="revoke-patrol"] [data-decision-open], [data-application-mini-step][aria-current="step"] .application-progress-mini-title';
-type Frame = ReturnType<Page["frameLocator"]>;
-
-// Patrol decisions confirm in place and always email the volunteer.
-async function approvePatrols(preview: Frame) {
-  await preview
-    .getByRole("button", { name: "Approve for patrols", exact: true })
-    .click();
-  await preview
-    .getByRole("button", { name: "Approve and send email", exact: true })
-    .click();
-}
-async function revokePatrols(preview: Frame) {
-  const trigger = preview.getByRole("button", {
-    name: "Revoke patrol approval",
-    exact: true,
-  });
-  // A failed save leaves the confirmation open with its reason.
-  if (await trigger.isVisible()) await trigger.click();
-  await preview
-    .getByRole("textbox", { name: "Reason for revoking patrol approval" })
-    .fill("Needs another patrol with an organizer.");
-  await preview
-    .getByRole("button", { name: "Revoke and send email", exact: true })
-    .click();
-}
-
-async function expectOrganizerField(field: Locator, label: string) {
-  const term = field.locator("dt");
-  const value = field.locator("dd");
-  await expect(term).toHaveText(label);
-  await expect(term).toHaveCSS("color", "rgb(161, 161, 170)");
-  await expect(value).toHaveText("Morgan C.");
-  await expect(value.locator("[data-volunteer-profile-link]")).toHaveAttribute(
-    "href",
-    "/volunteers/ui-fictional-organizer",
-  );
-  await expect(value).toHaveCSS("color", "rgb(244, 244, 245)");
-  const labelBounds = (await term.boundingBox())!;
-  const valueBounds = (await value.boundingBox())!;
-  expect(valueBounds.y).toBeGreaterThanOrEqual(
-    labelBounds.y + labelBounds.height,
-  );
-}
+  '[data-og-volunteer] button, [data-application-mini-step][aria-current="step"] .application-progress-mini-title';
 // Keep the preview visible while exercising its notification dialogs.
 async function showPreview(page: Page) {
   await page
@@ -92,18 +49,18 @@ test("organizer profile catalogue exposes every real profile state without accou
     "ready-for-review": "Application review",
     rejected: "Application review",
     "medic-applicant": "Application review",
-    accepted: "Awaiting patrol approval",
-    "patrol-booked": "Awaiting patrol approval",
-    "patrol-attended": "Awaiting patrol approval",
-    "medic-new-volunteer": "Awaiting patrol approval",
-    "outreach-volunteer": "Revoke patrol approval",
-    medic: "Revoke patrol approval",
-    inactive: "Revoke patrol approval",
-    organizer: "Revoke patrol approval",
-    "historic-approval": "Awaiting patrol approval",
-    "legacy-application": "Revoke patrol approval",
-    "profile-updated": "Revoke patrol approval",
-    "legacy-patrol": "Revoke patrol approval",
+    accepted: "Mark as OG volunteer",
+    "patrol-booked": "Mark as OG volunteer",
+    "patrol-attended": "Mark as OG volunteer",
+    "medic-new-volunteer": "Mark as OG volunteer",
+    "outreach-volunteer": "",
+    medic: "",
+    inactive: "",
+    organizer: "",
+    "historic-approval": "Mark as OG volunteer",
+    "legacy-application": "",
+    "profile-updated": "",
+    "legacy-patrol": "Unmark as OG volunteer",
   };
   await expect(page.locator("[data-ui-profile-scenario]")).toHaveCount(16);
   for (const [id, step] of Object.entries(states)) {
@@ -111,34 +68,13 @@ test("organizer profile catalogue exposes every real profile state without accou
     await expect(
       preview.locator("[data-ui-organizer-preview]"),
     ).toHaveAttribute("data-ui-scenario", id);
-    await expect(preview.locator(currentProfileState)).toHaveText(step);
+    // Someone past their first patrol has no new or OG status to change.
+    await expect(preview.locator(currentProfileState)).toHaveText(
+      step ? [step] : [],
+    );
     await expect(
       preview.locator("[data-volunteer-profile-overview] h2"),
     ).toHaveText("Alex Jordan Rivera");
-    const patrolApproval = preview.getByRole("region", {
-      name: "Patrol Approval",
-      exact: true,
-    });
-    await expect(patrolApproval).toBeVisible();
-    await expect(patrolApproval.getByRole("list")).toHaveCount(0);
-    await expect(patrolApproval.getByRole("button")).toHaveCount(
-      ["Awaiting patrol approval", "Revoke patrol approval"].includes(step)
-        ? 1
-        : 0,
-    );
-    await expect(
-      preview.locator(
-        '.volunteer-profile-controls [data-access-kind="patrol"]',
-      ),
-    ).toHaveCount(0);
-    if (step === "Revoke patrol approval") {
-      await expect(patrolApproval.locator("[data-patrol-status]")).toHaveCount(
-        0,
-      );
-      await expect(
-        patrolApproval.getByText("Patrol access approved", { exact: true }),
-      ).toHaveCount(0);
-    }
     await expect(
       preview.locator(
         '[data-volunteer-profile-panel="application"] .application-progress-mini-title',
@@ -186,7 +122,7 @@ test("organizer profile catalogue exposes every real profile state without accou
     page.getByRole("combobox", { name: "Viewport width" }),
   ).toHaveValue("375");
   await expect(preview.locator(currentProfileState)).toHaveText(
-    "Revoke patrol approval",
+    "Unmark as OG volunteer",
   );
 });
 
@@ -362,27 +298,17 @@ test("failed state changes retain the existing preview and can be retried", asyn
   await expect(root).toHaveAttribute("data-ui-scenario", "medic");
 });
 
-test("real organizer controls simulate confirmation, cancellation, success, errors and pending saves", async ({
+test("real organizer controls simulate success, errors and pending saves", async ({
   page,
 }) => {
   await page.goto("/dev/ui/organizer-profile?scenario=accepted&latency=0");
   const preview = page.frameLocator("[data-ui-profile-frame]");
-  const approval = preview.getByRole("button", {
-    name: "Approve for patrols",
-    exact: true,
-  });
-  await expect(approval).toBeEnabled();
+  const button = preview.locator("[data-og-volunteer] button");
+  await expect(button).toBeEnabled();
   await showPreview(page);
-  await approval.click();
-  await preview.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(approval).toBeFocused();
-  await expect(preview.locator(currentProfileState)).toHaveText(
-    "Awaiting patrol approval",
-  );
-  await approvePatrols(preview);
-  await expect(preview.locator(currentProfileState)).toHaveText(
-    "Revoke patrol approval",
-  );
+  await expect(button).toHaveText("Mark as OG volunteer");
+  await button.click();
+  await expect(button).toHaveText("Unmark as OG volunteer");
   for (const [outcome, error] of [
     ["failure", "The change could not be saved."],
     ["conflict", "This volunteer's status changed."],
@@ -391,64 +317,51 @@ test("real organizer controls simulate confirmation, cancellation, success, erro
       .getByRole("combobox", { name: "Action result" })
       .selectOption(outcome);
     await showPreview(page);
-    await revokePatrols(preview);
+    await button.click();
     await expect(preview.getByRole("alert")).toContainText(error);
-    await expect(preview.locator(currentProfileState)).toHaveText(
-      "Revoke patrol approval",
-    );
+    await expect(button).toHaveText("Unmark as OG volunteer");
   }
   await page
     .getByRole("combobox", { name: "Action result" })
     .selectOption("pending");
   await showPreview(page);
-  await revokePatrols(preview);
-  await expect(
-    preview.locator('[data-organizer-status][data-access-kind="patrol"]'),
-  ).toHaveAttribute("aria-busy", "true");
+  await button.click();
+  await expect(preview.locator("[data-og-volunteer]")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
   await expect(page.locator("[data-ui-profile-status]")).toContainText(
     "saving",
   );
   await page
     .getByRole("button", { name: "Reset preview", exact: true })
     .click();
-  await expect(approval).toBeEnabled();
-  await expect(preview.locator(currentProfileState)).toHaveText(
-    "Awaiting patrol approval",
-  );
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveText("Mark as OG volunteer");
 });
 
-test("patrol approval email failures update only fictional state", async ({
-  page,
-}) => {
+test("access email failures update only fictional state", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(
     "/dev/ui/organizer-profile?scenario=accepted&latency=0&outcome=email-failure&viewport=375",
   );
   const preview = page.frameLocator("[data-ui-profile-frame]");
   await showPreview(page);
-  await approvePatrols(preview);
-  await expect(
-    preview.getByRole("dialog", {
-      name: "Volunteer access saved",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    preview.getByRole("dialog", {
-      name: "Volunteer access saved",
-      exact: true,
-    }),
-  ).toContainText("change is saved");
-  await preview
-    .getByRole("dialog", { name: "Volunteer access saved", exact: true })
-    .getByRole("button", { name: "Close" })
-    .click();
-  await expect(preview.locator(currentProfileState)).toHaveText(
-    "Revoke patrol approval",
-  );
+  const active = preview.getByRole("checkbox", {
+    name: "Active volunteer",
+    exact: true,
+  });
+  await active.uncheck();
+  const saved = preview.getByRole("dialog", {
+    name: "Volunteer access saved",
+    exact: true,
+  });
+  await expect(saved).toContainText("change is saved");
+  await saved.getByRole("button", { name: "Close" }).click();
+  await expect(active).not.toBeChecked();
 });
 
-test("active status, account roles and patrol access can be changed through the real controls", async ({
+test("active status, and account roles can be changed through the real controls", async ({
   page,
 }) => {
   await page.goto(
@@ -468,9 +381,6 @@ test("active status, account roles and patrol access can be changed through the 
   await expect(
     preview.getByRole("checkbox", { name: "Active volunteer", exact: true }),
   ).not.toBeChecked();
-  await expect(
-    preview.getByText("Volunteer account inactive", { exact: true }),
-  ).toBeVisible();
   await preview
     .getByRole("combobox", { name: "Account role", exact: true })
     .selectOption("organizer");
@@ -478,39 +388,7 @@ test("active status, account roles and patrol access can be changed through the 
   await expect(page.locator("[data-ui-profile-state]")).toContainText(
     '"role": "organizer"',
   );
-  await revokePatrols(preview);
-  await expect(page.locator("[data-ui-profile-status]")).toContainText(
-    "Simulation: saved",
-  );
-  await expect(preview.locator(currentProfileState)).toHaveText(
-    "Awaiting patrol approval",
-  );
-  const patrolChange = preview.locator("[data-patrol-access-change]");
-  await expectOrganizerField(
-    patrolChange.locator("dl > div").first(),
-    "Revoked by",
-  );
-  await expect(patrolChange.locator("dt").last()).toHaveText("Revoked on");
-  await expect(patrolChange.locator("dd").last()).toHaveCSS(
-    "color",
-    "rgb(244, 244, 245)",
-  );
-  await expect(patrolChange.locator("time")).toHaveAttribute(
-    "datetime",
-    /T.*Z$/,
-  );
-  await approvePatrols(preview);
-  await expect(page.locator("[data-ui-profile-status]")).toContainText(
-    "Simulation: saved",
-  );
-  await expect(preview.locator(currentProfileState)).toHaveText(
-    "Revoke patrol approval",
-  );
-  await expectOrganizerField(
-    patrolChange.locator("dl > div").first(),
-    "Approved by",
-  );
-  await expect(patrolChange.locator("dt").last()).toHaveText("Approved on");
+  await expect(preview.locator("[data-og-volunteer]")).toHaveCount(0);
 });
 
 test("profile previews stay on the page at every viewport, including old dialog bookmarks", async ({
@@ -537,24 +415,6 @@ test("profile previews stay on the page at every viewport, including old dialog 
     await expect(
       preview.getByRole("dialog", { name: "Volunteer profile", exact: true }),
     ).toHaveCount(0);
-    const approvalFields = preview.locator(
-      "[data-patrol-access-change] dl > div",
-    );
-    await expect
-      .poll(() =>
-        approvalFields.evaluateAll((fields) => {
-          const [organizer, date] = fields.map((field) =>
-            field.getBoundingClientRect(),
-          );
-          return Boolean(
-            organizer?.height &&
-            date?.height &&
-            date.top >= organizer.bottom &&
-            date.left === organizer.left,
-          );
-        }),
-      )
-      .toBe(true);
     expect(
       await preview
         .locator("html")

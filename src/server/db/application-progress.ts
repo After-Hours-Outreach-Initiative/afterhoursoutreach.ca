@@ -67,7 +67,7 @@ export async function loadApplicationProgress(
     applicationRejectionReason: row?.applicationRejectionReason ?? null,
     discordRequired: Boolean(row?.discordRequired),
     discordCompletedAt: row?.discordCompletedAt ?? null,
-    // approved_at belongs to patrol approval. Only an application-status audit
+    // approved_at belongs to the new volunteer status. Only an application-status audit
     // can date this milestone; legacy approvals without one stay undated.
     applicationApprovedAt: row?.applicationApproved
       ? (row.applicationApprovedAt ?? null)

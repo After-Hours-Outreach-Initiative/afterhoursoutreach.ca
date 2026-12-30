@@ -121,7 +121,6 @@ test("application table opens a focused review with guarded decisions and list c
     await expect(
       review.getByRole("heading", { name: "Application Steps", exact: true }),
     ).toBeVisible();
-    await expect(review.locator("[data-patrol-approval]")).toHaveCount(0);
     const approve = review.getByRole("button", {
       name: "Approve application",
       exact: true,

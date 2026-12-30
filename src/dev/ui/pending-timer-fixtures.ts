@@ -161,7 +161,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         id: "b",
         left: 90_000,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
       {
         id: "c",
@@ -182,7 +182,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         id: "b",
         left: 90_000,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
     ],
   },
@@ -600,20 +600,6 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
   },
   {
     section: "people",
-    id: "approve-patrols",
-    title: "Approving for patrols",
-    description: "A new volunteer is approved.",
-    view: "both",
-    item: profile,
-    changes: [
-      {
-        left: 4 * minute,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
-      },
-    ],
-  },
-  {
-    section: "people",
     id: "revoke-application",
     title: "Revoking application approval",
     description: "From the volunteer's access settings.",
@@ -623,20 +609,6 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         left: 4 * minute,
         ...person(`Revoking ${casey}'s application approval`, "Revoke"),
-      },
-    ],
-  },
-  {
-    section: "people",
-    id: "revoke-patrols",
-    title: "Revoking patrol approval",
-    description: "From the volunteer's access settings.",
-    view: "both",
-    item: profile,
-    changes: [
-      {
-        left: 4 * minute,
-        ...person(`Revoking ${casey}'s patrol approval`, "Revoke"),
       },
     ],
   },
@@ -774,7 +746,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         id: "b",
         left: 3 * minute,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
       {
         id: "c",
@@ -812,7 +784,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
         mine: false,
         blocked: true,
         actorName: "Robin A.",
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
     ],
   },

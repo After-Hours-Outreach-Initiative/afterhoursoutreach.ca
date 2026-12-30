@@ -18,13 +18,13 @@ avatar for their volunteer category.
 
 ## Volunteer categories
 
-| Category           | Avatar and badges                                                                         | Meaning                                           |
-| ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Applicant          | <RoleAppearance applicant />                                                              | Application not yet approved.                     |
-| New volunteer      | <RoleAppearance category="new-volunteer" badges={["new-volunteer"]} />                    | Awaiting patrol approval.                         |
-| Outreach volunteer | <RoleAppearance />                                                                        | Patrol-approved volunteer outside the medic team. |
-| Medic              | <RoleAppearance category="medic" badges={["medic"]} />                                    | Patrol-approved volunteer on the medic team.      |
-| New medic          | <RoleAppearance category="new-volunteer" medicMark badges={["new-volunteer", "medic"]} /> | Medic-team volunteer awaiting patrol approval.    |
+| Category           | Avatar and badges                                                                         | Meaning                                |
+| ------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------- |
+| Applicant          | <RoleAppearance applicant />                                                              | Application not yet approved.          |
+| New volunteer      | <RoleAppearance category="new-volunteer" badges={["new-volunteer"]} />                    | First patrol hasn't ended.             |
+| Outreach volunteer | <RoleAppearance />                                                                        | No longer new, outside the medic team. |
+| Medic              | <RoleAppearance category="medic" badges={["medic"]} />                                    | No longer new, on the medic team.      |
+| New medic          | <RoleAppearance category="new-volunteer" medicMark badges={["new-volunteer", "medic"]} /> | Medic-team volunteer who is still new. |
 
 ## Role changes
 
@@ -37,8 +37,8 @@ New accounts start as applicants with <RoleAppearance applicant />.
     category: "new-volunteer",
     badges: ["new-volunteer"],
   }}
-  approval="application"
-  note="An organizer approves the application to open event access and patrol booking. The New category stays until patrol approval."
+  approval
+  note="An organizer approves the application to open event access and patrol booking. The New category stays until their first patrol ends."
 />
 
 <RoleTransition
@@ -48,9 +48,10 @@ New accounts start as applicants with <RoleAppearance applicant />.
     badges: ["new-volunteer"],
   }}
   to={{ label: "Outreach volunteer" }}
-  approval="patrol"
+  action="First patrol ends, or Mark as OG volunteer"
+  reverseAction="Unmark as OG volunteer"
   reversible
-  note="An organizer grants or revokes patrol approval. Nothing else grants it."
+  note="Automatic when the first patrol ends. Organizers can mark existing volunteers as OG so they never count as new."
 />
 
 <RoleTransition
@@ -61,7 +62,8 @@ New accounts start as applicants with <RoleAppearance applicant />.
     badges: ["new-volunteer", "medic"],
   }}
   to={{ label: "Medic", category: "medic", badges: ["medic"] }}
-  approval="patrol"
+  action="First patrol ends, or Mark as OG volunteer"
+  reverseAction="Unmark as OG volunteer"
   reversible
 />
 
@@ -71,7 +73,7 @@ New accounts start as applicants with <RoleAppearance applicant />.
   action="Add Medic team"
   reverseAction="Remove Medic team"
   reversible
-  note="Approved applicants update their team selection in their profile. Patrol approval stays unchanged."
+  note="Approved applicants update their team selection in their profile. Their new volunteer status stays unchanged."
 />
 
 <RoleTransition

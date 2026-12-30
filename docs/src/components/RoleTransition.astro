@@ -9,7 +9,7 @@ type State = ComponentProps<typeof RoleAppearance> & { label: string };
 interface Props {
   from: State;
   to: State;
-  approval?: "application" | "patrol";
+  approval?: boolean;
   action?: string;
   reverseAction?: string;
   reversible?: boolean;
@@ -43,11 +43,7 @@ const { label: toLabel, ...toAppearance } = to;
       <div class="transition-action">
         <ArrowRightIcon class="transition-arrow" />
         <div>
-          {approval ? (
-            <VolunteerAccessButton kind={approval} type="button" disabled />
-          ) : (
-            action
-          )}
+          {approval ? <VolunteerAccessButton type="button" disabled /> : action}
         </div>
       </div>
       {reversible && (
@@ -55,12 +51,7 @@ const { label: toLabel, ...toAppearance } = to;
           <ArrowRightIcon class="transition-arrow transition-arrow-reverse" />
           <div>
             {approval ? (
-              <VolunteerAccessButton
-                kind={approval}
-                approved
-                type="button"
-                disabled
-              />
+              <VolunteerAccessButton approved type="button" disabled />
             ) : (
               reverseAction
             )}

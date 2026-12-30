@@ -125,7 +125,7 @@ export const manualAccountPresets = [
   ),
   preset(
     "orientation-attended",
-    "Attended first patrol",
+    "First patrol ended",
     "new-volunteers",
     "Sage Hart",
     {
@@ -167,19 +167,13 @@ export const manualAccountPresets = [
     role: "organizer",
     patrolApproved: true,
   }),
-  preset(
-    "organizer-new",
-    "Organizer awaiting patrol approval",
-    "access",
-    "Sam Linden",
-    {
-      sampleKey: "robin",
-      role: "organizer",
-    },
-  ),
+  preset("organizer-new", "New organizer", "access", "Sam Linden", {
+    sampleKey: "robin",
+    role: "organizer",
+  }),
   preset(
     "organizer-new-medic",
-    "Organizer medic awaiting patrol approval",
+    "New organizer medic",
     "access",
     "Adelaide Beatrice Clementine Saint-Clair-Montgomery",
     {
@@ -300,7 +294,7 @@ export function developmentAccountStatus(state: DevelopmentAccountState) {
         ? "Attended a patrol"
         : "No patrol booked",
   );
-  labels.push(state.patrolApproved ? "Patrol approved" : "Not patrol approved");
+  labels.push(state.patrolApproved ? "Outreach volunteer" : "New volunteer");
   if (state.medicSelected)
     labels.push(
       state.medicEligible

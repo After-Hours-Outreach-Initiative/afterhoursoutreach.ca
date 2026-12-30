@@ -301,17 +301,13 @@ describe(
       });
       const join = (eventId: string, cookie: string) =>
         send("/api/v1/events/action", { action: "join", id: eventId }, cookie);
-      const status = async (
-        userId: string,
-        active = true,
-        patrolApproved = true,
-      ) => {
+      const status = async (userId: string, active = true, og = true) => {
         const row = await DB.prepare(
           "SELECT updated_at AS version FROM volunteer_status WHERE user_id=?",
         )
           .bind(userId)
           .first<{ version: number }>();
-        return send(
+        const response = await send(
           "/api/v1/organizer/action",
           {
             action: "status",
@@ -319,7 +315,23 @@ describe(
             version: row!.version,
             active,
             applicationApproved: true,
-            patrolApproved,
+          },
+          organizer.cookie,
+        );
+        const saved = await DB.prepare(
+          "SELECT updated_at AS version, patrol_approved AS og FROM volunteer_status WHERE user_id=?",
+        )
+          .bind(userId)
+          .first<{ version: number; og: number }>();
+        if (response.status !== 200 || Boolean(saved!.og) === og)
+          return response;
+        return send(
+          "/api/v1/organizer/action",
+          {
+            action: "og-volunteer",
+            userId,
+            version: saved!.version,
+            og,
           },
           organizer.cookie,
         );
@@ -469,7 +481,7 @@ describe(
         );
       });
 
-      test("patrol approval is recorded, and an arbitrary client role is rejected", async () => {
+      test("an OG volunteer's organizer is recorded, and an arbitrary client role is rejected", async () => {
         await ok(await status(alice.id));
         await ok(await join(patrol.id, alice.cookie));
         await ok(
@@ -819,7 +831,7 @@ describe(
         );
       });
 
-      test("patrol approval records optional history and rejects the removed orientation action", async () => {
+      test("the minute schedule ends a first patrol's new volunteer status, and removed actions are rejected", async () => {
         const attendee = await DB.prepare(
           "SELECT user_id AS userId FROM signup WHERE event_id=? AND status='confirmed'",
         )
@@ -837,31 +849,30 @@ describe(
           ),
           400,
         );
-        await DB.prepare("UPDATE event SET starts_at=? WHERE id=?")
-          .bind(Date.now() - 1000, destination.id)
-          .run();
-        // The moved attendee may be the bootstrapped organizer, whose application
-        // has not needed review for event access. Set up this approval prerequisite.
-        await DB.prepare(
-          "UPDATE volunteer_status SET registration_approved=1 WHERE user_id=?",
-        )
-          .bind(attendee!.userId)
-          .run();
         await ok(
           await send(
             "/api/v1/organizer/action",
             {
               action: "approve-patrols",
               userId: attendee!.userId,
-              eventId: destination.id,
-              version: await DB.prepare(
-                "SELECT updated_at FROM volunteer_status WHERE user_id=?",
-              )
-                .bind(attendee!.userId)
-                .first<number>("updated_at"),
+              version: 0,
             },
             organizer.cookie,
           ),
+          400,
+        );
+        await DB.prepare("UPDATE event SET starts_at=? WHERE id=?")
+          .bind(Date.now() - 2 * 86_400_000, destination.id)
+          .run();
+        // The moved attendee may be the bootstrapped organizer, whose application
+        // has not needed review for event access. Set up this approval prerequisite.
+        await DB.prepare(
+          "UPDATE volunteer_status SET registration_approved=1, patrol_approved=0, approved_by=NULL, approved_at=NULL WHERE user_id=?",
+        )
+          .bind(attendee!.userId)
+          .run();
+        await ok(
+          await send("/api/v1/pending-actions", undefined, organizer.cookie),
         );
         assert.equal(
           await DB.prepare(
@@ -903,7 +914,7 @@ describe(
         await ok(await status(organizer.id, false, false), 409);
       });
 
-      test("revoking application approval cancels future patrols without changing patrol approval", async () => {
+      test("revoking application approval cancels future patrols without changing who is new", async () => {
         await ok(await status(alice.id, true, true));
         const firstEvent = await createEvent(2, 5);
         const secondEvent = await createEvent(0);
@@ -920,7 +931,6 @@ describe(
           version: row!.version,
           active: true,
           applicationApproved: false,
-          patrolApproved: true,
         };
         await ok(
           await send("/api/v1/organizer/action", change, organizer.cookie),
@@ -1062,28 +1072,21 @@ describe(
       });
 
       test("browser organizer and volunteer workflows save in place and remain usable on mobile", async () => {
-        // Alice needs actual attendance for the merged approval action.
-        await DB.prepare(
-          `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-          VALUES ('browser-patrol','patrol',?,'Browser patrol',8,?,0,0)`,
-        )
-          .bind(Date.now() + 86_400_000, organizer.id)
-          .run();
-        await ok(await status(alice.id, true, false));
-        await ok(await join("browser-patrol", alice.cookie));
-        await DB.prepare(
-          "UPDATE event SET starts_at=0 WHERE id='browser-patrol'",
-        ).run();
         await ok(await status(alice.id, false, false));
         // Earlier API cases share this actor; give the browser its own action budget.
-        const start = Math.floor(Date.now() / 60_000) * 60_000;
-        const eventRateKey = await hashAuthValue(
-          secret,
-          `rate:events:${organizer.id}:60000:${start}`,
-        );
-        await DB.prepare("DELETE FROM auth_rate_limit WHERE key=?")
-          .bind(eventRateKey)
-          .run();
+        const resetActionRates = async () => {
+          const start = Math.floor(Date.now() / 60_000) * 60_000;
+          for (const subject of ["events", "organizer"])
+            await DB.prepare("DELETE FROM auth_rate_limit WHERE key=?")
+              .bind(
+                await hashAuthValue(
+                  secret,
+                  `rate:${subject}:${organizer.id}:60000:${start}`,
+                ),
+              )
+              .run();
+        };
+        await resetActionRates();
         const browser = await launchWorkerBrowser();
         try {
           const page = await browser.newPage({
@@ -1130,7 +1133,7 @@ describe(
             ).toBeDisabled();
             await expect(
               page.getByRole("button", {
-                name: "Approve for patrols",
+                name: "Mark as OG volunteer",
                 exact: true,
               }),
             ).toBeDisabled();
@@ -1176,6 +1179,10 @@ describe(
             .getByLabel("Active volunteer", { exact: true })
             .focus();
           await page.keyboard.press("Tab");
+          await expect(
+            profileView.locator("[data-og-volunteer] button"),
+          ).toBeFocused();
+          await page.keyboard.press("Tab");
           await expect(profileView.getByLabel("Account role")).toBeFocused();
           assert.match(await profileView.innerText(), /PRIVATE HEALTH ANSWER/);
           await expect(
@@ -1183,33 +1190,22 @@ describe(
           ).toHaveAttribute("href", "/volunteers?q=Sample+Alice");
           await inPlaceAction(page, {
             endpoint: "/api/v1/organizer/action",
-            form: profileView.locator(
-              '[data-organizer-status][data-access-kind="patrol"]',
-            ),
-            trigger: async () => {
-              await profileView
+            form: profileView.locator("[data-og-volunteer]"),
+            trigger: () =>
+              profileView
                 .getByRole("button", {
-                  name: "Approve for patrols",
+                  name: "Mark as OG volunteer",
                   exact: true,
                 })
-                .click();
-              await profileView
+                .click(),
+            updated: () =>
+              profileView
                 .getByRole("button", {
-                  name: "Approve and send email",
+                  name: "Unmark as OG volunteer",
                   exact: true,
                 })
-                .click();
-            },
-            updated: async () => {
-              await makeWaitingChangeNow(page, "Approve");
-              await profileView
-                .getByRole("button", {
-                  name: "Revoke patrol approval",
-                  exact: true,
-                })
-                .waitFor();
-            },
-            loadingLabel: "Sending…",
+                .waitFor(),
+            loadingLabel: "Saving…",
             pending: async () => {
               await expect(
                 profileView.getByLabel("Active volunteer", { exact: true }),
@@ -1219,23 +1215,10 @@ describe(
               ).toBeDisabled();
             },
           });
-          const accessEmailResult = page.getByRole("dialog", {
-            name: "Change made",
-            exact: true,
-          });
-          await expect(accessEmailResult).toContainText(
-            "Volunteer access saved.",
-          );
-          await expect(accessEmailResult).toContainText("could not be sent");
+          // Nobody is emailed, so there is no email result to show.
           await expect(
-            accessEmailResult.getByRole("button", {
-              name: "Retry email only",
-              exact: true,
-            }),
-          ).toBeVisible();
-          await accessEmailResult
-            .getByRole("button", { name: "Close", exact: true })
-            .click();
+            page.locator("[data-action-email-feedback][open]"),
+          ).toHaveCount(0);
           await expect(profileView).toBeVisible();
           await page.getByRole("link", { name: "Back to volunteers" }).click();
           await expect(
@@ -1814,6 +1797,7 @@ describe(
             "Sample Bob V.",
           );
           routeCookie = organizer.cookie;
+          await resetActionRates();
           const attendance = await createEvent(2, 5);
           const otherAttendance = await createEvent(2, 5);
           await ok(await status(bob.id, true, false));
@@ -1823,6 +1807,15 @@ describe(
           await DB.prepare("UPDATE event SET starts_at=? WHERE id IN (?,?)")
             .bind(Date.now() - 1000, attendance.id, otherAttendance.id)
             .run();
+          // Bob's first patrol is this one.
+          await DB.batch([
+            DB.prepare(
+              "UPDATE event SET starts_at=starts_at-1000 WHERE id=?",
+            ).bind(attendance.id),
+            DB.prepare(
+              "UPDATE signup SET status='cancelled' WHERE user_id=? AND event_id NOT IN (?,?)",
+            ).bind(bob.id, attendance.id, otherAttendance.id),
+          ]);
           await page.goto(`${origin}/events`);
           const attendanceCard = page.locator(
             `[data-live-event="${attendance.id}"]`,
@@ -1830,84 +1823,33 @@ describe(
           const otherAttendanceCard = page.locator(
             `[data-live-event="${otherAttendance.id}"]`,
           );
-          await expect(
-            attendanceCard.locator("[data-patrol-approval-status]"),
-          ).toHaveCount(0);
-          await expect(
-            otherAttendanceCard.locator("[data-patrol-approval-status]"),
-          ).toHaveCount(0);
           await attendanceCard.locator(".volunteer-roster > summary").click();
-          const approvalForm = attendanceCard.locator(
-            "[data-organizer-patrol-approval]",
-          );
-          await expect(approvalForm).toHaveCount(1);
-          await expect(approvalForm.locator('[name="userId"]')).toHaveValue(
-            bob.id,
-          );
-          const approvedAttendee = attendanceCard
-            .locator(".event-roster-row")
-            .filter({
-              has: page.locator(`a[href="/volunteers/${bob.id}"]`),
-            });
-          await inPlaceAction(page, {
-            endpoint: "/api/v1/organizer/action",
-            form: approvalForm,
-            trigger: () =>
-              attendanceCard
-                .getByRole("button", {
-                  name: "Approve for patrols",
-                  exact: true,
-                })
-                .click(),
-            updated: async () => {
-              // Approving from a roster leaves only a toast that links to
-              // the person's banner, so make the change as its button would.
-              let pending: string | null = null;
-              await expect
-                .poll(async () => {
-                  pending = await DB.prepare(
-                    "SELECT id FROM pending_action WHERE summary=? AND finished_at IS NULL",
-                  )
-                    .bind("Approving Sample Bob V. for patrols")
-                    .first<string>("id");
-                  return pending;
-                })
-                .toBeTruthy();
-              expect(
-                await page.evaluate(
-                  async (id) =>
-                    (
-                      await fetch("/api/v1/pending-actions", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ action: "run", id }),
-                      })
-                    ).status,
-                  pending,
-                ),
-              ).toBe(200);
-              await approvedAttendee
-                .locator("[data-patrol-approval-status]")
-                .waitFor();
-            },
-            loadingLabel: "Sending…",
+          const attendee = attendanceCard.locator(".event-roster-row").filter({
+            has: page.locator(`a[href="/volunteers/${bob.id}"]`),
           });
-          await expect(approvalForm).toHaveCount(0);
+          const ogForm = attendee.locator("[data-og-volunteer]");
+          await expect(ogForm.locator('[name="og"]')).toHaveValue("true");
+          await expect(attendee.locator(".attendee-new-volunteer")).toHaveCount(
+            1,
+          );
+          await attendee
+            .getByRole("button", { name: /^Registration actions for / })
+            .click();
+          await attendee
+            .getByRole("menuitem", {
+              name: "Mark as OG volunteer",
+              exact: true,
+            })
+            .click();
+          await expect(ogForm.locator('[name="og"]')).toHaveValue("false");
+          await expect(attendee.locator(".attendee-new-volunteer")).toHaveCount(
+            0,
+          );
           await expect(
-            attendanceCard.locator("[data-patrol-approval-status]"),
-          ).toHaveCount(1);
-          await expect(
-            otherAttendanceCard.locator("[data-patrol-approval-status]"),
+            otherAttendanceCard.locator(
+              `[data-og-volunteer]:has([value="${bob.id}"])`,
+            ),
           ).toHaveCount(0);
-          await expect(
-            approvedAttendee.locator("[data-patrol-approval-status]"),
-          ).toContainText("Approved by");
-          await expect(
-            approvedAttendee.locator("[data-patrol-approval-status] a"),
-          ).toHaveAttribute("href", `/volunteers/${organizer.id}`);
-          await expect(
-            approvedAttendee.locator("[data-patrol-approval-status] time"),
-          ).toHaveAttribute("datetime", /.+/);
           await expect(
             attendanceCard.locator(".volunteer-roster"),
           ).toHaveAttribute("open", "");

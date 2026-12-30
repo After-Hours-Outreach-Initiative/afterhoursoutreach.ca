@@ -17,15 +17,14 @@ expiry, and retry limits belong in [Account implementation](/implementation/acco
 
 ## Organizer choices
 
-Approving, rejecting, or revoking an application, and approving or revoking
-patrol approval from a volunteer profile, always email the volunteer once the
-organizer confirms. Rejection and revocation require a reason, which the email
+Approving, rejecting, or revoking an application always emails the volunteer once
+the organizer confirms. Rejection and revocation require a reason, which the email
 includes. Approving an application also emails the organization inbox,
 info@afterhoursoutreach.ca, with the applicant, the approving organizer, and a
 link to their profile.
 
 Changing active status, roles, an event's time, type or meeting point, or event
-cancellation, approving patrols from an event roster, and moving or removing a
+cancellation, and moving or removing a
 volunteer's sign-up email the affected volunteers. Other event edits, such as
 spots, the registration deadline, visibility or the map link, save at once without
 email. A reason may accompany relevant changes. If access

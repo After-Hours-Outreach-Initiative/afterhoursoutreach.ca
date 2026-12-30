@@ -40,7 +40,7 @@ import {
 } from "../src/server/db/patrol-series";
 import { RequestError } from "../src/server/http";
 import { listAuditLog } from "../src/server/db/audit-log";
-import { setVolunteerStatus } from "../src/server/db/volunteers";
+import { setOgVolunteer } from "../src/server/db/new-volunteers";
 import { sourceSchemaStatements } from "./helpers/source-schema";
 
 vi.stubEnv("DEV", false);
@@ -1899,16 +1899,14 @@ test("a series edit can set spots below the number registered, keeping their boo
   );
 });
 
-test("revoking patrol approval keeps upcoming bookings and only emails about the change", async () => {
+test("unmarking an OG volunteer keeps upcoming bookings and sends no email", async () => {
   const series = await savePatrolSeries(db, organizer, input());
   const [event] = await all(series.id);
   await changeSignup(db, alice, event.id, "join");
-  await setVolunteerStatus(db, organizer, {
+  await setOgVolunteer(db, organizer, {
     userId: alice.id,
     version: 0,
-    active: true,
-    patrolApproved: false,
-    notify: true,
+    og: false,
   });
   assert.equal(
     await db
@@ -1917,13 +1915,9 @@ test("revoking patrol approval keeps upcoming bookings and only emails about the
       .first("status"),
     "confirmed",
   );
-  assert.deepEqual(
-    (
-      await db
-        .prepare("SELECT subject FROM event_notification")
-        .all<{ subject: string }>()
-    ).results,
-    [{ subject: "Your patrol approval was revoked" }],
+  assert.equal(
+    await db.prepare("SELECT count(*) AS n FROM event_notification").first("n"),
+    0,
   );
 });
 

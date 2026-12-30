@@ -164,20 +164,15 @@ describe(
           assert.equal(result.failed, count);
           return result;
         };
-        const status = async (
-          active: boolean,
-          patrolApproved: boolean,
-          count = expected,
-        ) => {
+        const status = async (active: boolean, count = expected) => {
           const row = (await DB.prepare(
-            "SELECT updated_at AS version, active, registration_approved AS applicationApproved, patrol_approved AS patrolApproved FROM volunteer_status WHERE user_id=?",
+            "SELECT updated_at AS version, active, registration_approved AS applicationApproved FROM volunteer_status WHERE user_id=?",
           )
             .bind(volunteer.id)
             .first<{
               version: number;
               active: number;
               applicationApproved: number;
-              patrolApproved: number;
             }>())!;
           return checkMutation(
             "/api/v1/organizer/action",
@@ -187,18 +182,15 @@ describe(
               version: row.version,
               active,
               applicationApproved: true,
-              patrolApproved,
             },
-            (row.active === Number(active) &&
-            row.patrolApproved === Number(patrolApproved) &&
-            row.applicationApproved
+            (row.active === Number(active) && row.applicationApproved
               ? 0
               : count) +
               // Approval always tells the organization inbox.
               (row.applicationApproved ? 0 : 1),
           );
         };
-        await status(true, true);
+        await status(true);
         const source = await createEvent();
         const destination = await createEvent();
         await send(
@@ -263,7 +255,7 @@ describe(
           volunteer.cookie,
         );
         // Access and its automatic spot cancellation are both silent unless opted in.
-        await status(false, false, expected * 2);
+        await status(false, expected * 2);
         assert.equal(
           (
             await DB.prepare(
@@ -274,7 +266,7 @@ describe(
           )?.status,
           "cancelled",
         );
-        await status(true, true);
+        await status(true);
         await checkMutation("/api/v1/organizer/action", {
           action: "role",
           userId: volunteer.id,
@@ -459,10 +451,10 @@ describe(
     });
     test("account changes survive email failure and email retries do not repeat account writes", async () => {
       const status = await DB.prepare(
-        "SELECT updated_at AS version, patrol_approved AS patrolApproved FROM volunteer_status WHERE user_id=?",
+        "SELECT updated_at AS version, active FROM volunteer_status WHERE user_id=?",
       )
         .bind(volunteer.id)
-        .first<{ version: number; patrolApproved: number }>();
+        .first<{ version: number; active: number }>();
       assert.ok(status);
       const result = (await (
         await send(
@@ -471,9 +463,8 @@ describe(
             action: "status",
             userId: volunteer.id,
             version: status.version,
-            active: true,
+            active: !status.active,
             applicationApproved: true,
-            patrolApproved: !status.patrolApproved,
             notify: true,
           },
           organizer.cookie,

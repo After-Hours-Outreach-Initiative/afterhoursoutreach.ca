@@ -40,7 +40,7 @@ test("subjects omit the organization name already shown by the sender", () => {
     accessRegistrationCancelledEmail(event.startsAt),
     volunteerAccessEmail(
       { active: true, applicationApproved: true, patrolApproved: true },
-      ["patrolApproved"],
+      ["active"],
     ),
     roleChangedEmail("organizer"),
     eventChangedEmail(event),
@@ -56,7 +56,7 @@ test("subjects omit the organization name already shown by the sender", () => {
     [
       "123456 is your email change code",
       "Your registration for Fri, Nov 6 was cancelled",
-      "You're approved for patrols",
+      "Your volunteer account is active again",
       "You're now an organizer",
       "Your event on Fri, Nov 6 changed",
       "Your event on Fri, Nov 6 was cancelled",
@@ -89,7 +89,7 @@ test("sign-in formatting preserves the URL fragment and escapes HTML values", ()
   assert.match(change.text, /654321/);
 });
 
-test("application approval messages follow account and patrol status", () => {
+test("application approval messages follow account and new volunteer status", () => {
   for (const active of [true, false]) {
     for (const applicationApproved of [true, false]) {
       for (const patrolApproved of [true, false]) {
@@ -146,31 +146,10 @@ test("access messages describe the change that was made", () => {
   const approved = { active: true, applicationApproved: true };
   const cases = [
     [
-      { ...approved, patrolApproved: true },
-      ["patrolApproved"],
-      "You're approved for patrols",
-      /^You're no longer counted as a new volunteer, so you can register for any upcoming patrol/,
-      undefined,
-    ],
-    [
-      { ...approved, patrolApproved: false },
-      ["patrolApproved"],
-      "Your patrol approval was revoked",
-      /^Reason: Sample reason\n\nYou're counted as a new volunteer again\. Your registrations haven't changed/,
-      undefined,
-    ],
-    [
       { ...approved, active: false, patrolApproved: true },
       ["active"],
       "Your volunteer account is inactive",
       /^You can't register for events.*restore access\.\n\nAny upcoming registrations were cancelled/,
-      "none",
-    ],
-    [
-      { ...approved, active: false, patrolApproved: true },
-      ["patrolApproved"],
-      "You're approved for patrols",
-      /^Your volunteer account is inactive, so you can't register/,
       "none",
     ],
     [
@@ -182,7 +161,7 @@ test("access messages describe the change that was made", () => {
     ],
     [
       { ...approved, patrolApproved: true },
-      ["active", "patrolApproved"],
+      ["active"],
       "Your volunteer account is active again",
       /^You can register for any upcoming patrol with open spots\.$/,
       undefined,
@@ -196,14 +175,7 @@ test("access messages describe the change that was made", () => {
     ],
   ] as const;
   for (const [status, changed, subject, text, action] of cases) {
-    const content = volunteerAccessEmail(
-      status,
-      changed,
-      undefined,
-      subject === "Your patrol approval was revoked"
-        ? "Sample reason"
-        : undefined,
-    );
+    const content = volunteerAccessEmail(status, changed);
     assert.equal(content.subject, subject);
     assert.match(content.text, text);
     assert.deepEqual(content.action, action);
@@ -365,8 +337,8 @@ test("notification HTML escapes names, locations and organizer-provided reasons"
       untrusted,
     ),
     volunteerAccessEmail(
-      { active: true, applicationApproved: true, patrolApproved: false },
-      ["patrolApproved"],
+      { active: true, applicationApproved: false, patrolApproved: false },
+      ["applicationApproved"],
       undefined,
       untrusted,
     ),
@@ -455,7 +427,7 @@ test("a welcome message only augments the application approval email", () => {
   assert.ok(
     !volunteerAccessEmail(
       status,
-      ["patrolApproved"],
+      ["active"],
       "Sam",
       undefined,
       note,

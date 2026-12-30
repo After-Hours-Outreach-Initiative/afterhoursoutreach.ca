@@ -282,6 +282,7 @@ export const volunteerStatus = sqliteTable(
       .notNull()
       .default(false),
     application_rejection_reason: text(),
+    // Legacy SQL name for "no longer new"; see new-volunteers.ts.
     patrol_approved: integer({ mode: "boolean" }).notNull().default(false),
     approved_by: text().references(() => user.id),
     approved_at: timestamp(),
@@ -472,7 +473,7 @@ export const signup = sqliteTable(
     user_id: text().references(() => user.id),
     // The organizer who added this event-local registration; NULL for legacy rows.
     added_by: text().references(() => user.id),
-    // Attribution only for approval performed from this roster entry.
+    // Set on the patrol that ended this volunteer's time as new.
     patrol_approved_by: text().references(() => user.id),
     patrol_approved_at: timestamp(),
     manual_name: text(),

@@ -3,8 +3,7 @@ import type { VolunteerRow } from "@/server/db/volunteers";
 
 interface Props {
   person: VolunteerRow;
-  decision:
-    "approve" | "reject" | "revoke" | "approve-patrol" | "revoke-patrol";
+  decision: "approve" | "reject" | "revoke";
 }
 const { person, decision } = Astro.props;
 const id = `access-${decision}-${person.id}`;
@@ -27,21 +26,8 @@ const copy = {
     reason: "Reason for revoking approval",
     submit: "Revoke and send email",
   },
-  "approve-patrol": {
-    trigger: "Approve for patrols",
-    heading: "Approve for patrols?",
-    reason: undefined,
-    submit: "Approve and send email",
-  },
-  "revoke-patrol": {
-    trigger: "Revoke patrol approval",
-    heading: "Revoke patrol approval",
-    reason: "Reason for revoking patrol approval",
-    submit: "Revoke and send email",
-  },
 }[decision];
 const statusForm = decision !== "reject";
-const patrol = decision.endsWith("-patrol");
 const approval = decision.startsWith("approve");
 ---
 
@@ -63,9 +49,7 @@ const approval = decision.startsWith("approve");
       class="volunteer-form decision-form"
       data-organizer-rejection={decision === "reject" ? "" : undefined}
       data-organizer-status={statusForm ? "" : undefined}
-      data-access-kind={
-        statusForm ? (patrol ? "patrol" : "application") : undefined
-      }
+      data-access-kind={statusForm ? "application" : undefined}
       data-notify={statusForm ? "" : undefined}
       action="/api/v1/organizer/action"
       method="post"
@@ -90,27 +74,10 @@ const approval = decision.startsWith("approve");
           <input
             type="checkbox"
             name="applicationApproved"
-            checked={
-              patrol
-                ? Boolean(person.applicationApproved)
-                : decision === "approve"
-            }
-            hidden
-          />
-          <input
-            type="checkbox"
-            name="patrolApproved"
-            checked={
-              patrol
-                ? decision === "approve-patrol"
-                : Boolean(person.patrolApproved)
-            }
+            checked={decision === "approve"}
             hidden
           />
         </>
-      )}
-      {decision === "approve-patrol" && (
-        <input type="hidden" name="approvePatrols" value="true" />
       )}
       {decision === "approve" && (
         <label class="volunteer-field">
