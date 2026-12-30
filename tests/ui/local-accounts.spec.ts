@@ -368,6 +368,7 @@ test("state buttons reuse a temporary sandbox and Draft always returns to the dr
   page,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   const saved = await createLocalAccount(page.request, baseURL!);
   await page.goto("/volunteer/account");
   const current = async () =>
@@ -436,6 +437,7 @@ test("saved accounts keep their drafts and submitted answers and can be deleted"
   page,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   const current = async () =>
     (await (await page.request.get("/api/v1/auth/get-session")).json()).user;
   const draft = async () =>

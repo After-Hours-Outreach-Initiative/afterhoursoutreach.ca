@@ -621,29 +621,28 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     await expect(
       page.locator(`[data-live-event="${initial[0].id}"]`),
     ).toBeVisible();
-    // Every date in the next two months is listed; the started one moves to history.
+    // Every date in the next two months is listed; the started one stays until it ends.
     for (const days of [28, 42, 56])
       await expect(
         page.locator(
           `[data-live-event="patrol:${series.id}:${addCalendarDays(firstDate, days)}"]`,
         ),
       ).toBeVisible();
-    await expect(
-      page.locator(`[data-event-list] [data-live-event="${initial[0].id}"]`),
-    ).toHaveCount(0, { timeout: 15_000 });
-    const pastCard = page.locator(
-      `[data-past-event-list] [data-live-event="${initial[0].id}"]`,
+    const startedCard = page.locator(
+      `[data-event-list] [data-live-event="${initial[0].id}"]`,
     );
-    await expect(pastCard).toBeVisible();
-    await expect(pastCard).toContainText("You registered");
+    await expect(startedCard.locator(".patrol-ongoing")).toHaveText("Ongoing", {
+      timeout: 15_000,
+    });
+    await expect(startedCard).toContainText("Registered");
     // The default unregister window stays open after the start.
-    await expect(pastCard.locator("[data-live-signup] button")).toHaveText(
+    await expect(startedCard.locator("[data-live-signup] button")).toHaveText(
       "Unregister",
     );
     await expect(
       page.getByRole("group", { name: "Filter events" }),
     ).toHaveCount(0);
-    await expect(pastCard).toBeVisible();
+    await expect(startedCard).toBeVisible();
     expect(
       await DB.prepare(
         "SELECT count(*) n FROM signup WHERE event_id=? AND status='confirmed'",

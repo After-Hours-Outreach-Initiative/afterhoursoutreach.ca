@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, test } from "vitest";
 import { createTestHarness } from "wrangler";
 import { expect } from "@playwright/test";
 import { createAuth } from "../../src/server/auth";
-import { inPlaceAction } from "../helpers/in-place-action";
 import { createSignInOTP } from "../helpers/email-otp";
 import { totpFromSetupKey } from "../helpers/totp";
 import {
@@ -1592,6 +1591,8 @@ describe(
         await expect(
           newPage.locator("[data-application-tracker]"),
         ).toBeVisible();
+        // Opening the menu too early is undone while the page is loading.
+        await newPage.waitForLoadState();
         const newAccountMenu = newPage.locator("[data-account-menu]");
         await newAccountMenu.locator("summary").click();
         await newAccountMenu
