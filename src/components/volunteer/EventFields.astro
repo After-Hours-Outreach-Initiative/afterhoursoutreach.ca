@@ -22,8 +22,10 @@ interface Props {
   id: string;
   event?: EventRow;
   series?: PatrolSeriesRow;
+  /** The event is over: registration settings are kept but not shown. */
+  past?: boolean;
 }
-const { id, event, series } = Astro.props;
+const { id, event, series, past = false } = Astro.props;
 const settings = event;
 // Repeat settings for an existing date come from its series.
 const recurring = Boolean(event?.seriesId && series);
@@ -204,91 +206,106 @@ const publicVisibility = settings
     />
   </div>
 </FieldGroup>
-<FieldGroup id={`${id}-spots-group`} heading="Spots">
-  <StepperField
-    id={`${id}-spots`}
-    name="spots"
-    label="Volunteer spots"
-    help="Total places, including the reserved ones below."
-    min={minimumEventSpots(limits)}
-    max="100"
-    value={settings?.spots ?? 8}
-    required
-    primary
-    error={
-      minimumEventSpots(limits) > 100
-        ? "Reduce reserved places to a combined maximum of 100."
-        : `Enter a whole number from ${minimumEventSpots(limits)} to 100, covering all reserved places.`
-    }
-  />
-  <div
-    class="volunteer-spot-limits volunteer-wide"
-    role="group"
-    aria-labelledby={`${id}-spot-limits`}
-  >
-    <p id={`${id}-spot-limits`} class="volunteer-spot-limits-label">
-      Reserved places and limits
-    </p>
-    {[
-      {
-        name: "minMedicSpots",
-        label: "Minimum medic spots",
-        help: "Held for approved medics.",
-        error: "Enter a whole number from 0 to 100.",
-      },
-      {
-        name: "minNewVolunteerSpots",
-        label: "Minimum new volunteer spots",
-        help: "Held for new volunteers when orientation is included.",
-        error: "Enter a whole number from 0 to 100.",
-      },
-      {
-        name: "maxNewVolunteers",
-        label: "Maximum new volunteers",
-        help: "Cap on new volunteers when orientation is included.",
-        error:
-          "Enter a whole number from 0 to 100, at least the minimum new volunteer spots.",
-      },
-    ].map(({ name, label, help, error }) => (
-      <StepperField
-        id={`${id}-${name}`}
-        name={name}
-        label={label}
-        help={help}
-        min="0"
-        max="100"
-        value={limits[name as keyof typeof defaultEventLimits]}
-        required
-        error={error}
-      />
-    ))}
-  </div>
-</FieldGroup>
-<FieldGroup id={`${id}-registration-group`} heading="Registration">
-  <div class="volunteer-field">
-    <label for={`${id}-unregisterMinutes`}>
-      Registration closes (minutes after start)
-    </label>
-    <input
-      id={`${id}-unregisterMinutes`}
-      name="unregisterMinutes"
-      type="number"
-      min="0"
-      max={maxUnregisterMinutes}
-      step="1"
+{past ? (
+  Object.entries({
+    spots: event?.spots,
+    minMedicSpots: limits.minMedicSpots,
+    minNewVolunteerSpots: limits.minNewVolunteerSpots,
+    maxNewVolunteers: limits.maxNewVolunteers,
+    unregisterMinutes: event?.unregisterMinutes,
+  }).map(([name, value]) => <input type="hidden" name={name} value={value} />)
+) : (
+  <FieldGroup id={`${id}-spots-group`} heading="Spots">
+    <StepperField
+      id={`${id}-spots`}
+      name="spots"
+      label="Volunteer spots"
+      help="Total places, including the reserved ones below."
+      min={minimumEventSpots(limits)}
+      max="100"
+      value={settings?.spots ?? 8}
       required
-      value={settings?.unregisterMinutes ?? defaultUnregisterMinutes}
-      aria-describedby={`${id}-unregisterMinutes-help error-${id}-unregisterMinutes`}
+      primary
+      error={
+        minimumEventSpots(limits) > 100
+          ? "Reduce reserved places to a combined maximum of 100."
+          : `Enter a whole number from ${minimumEventSpots(limits)} to 100, covering all reserved places.`
+      }
     />
-    <p class="volunteer-help" id={`${id}-unregisterMinutes-help`}>
-      Volunteers can register and unregister until this many minutes after the
-      event starts, or until it ends.
-    </p>
-    <FieldError
-      field={`${id}-unregisterMinutes`}
-      message={`Enter a whole number from 0 to ${maxUnregisterMinutes}.`}
-    />
-  </div>
+    <div
+      class="volunteer-spot-limits volunteer-wide"
+      role="group"
+      aria-labelledby={`${id}-spot-limits`}
+    >
+      <p id={`${id}-spot-limits`} class="volunteer-spot-limits-label">
+        Reserved places and limits
+      </p>
+      {[
+        {
+          name: "minMedicSpots",
+          label: "Minimum medic spots",
+          help: "Held for approved medics.",
+          error: "Enter a whole number from 0 to 100.",
+        },
+        {
+          name: "minNewVolunteerSpots",
+          label: "Minimum new volunteer spots",
+          help: "Held for new volunteers when orientation is included.",
+          error: "Enter a whole number from 0 to 100.",
+        },
+        {
+          name: "maxNewVolunteers",
+          label: "Maximum new volunteers",
+          help: "Cap on new volunteers when orientation is included.",
+          error:
+            "Enter a whole number from 0 to 100, at least the minimum new volunteer spots.",
+        },
+      ].map(({ name, label, help, error }) => (
+        <StepperField
+          id={`${id}-${name}`}
+          name={name}
+          label={label}
+          help={help}
+          min="0"
+          max="100"
+          value={limits[name as keyof typeof defaultEventLimits]}
+          required
+          error={error}
+        />
+      ))}
+    </div>
+  </FieldGroup>
+)}
+<FieldGroup
+  id={`${id}-registration-group`}
+  heading={past ? "Visibility" : "Registration"}
+>
+  {!past && (
+    <div class="volunteer-field">
+      <label for={`${id}-unregisterMinutes`}>
+        Registration closes (minutes after start)
+      </label>
+      <input
+        id={`${id}-unregisterMinutes`}
+        name="unregisterMinutes"
+        type="number"
+        min="0"
+        max={maxUnregisterMinutes}
+        step="1"
+        required
+        value={settings?.unregisterMinutes ?? defaultUnregisterMinutes}
+        aria-describedby={`${id}-unregisterMinutes-help error-${id}-unregisterMinutes`}
+      />
+      <p class="volunteer-help" id={`${id}-unregisterMinutes-help`}>
+        Volunteers can register and unregister until this many minutes after the
+        event starts, or until it ends.
+      </p>
+      <FieldError
+        field={`${id}-unregisterMinutes`}
+        message={`Enter a whole number from 0 to ${maxUnregisterMinutes}.`}
+      />
+    </div>
+  )}
   <fieldset class="volunteer-state-field volunteer-wide">
     <legend>Public visibility</legend>
     <div class="volunteer-state-selector">

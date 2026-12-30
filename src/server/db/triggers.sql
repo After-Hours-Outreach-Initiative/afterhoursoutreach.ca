@@ -40,9 +40,11 @@ BEGIN
             AND (v.registration_approved = 1 OR EXISTS (SELECT 1 FROM user WHERE id = v.user_id AND role = 'organizer'))
             AND (coalesce(e.includes_orientation, e.type = 'orientation') OR v.patrol_approved = 1)))
   );
+  -- Once an event starts, organizers record who came, so places no longer limit them.
   SELECT RAISE(ABORT, 'event_full')
   WHERE (SELECT count(*) FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed')
-    >= (SELECT spots FROM event WHERE id = NEW.event_id);
+    >= (SELECT spots FROM event WHERE id = NEW.event_id)
+    AND NOT (NEW.added_by IS NOT NULL AND EXISTS (SELECT 1 FROM event WHERE id = NEW.event_id AND starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)));
   -- Volunteers awaiting patrol approval are new, regardless of attendance or team.
   SELECT RAISE(ABORT, 'orientation_places_full')
   WHERE EXISTS (SELECT 1 FROM event e WHERE e.id = NEW.event_id
@@ -50,7 +52,8 @@ BEGIN
     AND (CASE WHEN NEW.user_id IS NULL THEN NEW.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = NEW.user_id AND v.patrol_approved = 1) END)
     AND (SELECT count(*) FROM signup s WHERE s.event_id = NEW.event_id AND s.status = 'confirmed'
       AND (CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END)) >=
-        (SELECT max_new_volunteers FROM event WHERE id = NEW.event_id);
+        (SELECT max_new_volunteers FROM event WHERE id = NEW.event_id)
+    AND NOT (NEW.added_by IS NOT NULL AND EXISTS (SELECT 1 FROM event WHERE id = NEW.event_id AND starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)));
   -- Count the candidate as well as existing bookings, then leave room for every
   -- outstanding reservation. Extras of either category share the general pool.
   SELECT RAISE(ABORT, 'signup_places_reserved')
@@ -64,7 +67,8 @@ BEGIN
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
   ) counts
   WHERE e.id = NEW.event_id AND counts.total + max(0, e.min_medic_spots - counts.medics)
-    + CASE WHEN coalesce(e.includes_orientation, e.type = 'orientation') THEN max(0, e.min_new_volunteer_spots - counts.new_volunteers) ELSE 0 END > e.spots;
+    + CASE WHEN coalesce(e.includes_orientation, e.type = 'orientation') THEN max(0, e.min_new_volunteer_spots - counts.new_volunteers) ELSE 0 END > e.spots
+    AND NOT (NEW.added_by IS NOT NULL AND e.starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER));
 END;
 --> statement-breakpoint
 
@@ -165,7 +169,10 @@ BEGIN
   );
   SELECT RAISE(ABORT, 'event_full')
   WHERE (SELECT count(*) FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed' AND id != OLD.id)
-    >= (SELECT spots FROM event WHERE id = NEW.event_id);
+    >= (SELECT spots FROM event WHERE id = NEW.event_id)
+    -- A past roster records who came, so its badges aren't held to place limits.
+    AND NOT (OLD.status = 'confirmed' AND OLD.event_id = NEW.event_id AND OLD.user_id IS NULL AND NEW.user_id IS NULL
+      AND EXISTS (SELECT 1 FROM event WHERE id = NEW.event_id AND starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)));
   SELECT RAISE(ABORT, 'orientation_places_full')
   WHERE EXISTS (SELECT 1 FROM event e WHERE e.id = NEW.event_id
       AND coalesce(e.includes_orientation, e.type = 'orientation'))
@@ -173,7 +180,6 @@ BEGIN
     AND (SELECT count(*) FROM signup s WHERE s.event_id = NEW.event_id AND s.status = 'confirmed' AND s.id != OLD.id
       AND (CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END)) >=
         (SELECT max_new_volunteers FROM event WHERE id = NEW.event_id)
-    -- A past roster records who came, so its badges aren't held to place limits.
     AND NOT (OLD.status = 'confirmed' AND OLD.event_id = NEW.event_id AND OLD.user_id IS NULL AND NEW.user_id IS NULL
       AND EXISTS (SELECT 1 FROM event WHERE id = NEW.event_id AND starts_at <= CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)));
   SELECT RAISE(ABORT, 'signup_places_reserved')
@@ -196,7 +202,9 @@ CREATE TRIGGER event_capacity_update
 BEFORE UPDATE OF spots ON event
 BEGIN
   SELECT RAISE(ABORT, 'capacity_below_signups')
-  WHERE NEW.spots < (SELECT count(*) FROM signup WHERE event_id = OLD.id AND status = 'confirmed');
+  WHERE NEW.spots < (SELECT count(*) FROM signup WHERE event_id = OLD.id AND status = 'confirmed')
+    -- A started event can hold more people than its places.
+    AND NEW.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER);
 END;
 --> statement-breakpoint
 
@@ -286,7 +294,8 @@ BEGIN
     typeof(NEW.min_medic_spots) != 'integer' OR NEW.min_medic_spots NOT BETWEEN 0 AND 100
     OR typeof(NEW.min_new_volunteer_spots) != 'integer' OR NEW.min_new_volunteer_spots NOT BETWEEN 0 AND 100
     OR typeof(NEW.max_new_volunteers) != 'integer' OR NEW.max_new_volunteers NOT BETWEEN NEW.min_new_volunteer_spots AND 100;
-  SELECT RAISE(ABORT, 'event_minimum_capacity') WHERE NEW.cancelled_at IS NULL AND NEW.spots < NEW.min_medic_spots
+  SELECT RAISE(ABORT, 'event_minimum_capacity') WHERE NEW.cancelled_at IS NULL
+    AND NEW.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER) AND NEW.spots < NEW.min_medic_spots
     + CASE WHEN coalesce(NEW.includes_orientation, NEW.type = 'orientation') THEN NEW.min_new_volunteer_spots ELSE 0 END;
 END;
 --> statement-breakpoint
@@ -358,9 +367,10 @@ BEGIN
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM signup s WHERE s.event_id = OLD.id AND s.status = 'confirmed'
   ) counts
-  WHERE counts.total + max(0, NEW.min_medic_spots - counts.medics)
+  WHERE NEW.starts_at > CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)
+    AND (counts.total + max(0, NEW.min_medic_spots - counts.medics)
       + CASE WHEN coalesce(NEW.includes_orientation, NEW.type = 'orientation') THEN max(0, NEW.min_new_volunteer_spots - counts.new_volunteers) ELSE 0 END > NEW.spots
-    OR (coalesce(NEW.includes_orientation, NEW.type = 'orientation') AND counts.new_volunteers > NEW.max_new_volunteers);
+    OR (coalesce(NEW.includes_orientation, NEW.type = 'orientation') AND counts.new_volunteers > NEW.max_new_volunteers));
   SELECT RAISE(ABORT, 'orientation_edit_conflict')
   WHERE NOT coalesce(NEW.includes_orientation, NEW.type = 'orientation')
     AND coalesce(OLD.includes_orientation, OLD.type = 'orientation') AND (

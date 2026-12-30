@@ -83,8 +83,8 @@ Saving a recurring date asks whether to apply the change to **This event**,
 **This and following events** or **All events**. Cancelling asks the same in
 the cancel form. Only the fields the organizer changed apply to the other
 dates. All events means every upcoming date, including dates edited on their
-own; this and following events skip those. Past events never change. Changing
-how often the series repeats or its last date applies only to this and
+own; this and following events skip those. Past dates never change with them.
+Changing how often the series repeats or its last date applies only to this and
 following events or all events, and cancels upcoming dates that no longer fit.
 Changing it back brings those dates back. Cancelling this and following events
 sets the last date to the day before, so it can be extended later.
@@ -118,14 +118,20 @@ registrants can see it, and volunteers can't register. Existing spots are
 not cancelled. New events default to off. “Public” does not grant visitor or
 pending-account access.
 
+Past events stay editable, one at a time: title, type, date, times, location, and
+visibility. Places and the registration deadline no longer apply, so the popup
+leaves them out. These edits don't send email, and a past event can't be
+cancelled. Moving the end time later makes the event current again. Moving it to an
+upcoming date applies its places again and emails registered volunteers.
+
 ### Event volunteers list
 
 The bottom of the event card has a roster details element that shows the list
 of volunteers when expanded. Organizers can add, edit, move, and remove
 volunteers at any time: before registration opens, while the event is closed or
-hidden, and after it has passed. Cancelled events can't change. Adding or moving
-someone still needs a free spot, and upcoming events keep their medic and new
-volunteer places.
+hidden, and after it has passed. Cancelled events can't change. Upcoming events
+hold organizers to their free spots and medic and new volunteer places. Once an
+event starts, organizers can add or move in anyone, even past its spots.
 
 **Edit volunteer** corrects the name, New volunteer, and Medic badges of someone
 an organizer added by name. People with accounts edit their own details. A move

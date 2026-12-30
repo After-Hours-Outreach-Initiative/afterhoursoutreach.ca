@@ -682,11 +682,11 @@ test("events retain recurring dates, polling, actions and past events without fi
     "open",
     "",
   );
+  // Past events stay editable, but can't be cancelled.
   await expect(
-    pastOccurrence.locator(
-      '[data-event-save], [data-event-cancel], [data-show-dialog^="event-editor-"]',
-    ),
-  ).toHaveCount(0);
+    pastOccurrence.locator('[data-show-dialog^="event-editor-"]'),
+  ).toHaveCount(1);
+  await expect(pastOccurrence.locator("[data-event-cancel]")).toHaveCount(0);
   // The ended date moves to history; every later date was already listed.
   await expect(cards).toHaveCount(before + added + 1);
   const approval = page.waitForResponse((response) =>

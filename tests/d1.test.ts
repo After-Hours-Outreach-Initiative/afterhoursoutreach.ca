@@ -912,7 +912,165 @@ test("organizers add, edit, move and remove volunteers on closed, hidden and pas
   await assert.rejects(addManualSignup(env.DB, organizer, "past", plain));
 });
 
-test("organizer staged additions to past events search eligible accounts and commit mixed lists atomically", async () => {
+test("organizers edit past events' details and add volunteers beyond their places, silently", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("past-volunteer", "volunteer");
+  const day = 86_400_000;
+  // Older than the reserved-place rules: fewer places than it reserves.
+  await env.DB.prepare(
+    `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
+      min_medic_spots,min_new_volunteer_spots,max_new_volunteers,open,hidden,created_by,created_at,updated_at)
+      VALUES ('over','patrol',1,?,'Old point',4,2,2,2,1,0,?,0,0)`,
+  )
+    .bind(Date.now() + day, organizer.id)
+    .run();
+  const plain = { name: "Walk-in", medic: false, newVolunteer: false };
+  await assert.rejects(
+    addEventVolunteers(env.DB, organizer, "over", [plain]),
+    statusError(409),
+  );
+  await env.DB.prepare("UPDATE event SET spots=1, starts_at=? WHERE id='over'")
+    .bind(Date.now() - 7 * day)
+    .run();
+  await addEventVolunteers(env.DB, organizer, "over", [
+    { userId: volunteer.id },
+    plain,
+    { ...plain, name: "New one", newVolunteer: true },
+    { ...plain, name: "New two", newVolunteer: true },
+    { ...plain, name: "New three", newVolunteer: true },
+  ]);
+  const roster = await listRosters(env.DB, organizer, ["over"]);
+  assert.equal(roster.length, 5);
+  // Badges on an over-full past roster can still be corrected.
+  const walkIn = roster.find(({ fullName }) => fullName === "Walk-in")!;
+  await editManualSignup(env.DB, organizer, walkIn.id, walkIn.signupVersion, {
+    ...plain,
+    medic: true,
+  });
+
+  const event = await findEvent(env.DB, "over");
+  const input = {
+    includesOrientation: true,
+    startsAt: new Date(event.startsAt - day).toISOString(),
+    title: "Holiday patrol",
+    endTime: "22:15",
+    meetingPoint: "New point",
+    meetingPointUrl: "https://example.org/map",
+    spots: event.spots,
+    open: false,
+    hidden: true,
+  };
+  await assert.rejects(
+    saveEvent(env.DB, volunteer, input, "over", event.updatedAt),
+    statusError(403),
+  );
+  await assert.rejects(
+    saveEvent(env.DB, organizer, input, "over", event.updatedAt + 1),
+    statusError(409),
+  );
+  await assert.rejects(
+    saveEvent(
+      env.DB,
+      organizer,
+      { ...input, startsAt: new Date(Date.now() + day).toISOString() },
+      "over",
+      event.updatedAt,
+    ),
+    // Upcoming again, it has to fit its places.
+    statusError(400),
+  );
+  // New volunteers on the roster still need the orientation.
+  await assert.rejects(
+    saveEvent(
+      env.DB,
+      organizer,
+      { ...input, includesOrientation: false },
+      "over",
+      event.updatedAt,
+    ),
+    statusError(409),
+  );
+  // Asking for email changes nothing: the event is over.
+  await saveEvent(env.DB, organizer, input, "over", event.updatedAt, true);
+  const saved = await findEvent(env.DB, "over");
+  assert.deepEqual(
+    [saved.title, saved.endTime, saved.meetingPoint, saved.spots, saved.hidden],
+    ["Holiday patrol", "22:15", "New point", 1, 1],
+  );
+  assert.equal(saved.startsAt, event.startsAt - day);
+  assert.equal((await listRosters(env.DB, organizer, ["over"])).length, 5);
+  assert.equal(
+    await env.DB.prepare("SELECT count(*) n FROM event_notification").first(
+      "n",
+    ),
+    0,
+  );
+  // An over-full roster can't become upcoming, whatever the app allows.
+  await assert.rejects(
+    env.DB.prepare("UPDATE event SET spots=4, starts_at=? WHERE id='over'")
+      .bind(Date.now() + day)
+      .run(),
+    /capacity_below_signups|orientation_edit_conflict/,
+  );
+});
+
+test("a patrol ended or dated by mistake can become current or upcoming again", async () => {
+  const organizer = await manualRosterActor("manual-organizer", "organizer");
+  const volunteer = await manualRosterActor("mistake-volunteer", "volunteer");
+  const hour = 3_600_000;
+  const now = Date.parse("2026-12-26T05:00:00Z");
+  const ended = vancouverInput(now - hour).slice(11);
+  const later = vancouverInput(now + hour).slice(11);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    const input = {
+      includesOrientation: false,
+      startsAt: new Date(now - 2 * hour).toISOString(),
+      endTime: later,
+      meetingPoint: "Hall",
+      meetingPointUrl: "",
+      open: true,
+      hidden: false,
+      spots: 12,
+    };
+    await saveEvent(env.DB, organizer, input);
+    const [{ id }] = await listEvents(env.DB, organizer);
+    await addEventVolunteers(env.DB, organizer, id, [{ userId: volunteer.id }]);
+    const save = async (change: object) =>
+      saveEvent(
+        env.DB,
+        organizer,
+        { ...input, ...change },
+        id,
+        (await findEvent(env.DB, id)).updatedAt,
+        true,
+      );
+    const view = async () =>
+      (await listEvents(env.DB, organizer, undefined, "manage-past")).length
+        ? "past"
+        : "current";
+    const emails = () =>
+      env.DB.prepare("SELECT count(*) n FROM event_notification").first("n");
+    // An end time that has already passed, then the right one.
+    await save({ endTime: ended });
+    assert.equal(await view(), "past");
+    await save({ endTime: later });
+    assert.equal(await view(), "current");
+    assert.equal(await emails(), 0);
+    // The wrong date, then the right one: volunteers hear about the new date.
+    await save({ endTime: ended });
+    await save({ startsAt: new Date(now - 200 * hour).toISOString() });
+    assert.equal(await view(), "past");
+    assert.equal(await emails(), 0);
+    await save({ startsAt: new Date(now + 48 * hour).toISOString() });
+    assert.equal(await view(), "current");
+    assert.equal(await emails(), 1);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("organizer staged additions search eligible accounts and commit mixed lists atomically", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("staged-volunteer", "volunteer");
   const inactive = await manualRosterActor("staged-inactive", "volunteer");
@@ -1021,6 +1179,10 @@ test("organizer staged additions to past events search eligible accounts and com
     ]),
     statusError(409),
   );
+  // Only upcoming events hold organizers to their places.
+  await env.DB.prepare("UPDATE event SET starts_at=? WHERE id='staged-event'")
+    .bind(Date.now() + 86_400_000)
+    .run();
   // Category restrictions are not total-capacity errors when the batch fits.
   for (const [isNewVolunteer, message] of [
     [false, orientationReservedMessage],
@@ -4618,7 +4780,7 @@ test("organizers can name a patrol or series and reset a single title", async ()
   assert.equal((await findEvent(env.DB, series[1].id))?.title, "Weekly patrol");
 });
 
-test("organizers can edit a running patrol until its end", async () => {
+test("organizers can edit a running patrol and one that just ended", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const startsAt = Date.now() - 3600000;
   const endTime = vancouverInput(startsAt + 7200000).slice(11);
@@ -4650,10 +4812,14 @@ test("organizers can edit a running patrol until its end", async () => {
   assert.equal(edited.title, "Ongoing edit");
   const clock = vi.spyOn(Date, "now").mockReturnValue(patrolEnd(edited));
   try {
-    await assert.rejects(
-      saveEvent(env.DB, organizer, input, event.id, edited.updatedAt),
-      /Past events cannot be edited/,
+    await saveEvent(
+      env.DB,
+      organizer,
+      { ...input, title: "Ended edit" },
+      event.id,
+      edited.updatedAt,
     );
+    assert.equal((await findEvent(env.DB, event.id)).title, "Ended edit");
   } finally {
     clock.mockRestore();
   }
