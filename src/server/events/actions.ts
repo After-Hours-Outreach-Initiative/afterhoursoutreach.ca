@@ -30,7 +30,24 @@ const id = z.string().min(1).max(200);
 const reason = z.string().trim().max(1000).default("");
 const kitCount = z.int().min(0).max(maxKits).nullable();
 const seriesScope = z.enum(["future", "all"]).default("future");
-export const eventActionSchema = z.discriminatedUnion("action", [
+/** Pages opened before a release, and changes already waiting to be undone, can
+ * still name the retired orientation setting. Drop it instead of refusing them. */
+function withoutOrientation(input: unknown) {
+  if (!input || typeof input !== "object") return input;
+  return Object.fromEntries(
+    Object.entries(input).map(([key, value]) => {
+      if (
+        !["event", "series", "template", "changes"].includes(key) ||
+        !value ||
+        typeof value !== "object"
+      )
+        return [key, value];
+      const { includesOrientation: _retired, ...settings } = value;
+      return [key, settings];
+    }),
+  );
+}
+const actionSchema = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("record-kits"),
     id,
@@ -121,6 +138,7 @@ export const eventActionSchema = z.discriminatedUnion("action", [
     operation: z.uuid(),
   }),
 ]);
+export const eventActionSchema = z.preprocess(withoutOrientation, actionSchema);
 export type EventActionInput = z.infer<typeof eventActionSchema>;
 
 /** Run one validated events API action. The caller sends any email. */

@@ -914,12 +914,6 @@ body:has(
 .volunteer-spot-limits > .volunteer-stepper-field + .volunteer-stepper-field {
   border-top: var(--volunteer-border);
 }
-.volunteer-form:not(:has([name="includesOrientation"][value="true"]:checked))
-  .volunteer-stepper-field:has(
-    input:is([name="minNewVolunteerSpots"], [name="maxNewVolunteers"])
-  ) {
-  display: none;
-}
 @container (width < 24rem) {
   .volunteer-stepper-field-primary {
     grid-template-columns: minmax(0, 1fr);
@@ -2277,10 +2271,10 @@ body:has(
   @apply text-sm/[inherit];
   color: #a1a1aa;
 }
-.event-roster-orientation {
+.event-roster-approval {
   margin-top: 0.75rem;
 }
-.event-roster-orientation .btn {
+.event-roster-approval .btn {
   max-width: 100%;
   white-space: normal;
 }

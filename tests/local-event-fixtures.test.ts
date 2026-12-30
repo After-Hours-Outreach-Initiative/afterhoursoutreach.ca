@@ -183,8 +183,8 @@ test("manual presets cover application, orientation, patrol, medic and access st
           Number(preset.applicationApproved),
           Number(!preset.draft && preset.active),
           Number(preset.patrolApproved),
-          Number(preset.orientation === "attended"),
-          Number(preset.orientation === "booked"),
+          Number(preset.registration === "attended"),
+          Number(preset.registration === "booked"),
           Number(
             preset.sampleKey === "dana" &&
               preset.applicationApproved &&
@@ -721,8 +721,8 @@ test("account descriptions follow edited database state rather than preset names
     hasDraft: false,
     active: true,
     patrolApproved: true,
-    orientationAttended: true,
-    orientationBooked: false,
+    patrolAttended: true,
+    patrolBooked: false,
     medicSelected: true,
     medicEligible: true,
     twoFactorEnabled: false,
@@ -773,7 +773,7 @@ test("local fixtures restore open, full, hidden, and past events in the real sch
         "SELECT spots, (SELECT count(*) FROM signup WHERE event_id = event.id AND status = 'confirmed') AS confirmed FROM event WHERE id = ?",
       )
       .get(fixtureEventId("full-patrol"))!;
-    assert.equal(full.spots, Number(full.confirmed) + 2);
+    assert.equal(full.spots, Number(full.confirmed) + 4);
     const hidden = db
       .prepare("SELECT open, hidden FROM event WHERE id = ?")
       .get(fixtureEventId("hidden-orientation"))!;

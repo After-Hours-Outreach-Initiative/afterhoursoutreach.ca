@@ -1,4 +1,3 @@
-import { assertOrientationKept } from "./orientation-check";
 import { z } from "zod";
 import {
   eventCancelledEmail,
@@ -27,7 +26,6 @@ import {
   approvedMedicSql,
   applicationReadyForReviewSql,
   attendeeCategorySql,
-  includesOrientationSql,
   medicMarkSql,
   nowMsSql,
   personDisplayNameSql,
@@ -40,9 +38,9 @@ import {
 } from "./sql";
 import {
   availableSignupSpots,
-  orientationCapacityMessage,
+  eventCapacityMessage,
   overLimitsMessage,
-  validOrientationCapacity,
+  validEventCapacity,
 } from "./policy";
 import { databaseErrorMessage, databaseWriteError } from "./errors";
 import {
@@ -86,9 +84,6 @@ export {
 } from "./patrol-series";
 
 const eventFieldsSchema = z.strictObject({
-  // Accept old clients during rollout; includesOrientation is the public model.
-  type: z.enum(["patrol", "orientation"]).optional(),
-  includesOrientation: z.boolean().optional(),
   startsAt: z.iso.datetime({ offset: true }),
   title: z.string().trim().max(100).optional(),
   endTime: z
@@ -111,17 +106,8 @@ const eventFieldsSchema = z.strictObject({
 export const eventRequestSchema = eventFieldsSchema.extend(
   eventSettingInputFields,
 );
-const eventValuesSchema = eventFieldsSchema
-  .refine(
-    (value) =>
-      value.includesOrientation !== undefined || value.type !== undefined,
-  )
-  .transform(({ type, ...value }) => ({
-    ...value,
-    includesOrientation: value.includesOrientation ?? type === "orientation",
-  }));
-export const eventSchema = eventValuesSchema.refine(validOrientationCapacity, {
-  message: orientationCapacityMessage,
+export const eventSchema = eventFieldsSchema.refine(validEventCapacity, {
+  message: eventCapacityMessage,
   path: ["spots"],
 });
 export const bulkEventSchema = z.strictObject({
@@ -144,7 +130,6 @@ export const bulkEventSchema = z.strictObject({
       minNewVolunteerSpots: true,
       maxNewVolunteers: true,
       unregisterMinutes: true,
-      includesOrientation: true,
       open: true,
       hidden: true,
     })
@@ -168,8 +153,6 @@ export interface EventRow extends EventLimits {
   endTime?: string;
   title?: string;
   id: string;
-  type: "patrol" | "orientation";
-  includesOrientation: number;
   seriesId: string | null;
   occurrenceDate: string | null;
   inSignupWindow: number;
@@ -231,8 +214,7 @@ export interface PublicRoster {
   version: string;
 }
 const eventColumns = `
-  e.id, CASE WHEN ${includesOrientationSql()} THEN 'orientation' ELSE 'patrol' END AS type,
-  ${includesOrientationSql()} AS includesOrientation, e.starts_at AS startsAt,
+  e.id, e.starts_at AS startsAt,
   e.series_id AS seriesId, e.occurrence_date AS occurrenceDate,
   ${recurringSignupWindowSql()} AS inSignupWindow,
   e.title AS title,   e.end_time AS endTime,   e.meeting_point AS meetingPoint, e.meeting_point_url AS meetingPointUrl,
@@ -278,11 +260,10 @@ export interface SignupCandidate {
 
 // Shared by organizer search and the atomic batch guard. Account roles always
 // come from the account, not from event-local manual role inputs.
-// Existing bookings exclude only the same event, never another orientation.
+// Existing bookings exclude only the same event, never another event.
 const signupCandidateSql = `u.deleted_at IS NULL AND u.email_verified = 1
   AND v.active = 1 AND (v.registration_approved = 1 OR u.role = 'organizer')
   AND (u.role = 'organizer' OR v.patrol_approved = 1 OR ${applicationReadyForReviewSql})
-  AND (${includesOrientationSql()} OR v.patrol_approved = 1)
   AND NOT EXISTS(SELECT 1 FROM signup booked
     WHERE booked.event_id = e.id AND booked.user_id = u.id AND booked.status = 'confirmed')`;
 
@@ -360,7 +341,7 @@ async function requireWithinLimits(
 
 const placesRefused = (error: unknown) =>
   !(error instanceof RequestError) &&
-  ["event_full", "signup_places_reserved", "orientation_places_full"].some(
+  ["event_full", "signup_places_reserved", "new_volunteer_places_full"].some(
     (value) => databaseErrorMessage(error).includes(value),
   );
 
@@ -383,14 +364,6 @@ export async function addEventVolunteers(
     );
   await ensurePatrolOccurrences(db);
   const event = await findEvent(db, eventId);
-  if (
-    parsed.data.some((row) => !("userId" in row) && row.newVolunteer) &&
-    !event.includesOrientation
-  )
-    throw new RequestError(
-      409,
-      "New volunteers need an event with orientation.",
-    );
   const rows = parsed.data.map((row) => ({ id: crypto.randomUUID(), ...row }));
   const email = notify ? registrationAddedEmail(event) : null;
   const registered = rows.flatMap((row) =>
@@ -534,14 +507,6 @@ export async function listUpcomingPublicEvents(db: Env["DB"]) {
   return rows.results;
 }
 
-// Historical completion records alone do not grant patrol approval. Organizers and
-// patrol-approved volunteers retain full visibility, including legacy approvals.
-function volunteerEventVisibilitySql(actor: Actor | null) {
-  return actor?.role === "organizer" || actor?.patrolApproved
-    ? "1"
-    : includesOrientationSql();
-}
-
 export async function listEvents(
   db: Env["DB"],
   actor: Actor | null,
@@ -638,7 +603,6 @@ export async function listEvents(
           `${select}
         WHERE ${notDeleted} AND ${phase}
           AND e.cancelled_at IS NULL
-          AND ${volunteerEventVisibilitySql(actor)}
           AND (${past ? "1" : recurringSignupWindowSql()} OR e.id IN (SELECT value FROM running) OR EXISTS(
             SELECT 1 FROM signup own WHERE own.event_id = e.id AND own.user_id = ? AND own.status = 'confirmed'
           ))
@@ -800,16 +764,16 @@ export async function saveEvent(
       Date.parse((input as { startsAt?: string })?.startsAt ?? "") > Date.now()
     ),
   );
-  const parsed = (history ? eventValuesSchema : eventSchema).safeParse(
+  const parsed = (history ? eventFieldsSchema : eventSchema).safeParse(
     withEventSettings(input, old ?? undefined),
   );
   if (!parsed.success)
     throw new RequestError(
       400,
       parsed.error.issues.find(
-        (issue) => issue.message === orientationCapacityMessage,
+        (issue) => issue.message === eventCapacityMessage,
       )?.message ??
-        "Check the event type, date, capacity (1–100), volunteer limits (0–100), meeting point, and HTTPS map link.",
+        "Check the date, capacity (1–100), volunteer limits (0–100), meeting point, and HTTPS map link.",
     );
   const data = {
     ...parsed.data,
@@ -832,12 +796,11 @@ export async function saveEvent(
               spots, min_medic_spots, min_new_volunteer_spots, max_new_volunteers, unregister_minutes,
               open, hidden, created_by, created_at, updated_at
             )
-            SELECT ?, 'patrol', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            SELECT ?, 'patrol', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             WHERE ${writePermission(true)}`,
           )
           .bind(
             id,
-            Number(data.includesOrientation),
             startsAt,
             data.title,
             data.endTime,
@@ -870,9 +833,7 @@ export async function saveEvent(
         const expected =
           key === "startsAt"
             ? startsAt
-            : key === "open" ||
-                key === "hidden" ||
-                key === "includesOrientation"
+            : key === "open" || key === "hidden"
               ? Number(data[key])
               : key === "meetingPointUrl"
                 ? data[key] || null
@@ -880,13 +841,11 @@ export async function saveEvent(
         return old[key as keyof EventRow] !== expected;
       });
       if (!fields.length) return { operation, message: "No event changes." };
-      if (old.includesOrientation && !data.includesOrientation)
-        await assertOrientationKept(db, [old.id]);
       const results = await db.batch([
         db
           .prepare(
             `UPDATE event
-            SET includes_orientation = ?, starts_at = ?,
+            SET starts_at = ?,
                 title = ?,
                 end_time = ?,
                 meeting_point = ?,
@@ -905,7 +864,6 @@ export async function saveEvent(
               AND ${writePermission(true)}`,
           )
           .bind(
-            Number(data.includesOrientation),
             startsAt,
             data.title,
             data.endTime,
@@ -930,7 +888,6 @@ export async function saveEvent(
           id,
           eventChangedEmail({
             ...old,
-            includesOrientation: Number(data.includesOrientation),
             startsAt,
             meetingPoint: data.meetingPoint,
           }),
@@ -981,12 +938,6 @@ export async function bulkSaveEvents(
       .all<EventRow>()
   ).results;
   const oldById = new Map(oldRows.map((row) => [row.id, row]));
-  // Dropping the orientation from selected events that need it.
-  if (changes.includesOrientation === false)
-    await assertOrientationKept(
-      db,
-      oldRows.filter((row) => row.includesOrientation).map((row) => row.id),
-    );
   const operation = crypto.randomUUID();
   const now = Date.now();
   let changedCount = 0;
@@ -1021,16 +972,14 @@ export async function bulkSaveEvents(
     }
     const next = {
       ...old,
-      includesOrientation:
-        changes.includesOrientation ?? Boolean(old.includesOrientation),
       spots: changes.spots ?? old.spots,
       minMedicSpots: changes.minMedicSpots ?? old.minMedicSpots,
       minNewVolunteerSpots:
         changes.minNewVolunteerSpots ?? old.minNewVolunteerSpots,
       maxNewVolunteers: changes.maxNewVolunteers ?? old.maxNewVolunteers,
     };
-    if (!validOrientationCapacity(next))
-      throw new RequestError(400, orientationCapacityMessage);
+    if (!validEventCapacity(next))
+      throw new RequestError(400, eventCapacityMessage);
     const fields = Object.keys(changes).filter((key) => {
       const value = changes[key as keyof typeof changes];
       const normalized =
@@ -1049,7 +998,6 @@ export async function bulkSaveEvents(
       : null;
     const content = eventChangedEmail({
       ...old,
-      includesOrientation: Number(next.includesOrientation),
       startsAt,
       meetingPoint: changes.meetingPoint ?? old.meetingPoint,
     });
@@ -1084,7 +1032,6 @@ export async function bulkSaveEvents(
     minNewVolunteerSpots: "min_new_volunteer_spots",
     maxNewVolunteers: "max_new_volunteers",
     unregisterMinutes: "unregister_minutes",
-    includesOrientation: "includes_orientation",
     open: "open",
     hidden: "hidden",
   };
@@ -1426,15 +1373,6 @@ export async function editManualSignup(
   if (medic !== Boolean(row.medic)) fields.push("medic");
   if (newVolunteer !== Boolean(row.newVolunteer)) fields.push("newVolunteer");
   if (!fields.length) return { message: "No changes to save." };
-  if (
-    fields.includes("newVolunteer") &&
-    newVolunteer &&
-    !(await findEvent(db, row.eventId)).includesOrientation
-  )
-    throw new RequestError(
-      409,
-      "New volunteers need an event with orientation.",
-    );
   // Only badge edits trigger the database's capacity checks.
   const badges = fields.includes("medic") || fields.includes("newVolunteer");
   const operation = crypto.randomUUID();
@@ -1487,12 +1425,7 @@ export async function addManualSignup(
       "Enter a name of 1–200 characters and valid roles.",
     );
   await ensurePatrolOccurrences(db);
-  const event = await findEvent(db, eventId);
-  if (parsed.data.newVolunteer && !event.includesOrientation)
-    throw new RequestError(
-      409,
-      "New volunteers need an event with orientation.",
-    );
+  await findEvent(db, eventId);
   const operation = crypto.randomUUID();
   const now = Date.now();
   try {
@@ -1550,7 +1483,6 @@ export async function listPublicRosters(
     LEFT JOIN profile p ON p.user_id = s.user_id LEFT JOIN user u ON u.id = s.user_id
      WHERE s.status = 'confirmed' AND e.id IN (SELECT value FROM json_each(?))
       AND e.cancelled_at IS NULL
-      AND ${volunteerEventVisibilitySql(actor)}
       AND (e.id IN (SELECT value FROM json_each(?)) OR (e.starts_at > ? AND (${recurringSignupWindowSql()} OR EXISTS(
         SELECT 1 FROM signup own WHERE own.event_id = e.id AND own.user_id = ? AND own.status = 'confirmed'
       ))))

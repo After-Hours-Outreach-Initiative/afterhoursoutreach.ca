@@ -64,9 +64,6 @@ test("roster links open profile pages with one readable patrol approval card", a
     await expect(patrolApproval).toBeVisible();
     await expectReadableCard(patrolApproval);
     await expect(
-      patrolApproval.locator("[data-orientation-status]"),
-    ).toHaveCount(0);
-    await expect(
       patrolApproval.getByRole("button", {
         name: "Approve for patrols",
         exact: true,

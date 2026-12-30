@@ -1,33 +1,28 @@
 ---
 title: Events
-description: Patrol and orientation visibility, sign-ups, and organizer management.
+description: Patrol visibility, sign-ups, and organizer management.
 ---
 
-Product rules for patrols, orientations, sign-ups, and organizer management. See
+Product rules for patrols, sign-ups, and organizer management. See
 [Event implementation](/implementation/events/) for API and persistence details.
 
-Patrols and orientations show up at the bottom of the `/volunteer` page. An
-active account with an organizer-approved application is required to view events or
-sign up for either. Organizers retain access through their role.
+Patrols show up at the bottom of the `/volunteer` page. An
+active account with an organizer-approved application is required to view or
+sign up for patrols. Organizers retain access through their role.
 
-## Orientations
+## New volunteers
 
-New volunteers usually sign up for an orientation first. Patrol signups require
-an organizer's patrol approval, usually given from the orientation roster. An
-orientation booking is not required for approval and does not grant it.
+New volunteers can sign up for any patrol, subject to its capacity, reserved places,
+new volunteer limit, and recurring signup window. They stay new until an organizer
+approves them for patrols, usually from a patrol's roster.
 
 Progression and avatar colours follow manual approval everywhere: volunteers awaiting
 patrol approval are blue, patrol-approved outreach volunteers are green, and
-patrol-approved medic-team volunteers are red. Orientation bookings never change a
-category, medic eligibility, or reserved-place counts. Volunteers awaiting
-patrol approval may book multiple upcoming orientations, subject to each event's
-capacity, reserved places, and recurring signup window.
-
-Orientations use the same cards, edit view, and volunteer list as patrols.
+patrol-approved medic-team volunteers are red.
 
 ## Event list
 
-A list of event cards for patrols and orientations, each consists of the date,
+A list of event cards, each consists of the date,
 the start time, the meeting location, and how many spots are left. An event stays
 in the upcoming list, marked **Ongoing**, until its end time (11:30 p.m. by
 default), then moves to past events. Cards don't show the end time; organizers
@@ -67,9 +62,7 @@ Each event has a sign up button, which adds a green "Signed up"
 badge and the sign up button turns into a cancel button.
 
 Volunteers awaiting application approval cannot view events. After application
-approval, volunteers who have not been approved for patrols can sign up for orientations.
-Patrols are shown without a sign up button, with a note that organizer approval
-is required.
+approval they can sign up for any patrol with a place for them.
 
 ### 3. Organizers
 
@@ -145,5 +138,3 @@ one emails them; other changes to past events don't. The
 organizer is prompted to save with or without email; no email is sent or queued
 unless they choose to send one. Event edits/cancellations and volunteer
 access/role changes use the same optional email prompt.
-
-On an orientation, the list also has a completed checkbox for each volunteer.

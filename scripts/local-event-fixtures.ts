@@ -44,14 +44,12 @@ export function localEventFixtures(now = Date.now()) {
   const events = [
     {
       key: "orientation",
-      type: "orientation",
       startsAt: date(3, "18:00"),
       point: "Strathcona Community Centre",
       spots: 12,
     },
     {
       key: "patrol",
-      type: "patrol",
       startsAt: date(5),
       point: school,
       spots: 8,
@@ -59,16 +57,14 @@ export function localEventFixtures(now = Date.now()) {
     },
     {
       key: "full-patrol",
-      type: "patrol",
       startsAt: date(12),
       point: school,
-      // One booked general place plus two outstanding medic reservations.
-      spots: 3,
+      // One booked general place plus the medic and new volunteer reservations.
+      spots: 5,
       map,
     },
     {
       key: "hidden-orientation",
-      type: "orientation",
       startsAt: date(15),
       point: "Location to be confirmed",
       spots: 10,
@@ -78,16 +74,15 @@ export function localEventFixtures(now = Date.now()) {
     // only this newly inserted fixture to the past after recording its roster.
     {
       key: "past-orientation",
-      type: "orientation",
       startsAt: date(1, "18:00"),
-      point: "Sample past orientation",
+      point: "Sample past patrol",
       spots: 12,
     },
   ];
   for (const event of events) {
     statements.push(`INSERT INTO event (id, type, starts_at, meeting_point, meeting_point_url,
       spots, open, hidden, created_by, created_at, updated_at)
-      SELECT ${quote(fixtureEventId(event.key))}, ${quote(event.type)}, ${event.startsAt},
+      SELECT ${quote(fixtureEventId(event.key))}, 'patrol', ${event.startsAt},
       ${quote(event.point)}, ${event.map ? quote(event.map) : "NULL"}, ${event.spots},
       ${event.hidden ? 0 : 1}, ${event.hidden ? 1 : 0}, ${robin}, ${now}, ${now}
       WHERE NOT EXISTS (SELECT 1 FROM event WHERE id = ${quote(fixtureEventId(event.key))})
@@ -111,7 +106,6 @@ export function localEventFixtures(now = Date.now()) {
         JOIN profile p ON p.user_id = v.user_id
         WHERE e.id = ${eventId} AND e.open = 1 AND e.hidden = 0 AND e.cancelled_at IS NULL
         AND e.starts_at > (julianday('now') - 2440587.5) * 86400000 AND v.active = 1 AND v.registration_approved = 1
-        AND (e.type = 'orientation' OR v.patrol_approved = 1)
         AND (SELECT count(*) FROM signup WHERE event_id = e.id AND status = 'confirmed') < e.spots)`);
   }
   const past = quote(fixtureEventId("past-orientation"));

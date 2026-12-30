@@ -73,7 +73,7 @@ test("site navigation keeps Volunteer until event access is available", () => {
   ]);
 });
 
-test("event access uses all three application milestones, not orientation attendance", () => {
+test("event access uses all three application milestones, not patrol attendance", () => {
   const actor: Actor = {
     id: "applicant",
     name: "Applicant",

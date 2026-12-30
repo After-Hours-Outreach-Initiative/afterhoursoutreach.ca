@@ -2,11 +2,7 @@ import {
   developmentStateProvider,
   type DevelopmentAccountState,
 } from "../accounts";
-import {
-  approvedMedicSql,
-  includesOrientationSql,
-  nowMsSql,
-} from "../../server/db/sql";
+import { approvedMedicSql, nowMsSql } from "../../server/db/sql";
 
 interface AccountRow {
   id: string;
@@ -22,8 +18,8 @@ interface AccountRow {
   active: number | null;
   patrolApproved: number | null;
   hasDraft: number;
-  orientationAttended: number;
-  orientationBooked: number;
+  patrolAttended: number;
+  patrolBooked: number;
   medicSelected: number;
   medicEligible: number;
   twoFactorEnabled: number;
@@ -42,10 +38,10 @@ export async function listLocalAccounts(db: Env["DB"], after?: string) {
     EXISTS (SELECT 1 FROM application_draft WHERE user_id=u.id) AS hasDraft,
     EXISTS (SELECT 1 FROM signup s JOIN event e ON e.id=s.event_id
       WHERE s.user_id=u.id AND s.status='confirmed' AND e.cancelled_at IS NULL
-      AND e.starts_at<=${nowMsSql} AND ${includesOrientationSql()}) AS orientationAttended,
+      AND e.starts_at<=${nowMsSql}) AS patrolAttended,
     EXISTS (SELECT 1 FROM signup s JOIN event e ON e.id=s.event_id
       WHERE s.user_id=u.id AND s.status='confirmed' AND e.cancelled_at IS NULL
-      AND e.starts_at>${nowMsSql} AND ${includesOrientationSql()}) AS orientationBooked,
+      AND e.starts_at>${nowMsSql}) AS patrolBooked,
     EXISTS (SELECT 1 FROM json_each(coalesce(p.teams, '[]')) WHERE value='medic') AS medicSelected,
     ${approvedMedicSql("u.id")} AS medicEligible
     FROM user u LEFT JOIN profile p ON p.user_id=u.id LEFT JOIN volunteer_status v ON v.user_id=u.id
@@ -71,8 +67,8 @@ export async function listLocalAccounts(db: Env["DB"], after?: string) {
         active: Boolean(row.active),
         patrolApproved: Boolean(row.patrolApproved),
         hasDraft: Boolean(row.hasDraft),
-        orientationAttended: Boolean(row.orientationAttended),
-        orientationBooked: Boolean(row.orientationBooked),
+        patrolAttended: Boolean(row.patrolAttended),
+        patrolBooked: Boolean(row.patrolBooked),
         medicSelected: Boolean(row.medicSelected),
         medicEligible: Boolean(row.active && row.medicEligible),
         twoFactorEnabled: Boolean(row.twoFactorEnabled),

@@ -15,7 +15,6 @@ export interface PendingChange {
 
 /** Event settings, as the event form names and shows them. */
 export interface EventSettings {
-  includesOrientation: boolean;
   meetingPoint: string;
   meetingPointUrl: string | null;
   spots: number;
@@ -30,11 +29,6 @@ const plural = (count: number, word: string) =>
   `${count} ${count === 1 ? word : `${word}s`}`;
 const number = (value: unknown) => String(value);
 const settings: [keyof EventSettings, string, (value: never) => string][] = [
-  [
-    "includesOrientation",
-    "Event type",
-    (value: boolean) => (value ? "Orientation + Patrol" : "Patrol"),
-  ],
   ["meetingPoint", "Meeting point", String],
   ["meetingPointUrl", "Map link", (value: string | null) => value || "None"],
   ["spots", "Volunteer spots", number],

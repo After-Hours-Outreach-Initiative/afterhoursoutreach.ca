@@ -105,7 +105,7 @@ test("homepage exposes only the next two published dates and remaining spot coun
       ["cancelled", first - 180_000, "patrol", 8, 1, 0, 1],
       ["deleted", first - 240_000, "patrol", 8, 1, 0, null],
       ["past", Date.now() - 86_400_000, "patrol", 8, 1, 0, null],
-      ["second", second, "orientation", 6, 1, 0, null],
+      ["second", second, "patrol", 6, 1, 0, null],
     ];
     await DB.batch(
       fixtures.map(([id, startsAt, type, spots, open, hidden, cancelledAt]) =>
@@ -147,7 +147,7 @@ test("homepage exposes only the next two published dates and remaining spot coun
     expect(publicSection.match(/volunteer-spots-open/g)).toHaveLength(2);
 
     await DB.prepare(
-      "UPDATE event SET spots = 1, min_medic_spots = 0 WHERE id = 'first'",
+      "UPDATE event SET spots = 1, min_medic_spots = 0, min_new_volunteer_spots = 0 WHERE id = 'first'",
     ).run();
     const fullSection = await readHomepage();
     expect(fullSection).toMatch(

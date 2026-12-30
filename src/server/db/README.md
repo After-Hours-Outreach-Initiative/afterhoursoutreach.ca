@@ -5,23 +5,23 @@ operations. Edit files here, not generated SQL in `drizzle/`.
 
 ## Where rules live
 
-| Source                        | Responsibility                                                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `schema.ts`                   | Tables, defaults, relationships, checks, and unique indexes.                                                                                     |
-| `triggers.sql`                | Atomic database invariants: signup eligibility/capacity, organizer approval, orientation places, visibility, and organizer protection/bootstrap. |
-| `events.ts`                   | Event/sign-up queries and workflows, version checks, audit records, and notification creation.                                                   |
-| `volunteers.ts`               | Approval, activation, roles, access-related cancellations, and sensitive-profile auditing.                                                       |
-| `profiles.ts`                 | Application validation and transactional profile updates.                                                                                        |
-| `application-drafts.ts`       | Owner-only incomplete application snapshots, optimistic revision checks, and atomic session/submission guards.                                   |
-| `access.ts`                   | Verified account context and authorization, rechecked inside writes.                                                                             |
-| `policy.ts`                   | User-facing signup eligibility previews and shared email policy. Previews do not replace atomic database enforcement.                            |
-| `sessions.ts`                 | Ownership-scoped session lookup and second-factor verification markers.                                                                          |
-| `notifications.ts`            | Outbox queries, retry eligibility, delivery leases, and delivery state.                                                                          |
-| `medic-certifications.ts`     | Certification reminder eligibility, renewal-cycle ledger, atomic claims, and bounded retry state.                                                |
-| `submission-notifications.ts` | Fixed-recipient review-entry ledger, transactional intents, production claims and shared budget reservations; Preview/legacy suppression.        |
-| `rate-limits.ts`              | Persistent request/email counters and cleanup.                                                                                                   |
-| `errors.ts`                   | Safe translation of database invariant errors into application errors.                                                                           |
-| `index.ts`, `sql.ts`          | Request-scoped Drizzle connection and shared SQL clock.                                                                                          |
+| Source                        | Responsibility                                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema.ts`                   | Tables, defaults, relationships, checks, and unique indexes.                                                                                       |
+| `triggers.sql`                | Atomic database invariants: signup eligibility/capacity, organizer approval, new volunteer places, visibility, and organizer protection/bootstrap. |
+| `events.ts`                   | Event/sign-up queries and workflows, version checks, audit records, and notification creation.                                                     |
+| `volunteers.ts`               | Approval, activation, roles, access-related cancellations, and sensitive-profile auditing.                                                         |
+| `profiles.ts`                 | Application validation and transactional profile updates.                                                                                          |
+| `application-drafts.ts`       | Owner-only incomplete application snapshots, optimistic revision checks, and atomic session/submission guards.                                     |
+| `access.ts`                   | Verified account context and authorization, rechecked inside writes.                                                                               |
+| `policy.ts`                   | User-facing signup eligibility previews and shared email policy. Previews do not replace atomic database enforcement.                              |
+| `sessions.ts`                 | Ownership-scoped session lookup and second-factor verification markers.                                                                            |
+| `notifications.ts`            | Outbox queries, retry eligibility, delivery leases, and delivery state.                                                                            |
+| `medic-certifications.ts`     | Certification reminder eligibility, renewal-cycle ledger, atomic claims, and bounded retry state.                                                  |
+| `submission-notifications.ts` | Fixed-recipient review-entry ledger, transactional intents, production claims and shared budget reservations; Preview/legacy suppression.          |
+| `rate-limits.ts`              | Persistent request/email counters and cleanup.                                                                                                     |
+| `errors.ts`                   | Safe translation of database invariant errors into application errors.                                                                             |
+| `index.ts`, `sql.ts`          | Request-scoped Drizzle connection and shared SQL clock.                                                                                            |
 
 HTTP request parsing and responses remain in `src/pages/api/v1/`. Better Auth's
 integration remains in `src/server/auth/`. Email transport and delivery orchestration
@@ -51,17 +51,17 @@ profiles are not backfilled and retain access without linking. `discord_link`
 is both the unique identity mapping and a durable, versioned role-sync outbox.
 Eligibility triggers enqueue changes in the same transaction as website writes.
 See the [Discord operations guide](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/docs/src/content/docs/implementation/discord.md).
-Orientation signup is neither an application-completion milestone nor a
+A patrol signup is neither an application-completion milestone nor a
 substitute for patrol approval. Only an organizer's patrol approval turns a new
 volunteer into an Outreach Volunteer.
 Organizer volunteer profiles display Applicant, New volunteer, and Outreach Volunteer/Medic
-progression, with a compact application tracker and the registered orientation.
+progression, with a compact application tracker and the registered patrol.
 Unapproved applications are **Application in progress** until form submission and
 Naloxone 101 confirmation are complete, then **Ready for review**. The review
 filter and its count include only ready, unrejected applications.
 **Approve for patrols** is available after application approval, without requiring
-an orientation booking. When the same action
-is used from a past orientation roster with an explicit event, it also records that
+a patrol booking. When the same action
+is used from a past patrol roster with an explicit event, it also records that
 entry's approver and approval time on `signup` in the version-guarded transaction.
 The roster's **Approved by** line uses only this attribution. Existing account-wide
 approvals do not imply approval from a particular entry. Both paths retain audit records
@@ -98,42 +98,32 @@ switching. Each write atomically checks session access, the prior revision, and
 the absence of a submitted profile. Profile submission deletes the draft in the
 same D1 batch; late autosaves cannot recreate it. User deletion cascades to drafts.
 
-## Patrols that include orientation
+## Patrol places
 
-Every event is a patrol; `includesOrientation` is an editable setting, not an
-exclusive event type. The legacy `event.type` column is retained without a parent
-table rebuild: a nullable `event.includes_orientation` override inherits
-`type = 'orientation'` when null. Historical orientations, signups and completion
-records are unchanged. New events use legacy `type = 'patrol'` and an explicit
-override, including recurring occurrences. Application queries expose the effective
-`includesOrientation` and temporarily retain a derived `type` for older callers.
-`eventSchema` accepts `includesOrientation` (boolean), or the legacy `type` input;
-when both are present the explicit orientation setting wins.
-`0015_patrol_orientation_capacity.sql` adds only columns and replacement triggers;
-apply it before deploying code that reads the new setting.
+Every event is a patrol that new volunteers can book. The legacy `event.type` and
+`includes_orientation` columns are written but never read, so the previous release
+keeps working during a rollout; a later migration removes them.
+`0051_patrols_without_orientation.sql` replaces the triggers that read them.
 
 Total capacity includes everyone. Organizer event settings control
 `minMedicSpots` (reserved **medic** places, default two),
-`minNewVolunteerSpots` (reserved **new volunteer** places with orientation, default
-two), and `maxNewVolunteers` (new volunteer cap with orientation, default four).
+`minNewVolunteerSpots` (reserved **new volunteer** places, default
+two), and `maxNewVolunteers` (new volunteer cap, default four).
 These are reservations, not minimum attendance requirements. Limits are whole
 numbers from 0–100; zero removes that reservation or disallows new volunteers.
 The new volunteer maximum cannot be below its reserved places.
 A medic must have `medic` in `profile.teams`, both authoritative organizer
-approvals (`registration_approved` and `patrol_approved`). Orientation
-registration is not a role requirement. No extra certification gate is imposed.
+approvals (`registration_approved` and `patrol_approved`). No extra certification gate is imposed.
 
-Patrols with orientation also apply their saved new volunteer reservation and cap.
 Anyone without manual patrol approval,
-including someone registered for a past orientation or with medic team interest,
+including someone registered for a past patrol or with medic team interest,
 counts only as a new volunteer. Patrol-approved volunteers are outreach volunteers
-or approved medics regardless of orientation registrations. Each person occupies one place.
+or approved medics. Each person occupies one place.
 The same categories drive event counts, public/organizer rosters, volunteer-list
 avatars, profile progression, capacity reservations, and Discord Medic eligibility.
 
 After a candidate is added, `total + max(0, minMedicSpots - medics) + outstandingNewVolunteers`
-must not exceed capacity; `outstandingNewVolunteers = max(0, minNewVolunteerSpots - newVolunteers)` only when
-orientation is included. Extra medics and additional new volunteers share the general
+must not exceed capacity; `outstandingNewVolunteers = max(0, minNewVolunteerSpots - newVolunteers)`. Extra medics and additional new volunteers share the general
 pool, without consuming the other category's outstanding reservations. Cancellations
 free the appropriate category. SQLite insert/update triggers enforce this atomically,
 including raw SQL, reactivation, reassignment and organizer moves (failed moves roll
@@ -146,7 +136,7 @@ to manual patrol approval and removes attendance-driven Discord sync triggers.
 It preserves all existing profiles, approvals, attendance and signups.
 
 New or edited events, series and templates need positive capacity covering all
-reserved places (two, or four with orientation, at the defaults).
+reserved places (four at the defaults).
 `0027_event_volunteer_limits.sql` adds defaulted limit columns to events, series
 and templates and replaces the enforcing triggers without rebuilding tables.
 Existing settings and bookings are not rewritten or
@@ -154,26 +144,19 @@ deleted, remain readable/cancellable, and must be corrected before new bookings 
 relevant edits. Invalid recurring defaults do not generate new occurrences.
 
 `0016_orientation_minimum_capacity.sql` adds insert/relevant-edit guards without
-rewriting historical one-place orientations, bookings, completion records, series
+rewriting historical one-place events, bookings, completion records, series
 or templates. Existing snapshots stay readable and cancellable. Legacy invalid
 recurring defaults do not generate new occurrences until corrected by an organizer;
 coverage maintenance itself does not change those defaults.
 
 Insert, reassignment/move and reactivation triggers enforce these limits inside
-the write. Orientation/capacity edits reject incompatible existing bookings,
-including removing orientation needed by a volunteer without patrol approval.
+the write.
 Bulk edits roll back their templates, versions, audits and notifications too.
 Existing historical excess bookings are not removed; status changes never
 silently cancel spots. All existing access, visibility, session and
 application-readiness checks still apply.
 
-Event lists and public rosters restrict volunteers without patrol approval to
-events that include orientation, including legacy and recurring events. This is
-enforced in both queries, not by browser filters or supplied event IDs. Organizers
-and patrol-approved volunteers retain full event visibility under the existing
-open/hidden/time-window rules, even without an orientation registration.
-
-`listEvents` includes effective `includesOrientation`, `newVolunteerConfirmed`
+`listEvents` includes `newVolunteerConfirmed`
 (confirmed volunteers awaiting patrol approval), `medicConfirmed` (manually approved
 medics), `medicEligible` (the viewer's medic eligibility), and category-aware
 `availableSpots`.
@@ -200,22 +183,22 @@ These are `signup` rows with a null `user_id` and event-local `manual_name`,
 Manual attendees share total capacity, reservations, new-volunteer caps, recurring
 signup windows, cancellation history, and atomic move/removal workflows with account
 registrations. New medics count only as new volunteers for capacity while retaining
-the medic avatar mark. New attendees require an event with orientation.
+the medic avatar mark.
 Both rosters abbreviate manual names using the existing display policy. Manual
 entries have no profile/approval actions and never receive notifications. Writes
 recheck the organizer's live session and create event audits. Migration
 `0028_manual_event_attendees.sql` preserves all existing registrations.
 
-## Orientation bookings
+## New volunteer bookings
 
-Application-approved new volunteers may hold multiple upcoming orientation
+Application-approved new volunteers may hold multiple upcoming
 bookings. Rebooking, reactivation, and organizer moves follow the same rule.
 Each event still enforces its capacity, reserved places, new-volunteer maximum,
 and one confirmed registration per account. Recurring signup windows also apply.
 
-Account age and orientation registrations do not determine who is new. Only
-explicit manual patrol approval changes that status or grants access to patrols
-without orientation. Approving from an orientation roster records the approver on
+Account age and past registrations do not determine who is new. Only
+explicit manual patrol approval changes that status. Revoking it makes someone new
+again and keeps their bookings. Approving from a patrol roster records the approver on
 that signup. Existing bookings and cancellation history are preserved.
 
 `0034_remove_orientation_completion.sql` drops the `orientation_completion` table,
@@ -257,7 +240,7 @@ notify?, scope?)` provides **this and following** editing, including
   The template contains `localTime`, `dayOffset` (−366…366 relative to
   each nominal date), meeting point/link, capacity, open and hidden. The effective
   template applies during generation too. Both series defaults and effective
-  templates include `includesOrientation` and all three volunteer limits, copied
+  templates include all three volunteer limits, copied
   to every new snapshot. Older API clients omitting limits retain saved values on
   edits; new records use the defaults. Bulk edits change only selected fields;
   individual overrides use the same setting through `saveEvent`. An earlier edit

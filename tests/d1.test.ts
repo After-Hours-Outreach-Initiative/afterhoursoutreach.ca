@@ -62,7 +62,7 @@ import {
   rejectApplication,
   viewVolunteerProfile,
   approveForPatrols,
-  findVolunteerOrientation,
+  findVolunteerPatrol,
 } from "../src/server/db/volunteers";
 import {
   medicNotificationDates,
@@ -178,6 +178,7 @@ test("Drizzle and capacity constraints work in the D1 runtime", async () => {
     starts_at: new Date(now.getTime() + 86_400_000),
     meeting_point: "Meeting point",
     spots: 3,
+    min_new_volunteer_spots: 0,
     created_by: "organizer",
     created_at: now,
     updated_at: now,
@@ -380,7 +381,7 @@ test("organizer audit history combines all sources, paginates tied timestamps, a
   assert.deepEqual((await listAuditLog(env.DB, organizer)).entries, []);
 });
 
-test("manual edits preserve registration identity and enforce permissions, versions and orientation limits", async () => {
+test("manual edits preserve registration identity and enforce permissions, versions and new volunteer limits", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("edit-viewer", "volunteer");
   const event = "editable";
@@ -459,17 +460,18 @@ test("manual edits preserve registration identity and enforce permissions, versi
 test("organizers add, move and remove name-only attendees with shared rosters, limits, audits and no mail", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("manual-viewer", "volunteer");
-  for (const [id, orientation] of [
+  for (const [id, reserved] of [
     ["manual-source", 1],
     ["manual-destination", 1],
-    ["manual-patrol", 0],
+    // Takes no new volunteers.
+    ["manual-full", 0],
   ] as const)
     await env.DB.prepare(
-      `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
-      min_medic_spots,min_new_volunteer_spots,max_new_volunteers,created_by,created_at,updated_at)
-      VALUES (?,'patrol',?,?,'Point',4,1,1,2,?,0,0)`,
+      `INSERT INTO event (id,type,min_new_volunteer_spots,starts_at,meeting_point,spots,
+      min_medic_spots,max_new_volunteers,created_by,created_at,updated_at)
+      VALUES (?,'patrol',?,?,'Point',4,1,?,?,0,0)`,
     )
-      .bind(id, orientation, Date.now() + 86_400_000, organizer.id)
+      .bind(id, reserved, Date.now() + 86_400_000, reserved * 2, organizer.id)
       .run();
   const input = { name: "General Person", medic: false, newVolunteer: false };
   await assert.rejects(
@@ -562,8 +564,8 @@ test("organizers add, move and remove name-only attendees with shared rosters, l
     "SELECT count(*) n FROM event_audit",
   ).first("n");
   await assert.rejects(
-    manageSignup(env.DB, organizer, newMedic.id, "manual-patrol", "", true),
-    statusError(403),
+    manageSignup(env.DB, organizer, newMedic.id, "manual-full", "", true),
+    statusError(409),
   );
   assert.equal(
     await env.DB.prepare("SELECT status FROM signup WHERE id=?")
@@ -646,8 +648,8 @@ test("concurrent manual and account signups cannot take each other's reserved ca
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const volunteer = await manualRosterActor("manual-viewer", "volunteer");
   await env.DB.prepare(
-    `INSERT INTO event (id,type,starts_at,meeting_point,spots,min_medic_spots,created_by,created_at,updated_at)
-    VALUES ('manual-race','patrol',?,'Point',2,1,?,0,0)`,
+    `INSERT INTO event (id,type,starts_at,meeting_point,spots,min_medic_spots,min_new_volunteer_spots,created_by,created_at,updated_at)
+    VALUES ('manual-race','patrol',?,'Point',2,1,0,?,0,0)`,
   )
     .bind(Date.now() + 86_400_000, organizer.id)
     .run();
@@ -933,7 +935,6 @@ test("organizers edit past events' details and add volunteers beyond their place
 
   const event = await findEvent(env.DB, "over");
   const input = {
-    includesOrientation: true,
     startsAt: new Date(event.startsAt - day).toISOString(),
     title: "Holiday patrol",
     endTime: "22:15",
@@ -961,17 +962,6 @@ test("organizers edit past events' details and add volunteers beyond their place
     ),
     // Upcoming again, it has to fit its places.
     statusError(400),
-  );
-  // New volunteers on the roster still need the orientation.
-  await assert.rejects(
-    saveEvent(
-      env.DB,
-      organizer,
-      { ...input, includesOrientation: false },
-      "over",
-      event.updatedAt,
-    ),
-    statusError(409),
   );
   // Asking for email changes nothing: the event is over.
   await saveEvent(env.DB, organizer, input, "over", event.updatedAt, true);
@@ -1065,7 +1055,6 @@ test("organizers can go over an upcoming event's places once they confirm, and v
     env.DB,
     organizer,
     {
-      includesOrientation: true,
       startsAt: new Date(full.startsAt).toISOString(),
       meetingPoint: "New point",
       meetingPointUrl: "",
@@ -1107,7 +1096,6 @@ test("a patrol ended or dated by mistake can become current or upcoming again", 
   const clock = vi.spyOn(Date, "now").mockReturnValue(now);
   try {
     const input = {
-      includesOrientation: false,
       startsAt: new Date(now - 2 * hour).toISOString(),
       endTime: later,
       meetingPoint: "Hall",
@@ -1386,7 +1374,7 @@ test("organizer staged additions search eligible accounts and commit mixed lists
 });
 
 test.each(["search", "add"] as const)(
-  "organizer %s allows a booked new volunteer into another orientation's last available spot",
+  "organizer %s allows a booked new volunteer into another patrol's last available spot",
   async (action) => {
     const organizer = await manualRosterActor("manual-organizer", "organizer");
     const volunteer = {
@@ -1398,22 +1386,18 @@ test.each(["search", "add"] as const)(
     )
       .bind(volunteer.id)
       .run();
-    for (const [id, orientation] of [
-      ["first-orientation", 1],
-      ["second-orientation", 1],
-      ["regular-patrol", 0],
-    ] as const)
+    for (const id of ["first-patrol", "second-patrol"])
       await env.DB.prepare(
         `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
         min_medic_spots,min_new_volunteer_spots,max_new_volunteers,created_by,created_at,updated_at)
-        VALUES (?,'patrol',?,?,'Point',10,2,2,4,?,0,0)`,
+        VALUES (?,'patrol',1,?,'Point',10,2,2,4,?,0,0)`,
       )
-        .bind(id, orientation, Date.now() + 86_400_000, organizer.id)
+        .bind(id, Date.now() + 86_400_000, organizer.id)
         .run();
-    await changeSignup(env.DB, volunteer, "first-orientation", "join");
+    await changeSignup(env.DB, volunteer, "first-patrol", "join");
     // Mirror the reported event: 9/10 filled, including two new volunteers and
     // four medics. The last place is available to another new volunteer.
-    await addEventVolunteers(env.DB, organizer, "second-orientation", [
+    await addEventVolunteers(env.DB, organizer, "second-patrol", [
       ...Array.from({ length: 4 }, (_, index) => ({
         name: `Medic ${index}`,
         medic: true,
@@ -1431,7 +1415,7 @@ test.each(["search", "add"] as const)(
       })),
     ]);
     const target = (await listEvents(env.DB, organizer)).find(
-      ({ id }) => id === "second-orientation",
+      ({ id }) => id === "second-patrol",
     )!;
     assert.deepEqual(
       [target.confirmed, target.newVolunteerConfirmed, target.medicConfirmed],
@@ -1471,7 +1455,7 @@ test.each(["search", "add"] as const)(
         .all<{ event_id: string }>();
       assert.deepEqual(
         registrations.results.map(({ event_id }) => event_id),
-        ["first-orientation", "second-orientation"],
+        ["first-patrol", "second-patrol"],
       );
       assert.equal(
         (await listRosters(env.DB, organizer, [target.id])).length,
@@ -1493,22 +1477,6 @@ test.each(["search", "add"] as const)(
         statusError(409),
       );
     }
-    // Removing the cross-event limit does not grant patrol access.
-    assert.deepEqual(
-      await searchSignupCandidates(
-        env.DB,
-        organizer,
-        "regular-patrol",
-        volunteer.id,
-      ),
-      [],
-    );
-    await assert.rejects(
-      addEventVolunteers(env.DB, organizer, "regular-patrol", [
-        { userId: volunteer.id },
-      ]),
-      statusError(409),
-    );
   },
 );
 
@@ -2647,7 +2615,7 @@ test("review queue loads every submitted entry and counts search matches indepen
   );
   assert.match(
     approvalEmail.text,
-    /You can register for any upcoming orientation patrol with open spots\./,
+    /You can register for any upcoming patrol with open new volunteer spots\./,
   );
   assert.doesNotMatch(approvalEmail.text, /Includes orientation|Naloxone/);
   assert.match(
@@ -2671,7 +2639,7 @@ test("review queue loads every submitted entry and counts search matches indepen
       true,
       false,
       "Your patrol approval was revoked",
-      /^You can still register for any upcoming orientation patrol/,
+      /^You're counted as a new volunteer again\./,
     ],
   ] as const) {
     const current = (await listVolunteers(env.DB, actor, "pending-02")).rows[0];
@@ -3591,7 +3559,7 @@ test("roster patrol approval saves access and the signup's attribution", async (
   const { organizer, volunteer, input } = await patrolApprovalFixture();
   const rosterInput = { ...input, eventId: "patrol-orientation" };
   assert.equal(
-    (await findVolunteerOrientation(env.DB, organizer, volunteer.id))?.eventId,
+    (await findVolunteerPatrol(env.DB, organizer, volunteer.id))?.eventId,
     "patrol-orientation",
   );
   await env.DB.prepare(
@@ -3764,7 +3732,7 @@ test.each(["unbooked", "booked", "started"] as const)(
   },
 );
 
-test("new volunteers only see orientation events and rosters; patrol approval and organizers retain full access", async () => {
+test("new volunteers see and book every patrol and roster once their application is complete, whatever it was stored as", async () => {
   const organizer = await draftActor("visibility-organizer");
   const actor = {
     ...(await draftActor("visibility-volunteer")),
@@ -3818,12 +3786,7 @@ test("new volunteers only see orientation events and rosters; patrol approval an
   const incompleteNewVolunteer = { ...actor, patrolApproved: false };
   assert.deepEqual(await listEvents(env.DB, incompleteNewVolunteer), []);
   await assert.rejects(
-    changeSignup(
-      env.DB,
-      incompleteNewVolunteer,
-      "included-orientation",
-      "join",
-    ),
+    changeSignup(env.DB, incompleteNewVolunteer, "regular-patrol", "join"),
     statusError(403),
   );
   await env.DB.prepare(
@@ -3840,7 +3803,7 @@ test("new volunteers only see orientation events and rosters; patrol approval an
       await loadApplicationProgress(env.DB, actor.id),
     ),
   };
-  const expected = ["included-orientation", "legacy-orientation"];
+  const expected = [...ids].sort();
   for (const view of ["volunteer", "manage"] as const) {
     const events = await listEvents(
       env.DB,
@@ -3850,7 +3813,6 @@ test("new volunteers only see orientation events and rosters; patrol approval an
     );
     assert.deepEqual(events.map((row) => row.id).sort(), expected);
   }
-  // Supplying known IDs (or having an existing booking) must not bypass visibility.
   assert.deepEqual(
     (await listPublicRosters(env.DB, newVolunteer, ids)).people
       .map((row) => row.eventId)
@@ -3858,10 +3820,7 @@ test("new volunteers only see orientation events and rosters; patrol approval an
     expected,
   );
   await changeSignup(env.DB, newVolunteer, "regular-patrol", "cancel");
-  await assert.rejects(
-    changeSignup(env.DB, newVolunteer, "regular-patrol", "join"),
-    statusError(403),
-  );
+  await changeSignup(env.DB, newVolunteer, "regular-patrol", "join");
   await env.DB.batch([
     env.DB.prepare("UPDATE user SET role='organizer' WHERE id=?").bind(
       actor.id,
@@ -3882,11 +3841,11 @@ test("new volunteers only see orientation events and rosters; patrol approval an
     );
   assert.equal(
     (await listPublicRosters(env.DB, manager, ids)).people.length,
-    3,
+    4,
   );
 });
 
-test("new volunteers can concurrently book multiple orientations and rebook while another booking is closed or hidden", async () => {
+test("new volunteers can concurrently book multiple patrols and rebook while another booking is closed or hidden", async () => {
   const actor = {
     ...(await draftActor("orientation-volunteer")),
     applicationSubmitted: true,
@@ -4330,18 +4289,14 @@ test("manual presets resolve real application completion, event access and roste
     };
     actors.set(preset.key, actor);
     const events = await listEvents(env.DB, actor, undefined, "volunteer");
-    // The recurring Orientation + Patrol dates are open to everyone with access.
+    // The recurring dates are open to everyone with access.
     const seriesDates = events.filter(
       (event) => event.seriesId === "local-account-v2-series-orientation",
     ).length;
     if (complete && actor.active) assert.ok(seriesDates >= 4, preset.label);
     assert.equal(
       events.length - seriesDates,
-      !complete || !actor.active
-        ? 0
-        : actor.patrolApproved || actor.role === "organizer"
-          ? 2
-          : 1,
+      !complete || !actor.active ? 0 : 2,
       preset.label,
     );
   }
@@ -4510,9 +4465,9 @@ test("every reusable state resolves its declared milestones, permissions and att
       `SELECT u.role,v.active,v.patrol_approved,
       EXISTS(SELECT 1 FROM application_draft WHERE user_id=u.id) AS hasDraft,
       EXISTS(SELECT 1 FROM signup s JOIN event e ON e.id=s.event_id WHERE s.user_id=u.id
-        AND s.status='confirmed' AND e.starts_at<=?) AS orientationAttended,
+        AND s.status='confirmed' AND e.starts_at<=?) AS patrolAttended,
       EXISTS(SELECT 1 FROM signup s JOIN event e ON e.id=s.event_id WHERE s.user_id=u.id
-        AND s.status='confirmed' AND e.starts_at>?) AS orientationBooked,
+        AND s.status='confirmed' AND e.starts_at>?) AS patrolBooked,
       EXISTS(SELECT 1 FROM json_each(p.teams) WHERE value='medic') AS medicSelected
       FROM user u LEFT JOIN volunteer_status v ON v.user_id=u.id LEFT JOIN profile p ON p.user_id=u.id WHERE u.id=?`,
     )
@@ -4522,20 +4477,20 @@ test("every reusable state resolves its declared milestones, permissions and att
         active: number | null;
         patrol_approved: number | null;
         hasDraft: number;
-        orientationAttended: number;
-        orientationBooked: number;
+        patrolAttended: number;
+        patrolBooked: number;
         medicSelected: number;
       }>();
     assert.ok(row);
     assert.equal(row.role, preset.role, preset.key);
     assert.equal(
-      Boolean(row.orientationAttended),
-      preset.orientation === "attended",
+      Boolean(row.patrolAttended),
+      preset.registration === "attended",
       preset.key,
     );
     assert.equal(
-      Boolean(row.orientationBooked),
-      preset.orientation === "booked",
+      Boolean(row.patrolBooked),
+      preset.registration === "booked",
       preset.key,
     );
     const actual = developmentAccountStatus({
@@ -4543,8 +4498,8 @@ test("every reusable state resolves its declared milestones, permissions and att
       hasDraft: Boolean(row.hasDraft),
       active: Boolean(row.active),
       patrolApproved: Boolean(row.patrol_approved),
-      orientationAttended: Boolean(row.orientationAttended),
-      orientationBooked: Boolean(row.orientationBooked),
+      patrolAttended: Boolean(row.patrolAttended),
+      patrolBooked: Boolean(row.patrolBooked),
       medicSelected: Boolean(row.medicSelected),
       medicEligible: Boolean(
         row.medicSelected &&
@@ -4819,7 +4774,6 @@ test("organizers can name a patrol or series and reset a single title", async ()
     spots: 12,
     open: true,
     hidden: false,
-    includesOrientation: true,
   };
   const startsAt = new Date(Date.now() + 3 * 86400000).toISOString();
   const input = { ...fields, startsAt, title: "  Warm clothing drive  " };
@@ -4872,7 +4826,6 @@ test("organizers can edit a running patrol and one that just ended", async () =>
   const startsAt = Date.now() - 3600000;
   const endTime = vancouverInput(startsAt + 7200000).slice(11);
   const input = {
-    includesOrientation: false,
     startsAt: new Date(startsAt).toISOString(),
     meetingPoint: "Hall",
     meetingPointUrl: "",
@@ -4918,7 +4871,6 @@ test("patrol stays current through its last minute, then moves to history", asyn
   const startsAt = Date.now() + 86400000;
   const endTime = vancouverInput(startsAt + 7200000).slice(11);
   const input = {
-    includesOrientation: false,
     startsAt: new Date(startsAt).toISOString(),
     meetingPoint: "Hall",
     meetingPointUrl: "",
@@ -4962,7 +4914,6 @@ test("volunteers see who is registered until a patrol ends, single or recurring"
   const volunteer = await manualRosterActor("patrol-tester", "volunteer");
   const startsAt = Date.now() + 3 * 86_400_000;
   const fields = {
-    includesOrientation: false,
     endTime: vancouverInput(startsAt + 7_200_000).slice(11),
     meetingPoint: "Hall",
     meetingPointUrl: "",
@@ -5015,7 +4966,6 @@ test("volunteers can register and unregister until the deadline, organizers unti
     const startsAt = Date.now() - minutesAgo * 60_000;
     const meetingPoint = crypto.randomUUID();
     await saveEvent(env.DB, organizer, {
-      includesOrientation: true,
       startsAt: new Date(startsAt).toISOString(),
       endTime: vancouverInput(Date.now() + endsInMinutes * 60_000).slice(11),
       meetingPoint,
@@ -5095,7 +5045,6 @@ test("volunteers can register and unregister until the deadline, organizers unti
 test("patrols and series saved without an end time end at 11:30 p.m.", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
   const fields = {
-    includesOrientation: false,
     meetingPoint: "Hall",
     meetingPointUrl: "",
     open: true,

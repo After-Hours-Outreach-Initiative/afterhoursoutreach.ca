@@ -32,7 +32,6 @@ test("adding or moving someone past an upcoming patrol's spots asks first", asyn
     await post({
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(Date.now() + 86_400_000).toISOString(),
         meetingPoint,
         meetingPointUrl: "",

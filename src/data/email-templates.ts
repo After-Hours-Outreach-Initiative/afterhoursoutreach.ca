@@ -151,7 +151,7 @@ const accessCancellationReason =
 /** SQL fallback for a registration created after the dates were formatted. */
 export const accessRegistrationCancelledTemplate = emailContent(
   accessCancellationHeading,
-  `Event type: {{eventType}}\n\n${accessCancellationReason}`,
+  accessCancellationReason,
 );
 
 export function renderEmailText(
@@ -190,11 +190,10 @@ export function applicationSubmittedEmail(values: {
 
 export function accessRegistrationCancelledEmail(
   startsAt: number,
-  includesOrientation: boolean,
 ): EmailContent {
   return emailContent(
     `Your registration for ${formatEventDay(startsAt)} was cancelled`,
-    `${eventDetails(startsAt, includesOrientation)}\n\n${accessCancellationReason}`,
+    `${eventDetails(startsAt)}\n\n${accessCancellationReason}`,
     undefined,
     accessCancellationHeading,
   );
@@ -222,7 +221,7 @@ export function volunteerAccessEmail(
     "Any upcoming registrations were cancelled, and you'll get a separate email for each.";
   const register = patrolApproved
     ? "You can register for any upcoming patrol with open spots."
-    : "You can register for any upcoming orientation patrol with open spots.";
+    : "You can register for any upcoming patrol with open new volunteer spots.";
   const applicationButton = {
     label: "View application",
     path: "/volunteer",
@@ -267,8 +266,8 @@ export function volunteerAccessEmail(
     return emailContent(
       subject,
       patrolApproved
-        ? "You can now register for any upcoming patrol with open spots, not just orientation patrols."
-        : `${reason}You can still register for any upcoming orientation patrol with open spots. Any other upcoming registrations were cancelled, and you'll get a separate email for each.`,
+        ? "You're no longer counted as a new volunteer, so you can register for any upcoming patrol with open spots."
+        : `${reason}You're counted as a new volunteer again. Your registrations haven't changed, and you can still register for any upcoming patrol with open new volunteer spots.`,
     );
   }
   if (!applicationApproved)
@@ -344,27 +343,16 @@ export function applicationRejectedEmail(reason: string): EmailContent {
 }
 
 export interface EmailEvent {
-  type: "patrol" | "orientation";
-  includesOrientation?: number;
   startsAt: number;
   meetingPoint: string;
 }
 
 /** Event lines matching the event cards; the meeting point only where it is still useful. */
-export function eventDetails(
-  startsAt: number,
-  includesOrientation: boolean,
-  meetingPoint?: string,
-) {
+export function eventDetails(startsAt: number, meetingPoint?: string) {
   return [
     `Date: ${formatEventDate(startsAt)}`,
-    `Event type: ${includesOrientation ? "Orientation + Patrol" : "Patrol"}`,
     ...(meetingPoint ? [`Meeting point: ${meetingPoint}`] : []),
   ].join("\n");
-}
-
-function withOrientation(event: EmailEvent) {
-  return Boolean(event.includesOrientation ?? event.type === "orientation");
 }
 
 const reasonLine = (reason: string) => (reason ? `\nReason: ${reason}` : "");
@@ -372,7 +360,7 @@ const reasonLine = (reason: string) => (reason ? `\nReason: ${reason}` : "");
 export function eventChangedEmail(event: EmailEvent): EmailContent {
   return emailContent(
     `Your event on ${formatEventDay(event.startsAt)} changed`,
-    `${eventDetails(event.startsAt, withOrientation(event), event.meetingPoint)}\n\nYour spot is still reserved.`,
+    `${eventDetails(event.startsAt, event.meetingPoint)}\n\nYour spot is still reserved.`,
     undefined,
     "Your event changed",
   );
@@ -384,7 +372,7 @@ export function eventCancelledEmail(
 ): EmailContent {
   return emailContent(
     `Your event on ${formatEventDay(event.startsAt)} was cancelled`,
-    `${eventDetails(event.startsAt, withOrientation(event))}${reasonLine(reason)}\n\nAn organizer cancelled this event.`,
+    `${eventDetails(event.startsAt)}${reasonLine(reason)}\n\nAn organizer cancelled this event.`,
     undefined,
     "Your event was cancelled",
   );
@@ -393,7 +381,7 @@ export function eventCancelledEmail(
 export function registrationAddedEmail(event: EmailEvent): EmailContent {
   return emailContent(
     `You’re registered for ${formatEventDay(event.startsAt)}`,
-    `An organizer registered you for this event. Your spot is reserved.\n\n${eventDetails(event.startsAt, withOrientation(event), event.meetingPoint)}`,
+    `An organizer registered you for this event. Your spot is reserved.\n\n${eventDetails(event.startsAt, event.meetingPoint)}`,
     undefined,
     "You’re registered",
   );
@@ -407,13 +395,13 @@ export function registrationChangedEmail(
   if (!next)
     return emailContent(
       `Your registration for ${formatEventDay(previous.startsAt)} was removed`,
-      `${eventDetails(previous.startsAt, withOrientation(previous))}${reasonLine(reason)}\n\nAn organizer removed your registration.`,
+      `${eventDetails(previous.startsAt)}${reasonLine(reason)}\n\nAn organizer removed your registration.`,
       undefined,
       "Your event registration was removed",
     );
   return emailContent(
     `Your registration moved to ${formatEventDay(next.startsAt)}`,
-    `New event\n${eventDetails(next.startsAt, withOrientation(next), next.meetingPoint)}\n\nPrevious event\n${eventDetails(previous.startsAt, withOrientation(previous))}${reason ? `\n\nReason: ${reason}` : ""}\n\nAn organizer moved your registration.`,
+    `New event\n${eventDetails(next.startsAt, next.meetingPoint)}\n\nPrevious event\n${eventDetails(previous.startsAt)}${reason ? `\n\nReason: ${reason}` : ""}\n\nAn organizer moved your registration.`,
     undefined,
     "Your event registration was moved",
   );
@@ -421,7 +409,6 @@ export function registrationChangedEmail(
 
 export interface SeriesEmailEvent {
   startsAt: number;
-  includesOrientation: boolean;
 }
 
 /** Without an event, the undated fallback for registrations made after the date read. */
@@ -434,9 +421,7 @@ export function patrolSeriesShortenedEmail(
     event
       ? `Your event on ${formatEventDay(event.startsAt)} was cancelled`
       : "Your event was cancelled",
-    event
-      ? `${eventDetails(event.startsAt, event.includesOrientation)}\n\n${note}`
-      : note,
+    event ? `${eventDetails(event.startsAt)}\n\n${note}` : note,
     undefined,
     "Your event was cancelled",
   );
@@ -451,9 +436,7 @@ export function patrolSeriesRescheduledEmail(
     event
       ? `Your event on ${formatEventDay(event.startsAt)} was cancelled`
       : "Your event was cancelled",
-    event
-      ? `${eventDetails(event.startsAt, event.includesOrientation)}\n\n${note}`
-      : note,
+    event ? `${eventDetails(event.startsAt)}\n\n${note}` : note,
     undefined,
     "Your event was cancelled",
   );
@@ -464,8 +447,6 @@ export function patrolSeriesChangedEmail(
 ): EmailContent {
   if (event)
     return eventChangedEmail({
-      type: "patrol",
-      includesOrientation: Number(event.includesOrientation),
       startsAt: event.startsAt,
       meetingPoint: event.meetingPoint,
     });
@@ -486,7 +467,7 @@ export function patrolSeriesStoppedEmail(
       ? `Your event on ${formatEventDay(event.startsAt)} was cancelled`
       : "Your event was cancelled",
     event
-      ? `${eventDetails(event.startsAt, event.includesOrientation)}${reasonLine(reason)}\n\n${note}`
+      ? `${eventDetails(event.startsAt)}${reasonLine(reason)}\n\n${note}`
       : `${reason ? `Reason: ${reason}\n\n` : ""}${note}`,
     undefined,
     "Your event was cancelled",

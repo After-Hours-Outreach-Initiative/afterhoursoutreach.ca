@@ -5,7 +5,7 @@ description: Users, volunteer progression, and the product rules behind the webs
 
 The website supports volunteer recruitment and participation in After Hours
 Outreach activities. Organizers review applications, manage access, and coordinate
-patrols and orientations.
+patrols.
 
 This section records the product baseline from the existing workflow guides.
 Unresolved ideas remain in [GitHub issues](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/issues?q=is%3Aopen+is%3Aissue+label%3A%22needs+thought%22). Agreed additions that are not
@@ -19,8 +19,8 @@ Configuration and deployment readiness are documented in
 | ------------------------- | ---------------------------------------------------------------------------------------- |
 | Visitor                   | Read public information and start an application or sign in. Event details are private.  |
 | Applicant                 | Complete the application steps and manage their account while awaiting organizer review. |
-| Approved volunteer        | View events and book orientations. Patrol booking needs separate patrol approval.        |
-| Patrol-approved volunteer | Book eligible patrols; medic places have additional qualification rules.                 |
+| Approved volunteer        | View events and book patrols, within each patrol's new volunteer limit.                  |
+| Patrol-approved volunteer | Book patrols outside the new volunteer limit; medic places have qualification rules.     |
 | Organizer                 | Review applications, manage access and events, and approve volunteers for patrols.       |
 
 Applicant and approval milestones describe account progress; the account roles
@@ -35,10 +35,10 @@ active-account, application, patrol, or qualification checks.
    currently paused; the intended linking rules are described separately.
 3. Wait for organizer application approval. Account editing remains available;
    events are unavailable until approval.
-4. Book an orientation.
+4. Book a first patrol.
 5. Receive an organizer's patrol approval. Only this approval makes a new volunteer
-   an outreach volunteer; an orientation booking is not required for it.
-6. Book patrols and maintain contact and qualification details.
+   an outreach volunteer.
+6. Keep booking patrols and maintain contact and qualification details.
 
 ## Specifications
 

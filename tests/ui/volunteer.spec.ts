@@ -103,11 +103,7 @@ test("events show all permitted event types and ignore legacy filters while pres
       page.getByRole("group", { name: "Filter events" }),
     ).toHaveCount(0);
     const cards = page.locator("[data-live-event]");
-    const types = await cards.evaluateAll((nodes) =>
-      nodes.map((node) => (node as HTMLElement).dataset.includesOrientation),
-    );
-    expect(types).toContain("true");
-    expect(types).toContain("false");
+    expect(await cards.count()).toBeGreaterThan(1);
     await expect(page.locator("[data-live-event][hidden]")).toHaveCount(0);
     await expect(
       page.locator('[data-live-event="local-fixture-event-orientation"]'),
@@ -125,7 +121,7 @@ test("events show all permitted event types and ignore legacy filters while pres
       formatEventDate(event.startsAt),
     );
     await expect(card.locator(".volunteer-event-heading + p")).toHaveText(
-      event.includesOrientation ? "Orientation + Patrol" : "Patrol",
+      "Patrol",
     );
   }
 });
@@ -157,13 +153,8 @@ test("event calendar links visible cards, reaches later months, and survives liv
       addCalendarDays(today, 2),
     );
   test.skip(!date, "This month's calendar has no free later date.");
-  const makeEvent = async (
-    day: string,
-    time: string,
-    includesOrientation: boolean,
-  ) => {
+  const makeEvent = async (day: string, time: string) => {
     const event = {
-      includesOrientation,
       startsAt: vancouverInstant(`${day}T${time}`),
       meetingPoint: `Calendar ${crypto.randomUUID()}`,
       meetingPointUrl: "",
@@ -185,8 +176,8 @@ test("event calendar links visible cards, reaches later months, and survives liv
     expect(created).toBeDefined();
     return { id: created.id as string, event };
   };
-  const patrol = await makeEvent(date, "18:00", false);
-  const orientation = await makeEvent(date, "19:00", true);
+  const patrol = await makeEvent(date, "18:00");
+  const laterPatrol = await makeEvent(date, "19:00");
   // The calendar links only the first event of a day, so these need two
   // consecutive days next month with no events of their own.
   const { events: listed } = await (
@@ -203,9 +194,9 @@ test("event calendar links visible cards, reaches later months, and survives liv
   ).find((day) => !taken.has(day) && !taken.has(addCalendarDays(day, 1)));
   expect(distantDate).toBeTruthy();
   const laterDate = addCalendarDays(distantDate!, 1);
-  const distant = await makeEvent(distantDate!, "20:00", true);
-  const laterDistant = await makeEvent(laterDate, "21:00", true);
-  const rendered = await page.goto(`/volunteer?occurrence=${orientation.id}`);
+  const distant = await makeEvent(distantDate!, "20:00");
+  const laterDistant = await makeEvent(laterDate, "21:00");
+  const rendered = await page.goto(`/volunteer?occurrence=${laterPatrol.id}`);
   const renderedLinks = await page.evaluate(
     ({ html, date }) =>
       [
@@ -266,7 +257,7 @@ test("event calendar links visible cards, reaches later months, and survives liv
   await expect(
     calendar.locator(`[data-calendar-date="${date}"] a`),
   ).toHaveCount(1);
-  await expect(link(orientation.id)).toHaveCount(0);
+  await expect(link(laterPatrol.id)).toHaveCount(0);
   await expect(
     calendar.locator(".event-calendar-dot, .event-calendar-extra-events"),
   ).toHaveCount(0);
@@ -312,7 +303,7 @@ test("event calendar links visible cards, reaches later months, and survives liv
     }),
   ).toBeGreaterThanOrEqual(15);
   await expect(page).toHaveURL(
-    new RegExp(`occurrence=${orientation.id}#event-${patrol.id}$`),
+    new RegExp(`occurrence=${laterPatrol.id}#event-${patrol.id}$`),
   );
   await expect(card(patrol.id)).not.toHaveAttribute(
     "data-calendar-highlight",
@@ -320,7 +311,7 @@ test("event calendar links visible cards, reaches later months, and survives liv
   );
 
   await expect(link(patrol.id)).toBeVisible();
-  await expect(card(orientation.id)).toBeVisible();
+  await expect(card(laterPatrol.id)).toBeVisible();
   // Every date/event link must still target a real, visible card after navigation.
   expect(
     await calendar.locator("a").evaluateAll((links) =>
@@ -438,12 +429,10 @@ test("event calendar links visible cards, reaches later months, and survives liv
   await expect(link(distant.id)).toHaveCount(0);
   await expect(link(laterDistant.id)).toBeVisible();
   await expect(link(laterDistant.id)).toHaveAccessibleName(
-    new RegExp(
-      ` · Orientation \\+ Patrol at ${laterDistant.event.meetingPoint}$`,
-    ),
+    new RegExp(` · Patrol at ${laterDistant.event.meetingPoint}$`),
   );
   await expect(page).toHaveURL(
-    new RegExp(`occurrence=${orientation.id}#event-${patrol.id}$`),
+    new RegExp(`occurrence=${laterPatrol.id}#event-${patrol.id}$`),
   );
   expect(documents).toEqual([]);
 });
@@ -467,7 +456,6 @@ test("event calendar slides between months and follows horizontal swipes", async
     data: {
       action: "save",
       event: {
-        includesOrientation: false,
         startsAt: vancouverInstant(
           `${addCalendarDays(calendarMonthStart(today, 1), 12)}T20:00`,
         ),

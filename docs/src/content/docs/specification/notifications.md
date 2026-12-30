@@ -39,8 +39,7 @@ organizer clears the option. Names without an account, and additions to past
 events, send nothing. A waiting addition holds no place and blocks no other
 change to the event, so it can fail if the event fills up first.
 
-Volunteer self-service sign-ups and cancellations, event creation, and orientation
-completion confirm on screen without sending email.
+Volunteer self-service sign-ups and cancellations, and event creation confirm on screen without sending email.
 
 ### Undo timer
 

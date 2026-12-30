@@ -22,7 +22,6 @@ test("organizer bulk selection stays visible, preserves dates and invalidates st
       data: {
         action: "save",
         event: {
-          includesOrientation: false,
           startsAt: new Date(Date.now() + days * 86_400_000).toISOString(),
           meetingPoint: `${label} ${days}`,
           meetingPointUrl: "",
@@ -120,9 +119,8 @@ test("organizer bulk selection stays visible, preserves dates and invalidates st
   await cards.first().locator("[data-bulk-event]").check();
   await page.getByRole("button", { name: "Bulk edit", exact: true }).click();
   await dialog
-    .getByRole("group", { name: "Event type" })
-    .getByText("Orientation + Patrol", { exact: true })
-    .click();
+    .getByLabel("Minimum new volunteer spots", { exact: true })
+    .fill("1");
   const selection = JSON.parse(
     await dialog.locator('[name="selection"]').inputValue(),
   );
@@ -138,10 +136,8 @@ test("organizer bulk selection stays visible, preserves dates and invalidates st
     dialog.getByRole("button", { name: "Save selected events" }),
   ).toBeDisabled();
   await expect(
-    dialog
-      .getByRole("group", { name: "Event type" })
-      .getByRole("radio", { name: "Orientation + Patrol", exact: true }),
-  ).toBeChecked();
+    dialog.getByLabel("Minimum new volunteer spots", { exact: true }),
+  ).toHaveValue("1");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.locator("[data-bulk-count]")).toContainText("0 selected");
   await cards.first().locator("[data-bulk-event]").check();

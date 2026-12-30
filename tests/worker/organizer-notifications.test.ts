@@ -120,11 +120,11 @@ describe(
         n: number;
       }>())!.n;
     const eventData = {
-      type: "patrol",
       startsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       meetingPoint: "Sample meeting point",
       meetingPointUrl: "",
       spots: 4,
+      minNewVolunteerSpots: 0,
       open: true,
       hidden: false,
     };

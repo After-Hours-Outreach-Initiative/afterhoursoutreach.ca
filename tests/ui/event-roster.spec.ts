@@ -33,7 +33,6 @@ test("empty volunteer rosters reserve no space through first/last signup updates
     data: {
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(Date.now() + 86_400_000).toISOString(),
         meetingPoint,
         meetingPointUrl: "",
@@ -321,7 +320,6 @@ test("striped roster lists share avatar sizing and organizer-only keyboard actio
     data: {
       action: "save",
       event: {
-        includesOrientation: false,
         startsAt: new Date(startsAt).toISOString(),
         meetingPoint,
         meetingPointUrl: "",
@@ -631,7 +629,6 @@ test("move calendar and destination select stay synchronized across months and s
       data: {
         action: "save",
         event: {
-          includesOrientation: false,
           startsAt,
           meetingPoint: `${prefix} ${name}`,
           meetingPointUrl: "",

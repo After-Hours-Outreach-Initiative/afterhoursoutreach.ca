@@ -56,35 +56,34 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
       },
       {
         id: "accepted",
-        group: "Orientation",
+        group: "New volunteers",
         label: "New volunteer",
-        description:
-          "Application approved, with no orientation booked or attended.",
+        description: "Application approved, with no patrol booked or attended.",
         approved: true,
       },
       {
-        id: "orientation-booked",
-        group: "Orientation",
-        label: "Orientation booked",
-        description: "A new volunteer registered for an upcoming orientation.",
+        id: "patrol-booked",
+        group: "New volunteers",
+        label: "Patrol booked",
+        description: "A new volunteer registered for an upcoming patrol.",
         approved: true,
         booked: true,
       },
       {
-        id: "orientation-attended",
-        group: "Orientation",
-        label: "Attended orientation",
+        id: "patrol-attended",
+        group: "New volunteers",
+        label: "Attended a patrol",
         description:
-          "Registered for an orientation that has started, awaiting patrol approval.",
+          "Registered for a patrol that has started, awaiting patrol approval.",
         approved: true,
         attended: true,
       },
       {
         id: "medic-new-volunteer",
-        group: "Orientation",
+        group: "New volunteers",
         label: "New medic volunteer",
         description:
-          "Medic team interest and certification, before orientation and patrol approval.",
+          "Medic team interest and certification, before patrol approval.",
         approved: true,
         medic: true,
       },
@@ -92,7 +91,7 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
         id: "outreach-volunteer",
         group: "Volunteer access",
         label: "Outreach volunteer",
-        description: "Application, orientation, and patrol access approved.",
+        description: "Application and patrol access approved.",
         approved: true,
         attended: true,
         patrol: true,
@@ -162,8 +161,7 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
         id: "legacy-patrol",
         group: "Historical records",
         label: "Patrol access without attendance",
-        description:
-          "A historical patrol approval without an orientation registration.",
+        description: "A historical patrol approval without a registration.",
         approved: true,
         patrol: true,
         medic: true,
@@ -411,15 +409,15 @@ export function createProfileFixture(
     options.scenario === "historic-approval"
       ? null
       : timestamp + 2 * 86_400_000;
-  const orientation = {
-    eventId: "ui-fictional-orientation",
+  const registeredPatrol = {
+    eventId: "ui-fictional-patrol",
     startsAt: Date.UTC(2026, 1, 7, 21),
     meetingPoint: "Fictional Community Centre · Main entrance",
   };
   const patrolChangedAt =
     state?.patrolChangedAt ??
     (patrol && options.scenario !== "legacy-patrol"
-      ? orientation.startsAt + 86_400_000
+      ? registeredPatrol.startsAt + 86_400_000
       : null);
   return {
     person: {
@@ -482,10 +480,10 @@ export function createProfileFixture(
       applicationApprovedAt: approved ? approvedAt : null,
       applicationRejectionReason: rejection,
     },
-    orientation: scenario.booked
-      ? { ...orientation, startsAt: Date.UTC(2027, 0, 16, 21) }
+    patrol: scenario.booked
+      ? { ...registeredPatrol, startsAt: Date.UTC(2027, 0, 16, 21) }
       : scenario.attended
-        ? orientation
+        ? registeredPatrol
         : null,
   };
 }

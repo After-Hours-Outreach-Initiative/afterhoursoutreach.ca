@@ -113,7 +113,7 @@ const actions = ["move", "remove"] as const;
             <input type="text" name="name" required maxlength="200" value={signup.fullName} />
           </label>
           <label class="volunteer-check">
-            <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} disabled={!event.includesOrientation} />
+            <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} />
             New volunteer
           </label>
           <label class="volunteer-check">

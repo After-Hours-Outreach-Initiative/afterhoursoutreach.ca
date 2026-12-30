@@ -514,26 +514,21 @@ test("pending applications poll every minute, then approval restores five-second
         '.application-progress, #events-application-heading, [href="#events-application-heading"]',
       ),
     ).toHaveCount(0);
-    await expect(
-      volunteer.locator('[data-live-event][data-includes-orientation="false"]'),
-    ).toHaveCount(0);
     await expect(discord).toHaveCount(0);
     await volunteer.clock.runFor(4_999);
     expect(checks).toBe(2);
     await volunteer.clock.runFor(1);
     await expect.poll(() => checks).toBe(3);
     await expect(volunteer).toHaveURL(/\?type=orientation$/);
-    const orientation = volunteer
-      .locator('[data-live-event][data-includes-orientation="true"]')
+    const patrol = volunteer
+      .locator("[data-live-event]")
       .filter({ hasText: "Strathcona Community Centre" });
-    await orientation
-      .getByRole("button", { name: "Register", exact: true })
-      .click();
+    await patrol.getByRole("button", { name: "Register", exact: true }).click();
     await expect(
-      orientation.getByRole("button", { name: "Unregister", exact: true }),
+      patrol.getByRole("button", { name: "Unregister", exact: true }),
     ).toBeVisible();
     await expect(tracker).toHaveCount(0);
-    await orientation
+    await patrol
       .getByRole("button", { name: "Unregister", exact: true })
       .click();
     await volunteer

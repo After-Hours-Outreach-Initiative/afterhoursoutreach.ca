@@ -25,7 +25,7 @@ export function isApplicationReadyForReview(
   );
 }
 
-/** Application completion is separate from orientation booking and attendance. */
+/** Application completion is separate from patrol booking and attendance. */
 export function isApplicationComplete(
   progress: Parameters<typeof isApplicationReadyForReview>[0] &
     Pick<ApplicationProgress, "applicationApproved">,

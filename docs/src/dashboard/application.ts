@@ -36,7 +36,6 @@ const required: Record<string, string[]> = {
     "type",
     "starts_at",
     "spots",
-    "includes_orientation",
     "meeting_point",
     "series_id",
     "open",
@@ -154,7 +153,7 @@ export class Application {
       },
       {
         sql: `SELECT e.id,e.starts_at AS startsAt,e.meeting_point AS meetingPoint,e.spots,e.open,e.hidden,
-        e.cancelled_at AS cancelledAt,e.series_id AS seriesId,coalesce(e.includes_orientation,e.type='orientation') AS includesOrientation,e.updated_at AS updatedAt,
+        e.cancelled_at AS cancelledAt,e.series_id AS seriesId,e.updated_at AS updatedAt,
         (SELECT count(*) FROM signup s WHERE s.event_id=e.id AND s.status='confirmed') AS confirmed,
         (SELECT count(*) FROM signup s WHERE s.event_id=e.id AND s.status='confirmed' AND ${medic("s.user_id")}) AS medics,
         (SELECT count(*) FROM signup s WHERE s.event_id=e.id AND s.status='confirmed' AND ${newVolunteer("s.user_id")}) AS newVolunteers
@@ -423,7 +422,7 @@ export class Application {
         if (!enabled) {
           const restrict =
             field === "patrolApproved"
-              ? " AND NOT coalesce(e.includes_orientation,e.type='orientation')"
+              ? " AND 0"
               : field === "applicationApproved" && user.role === "organizer"
                 ? " AND 0"
                 : "";
@@ -677,8 +676,7 @@ export class Application {
       }
       case "event-capacity": {
         const value = Number(input.value);
-        const minimum =
-          (event.includes_orientation ?? event.type === "orientation") ? 4 : 2;
+        const minimum = 4;
         if (!Number.isInteger(value) || value < minimum || value > 100)
           throw new DashboardError(
             400,

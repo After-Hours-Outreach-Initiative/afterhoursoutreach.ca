@@ -112,7 +112,6 @@ test("event dialogs offer only cancellation for future events and keep ended his
     meetingPoint: `Dialog regression ${crypto.randomUUID()}`,
     meetingPointUrl: "",
     spots: 8,
-    includesOrientation: false,
     open: true,
     hidden: false,
   };

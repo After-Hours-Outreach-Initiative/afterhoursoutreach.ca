@@ -6,8 +6,6 @@ import { eventViewVersion } from "../src/server/events/version";
 test("view versions detect capacity, signups, visibility and access changes without sending details", async () => {
   const event: EventRow = {
     id: "event",
-    type: "orientation",
-    includesOrientation: 1,
     seriesId: null,
     occurrenceDate: null,
     inSignupWindow: 1,
@@ -99,7 +97,6 @@ test("view versions detect capacity, signups, visibility and access changes with
   expect(await eventViewVersion([event], actor)).toBe(original);
   for (const update of [
     { confirmed: 1 },
-    { includesOrientation: 0 },
     { newVolunteerConfirmed: 1 },
     { availableSpots: 0 },
     { futureConfirmed: 1 },

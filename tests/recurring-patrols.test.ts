@@ -81,6 +81,7 @@ const input = () => ({
   meetingPoint: "Meeting point",
   meetingPointUrl: "",
   spots: 4,
+  minNewVolunteerSpots: 0,
   open: true,
   hidden: false,
 });
@@ -107,8 +108,8 @@ const distantDate = async (seriesId: string, date: string) => {
     .prepare(
       `INSERT INTO event (id,type,series_id,occurrence_date,starts_at,meeting_point,meeting_point_url,
       spots,min_medic_spots,min_new_volunteer_spots,max_new_volunteers,unregister_minutes,
-      open,hidden,includes_orientation,created_by,created_at,updated_at)
-      VALUES (?,'patrol',?,?,?,?,?,?,?,?,?,?,?,?,?,'organizer',?,?)`,
+      open,hidden,created_by,created_at,updated_at)
+      VALUES (?,'patrol',?,?,?,?,?,?,?,?,?,?,?,?,'organizer',?,?)`,
     )
     .bind(
       id,
@@ -127,7 +128,6 @@ const distantDate = async (seriesId: string, date: string) => {
       template.unregisterMinutes,
       template.open,
       template.hidden,
-      template.includesOrientation,
       Date.now(),
       Date.now(),
     )
@@ -143,7 +143,6 @@ test("recurring patrols persist custom volunteer limits on generated occurrences
   };
   const saved = await savePatrolSeries(db, organizer, {
     ...input(),
-    includesOrientation: true,
     ...limits,
   });
   const series = await findPatrolSeries(db, organizer, saved.id);
@@ -436,7 +435,6 @@ test("bulk event edits change only chosen existing occurrences, preserve dates/t
     const after = await findEvent(db, row.id);
     assert.equal(after.startsAt, row.startsAt);
     assert.equal(after.spots, row.spots);
-    assert.equal(after.includesOrientation, row.includesOrientation);
     assert.equal(
       after.meetingPoint,
       selection.some((target) => target.id === row.id)
@@ -516,7 +514,6 @@ test("effective day shifts plan every start before the two-month horizon across 
       spots: 8,
       open: 1,
       hidden: 0,
-      includesOrientation: 0,
       minMedicSpots: 2,
       minNewVolunteerSpots: 2,
       maxNewVolunteers: 4,
@@ -696,7 +693,7 @@ test("dates beyond two months are rejected by direct join and SQL reactivation/r
 });
 
 test("organizers can add, edit and move manual attendees beyond the signup window, with history kept when the series stops", async () => {
-  const data = { ...input(), includesOrientation: true, spots: 8 };
+  const data = { ...input(), minNewVolunteerSpots: 2, spots: 8 };
   const saved = await savePatrolSeries(db, organizer, data);
   const first = (await all(saved.id))[0];
   const fourth = await distantDate(
@@ -966,7 +963,7 @@ test("past events reject cancellation and legacy deletion; series removal preser
   const series = await savePatrolSeries(db, organizer, {
     ...input(),
     spots: 5,
-    includesOrientation: true,
+    minNewVolunteerSpots: 2,
   });
   const [past, future] = await all(series.id);
   await changeSignup(db, alice, past.id, "join");
@@ -992,7 +989,6 @@ test("past events reject cancellation and legacy deletion; series removal preser
     "confirmed",
   );
   await saveEvent(db, organizer, {
-    type: "patrol",
     startsAt: new Date(Date.now() + 86_400_000).toISOString(),
     meetingPoint: "Unrelated one-off",
     meetingPointUrl: "",
@@ -1110,7 +1106,7 @@ test("cancellation hides empty and previously registered events while retaining 
 
   for (const registered of [false, true]) {
     await saveEvent(db, organizer, {
-      includesOrientation: false,
+      minNewVolunteerSpots: 0,
       startsAt: new Date(Date.now() + 86_400_000).toISOString(),
       meetingPoint: "One-off",
       meetingPointUrl: "",
@@ -1180,7 +1176,7 @@ test("cancellation hides empty and previously registered events while retaining 
 
 test("a signup committed just before cancellation preserves the event and registration history", async () => {
   await saveEvent(db, organizer, {
-    includesOrientation: false,
+    minNewVolunteerSpots: 0,
     startsAt: new Date(Date.now() + 86_400_000).toISOString(),
     meetingPoint: "Racing one-off",
     meetingPointUrl: "",
@@ -1271,7 +1267,6 @@ test("one-occurrence rescheduling remains attached to the original nominal date 
     db,
     organizer,
     {
-      type: "patrol",
       startsAt: new Date(movedStart).toISOString(),
       meetingPoint: "Exception meeting point",
       meetingPointUrl: "",
@@ -1364,7 +1359,7 @@ test("series defaults are versioned and future-only; inclusive end dates stop ge
     String(
       await db.prepare("SELECT body FROM event_notification").first("body"),
     ),
-    /^Date: [^\n]+\nEvent type: /,
+    /^Date: [^\n]+\n\nThis recurring patrol now ends earlier/,
   );
   const shortened = await findPatrolSeries(db, organizer, series.id);
   await savePatrolSeries(
@@ -1587,7 +1582,7 @@ test("existing capacity, approvals, sessions and standalone behavior remain enfo
   );
   await assert.rejects(
     db.prepare("UPDATE event SET spots=0 WHERE id=?").bind(first.id).run(),
-    /capacity_below_signups|CHECK|event_minimum_capacity|orientation_edit_conflict/,
+    /capacity_below_signups|CHECK|event_minimum_capacity/,
   );
   const second = (await all(series.id))[1];
   await db
@@ -1595,12 +1590,11 @@ test("existing capacity, approvals, sessions and standalone behavior remain enfo
       "UPDATE volunteer_status SET patrol_approved=0 WHERE user_id='bob'",
     )
     .run();
-  await assert.rejects(changeSignup(db, bob, second.id, "join"), status(403));
+  await changeSignup(db, bob, second.id, "join");
   await db.prepare("DELETE FROM session WHERE user_id='alice'").run();
   await assert.rejects(changeSignup(db, alice, second.id, "join"), status(403));
-  for (const type of ["patrol", "orientation"]) {
+  for (let index = 0; index < 2; index++) {
     await saveEvent(db, organizer, {
-      type,
       startsAt: new Date(
         vancouverOccurrenceInstant(tomorrow(), "19:00"),
       ).toISOString(),
@@ -1618,7 +1612,7 @@ test("existing capacity, approvals, sessions and standalone behavior remain enfo
 
 test("patrols allow past creation dates and standalone rescheduling without reopening history or registration", async () => {
   const data = {
-    includesOrientation: false,
+    minNewVolunteerSpots: 0,
     // A patrol that started an hour ago may still be running until midnight.
     startsAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
     meetingPoint: "Past event",
@@ -1683,7 +1677,7 @@ test("validation and authorization reject invalid recurrence input or stale orga
     { localTime: "25:00" },
     { endDate: "2000-01-01" },
     { meetingPointUrl: "http://example.org" },
-    { includesOrientation: true, spots: 1 },
+    { minNewVolunteerSpots: 2, spots: 1 },
   ])
     await assert.rejects(
       savePatrolSeries(db, organizer, { ...input(), ...extra }),
@@ -1702,6 +1696,7 @@ const templateInput = () => ({
   meetingPoint: "Updated meeting point",
   meetingPointUrl: "https://example.org/map",
   spots: 5,
+  minNewVolunteerSpots: 0,
   open: true,
   hidden: false,
 });
@@ -1718,7 +1713,6 @@ test("this-and-future updates booked materialized occurrences with stable IDs, p
     db,
     organizer,
     {
-      type: "patrol",
       startsAt: new Date(events[2].startsAt).toISOString(),
       meetingPoint: "Individual exception",
       meetingPointUrl: "",
@@ -1804,7 +1798,7 @@ test("this-and-future updates booked materialized occurrences with stable IDs, p
     String(
       await db.prepare("SELECT body FROM event_notification").first("body"),
     ),
-    /^Date: [^\n]+\nEvent type: [^\n]+\nMeeting point: /,
+    /^Date: [^\n]+\nMeeting point: /,
   );
   await ensurePatrolOccurrences(db);
   assert.ok((await findEvent(db, distant.id)).cancelledAt);
@@ -1905,17 +1899,10 @@ test("a series edit can set spots below the number registered, keeping their boo
   );
 });
 
-test("revoking patrol approval preserves orientation bookings but cancels regular patrol bookings", async () => {
-  const orientationSeries = await savePatrolSeries(db, organizer, {
-    ...input(),
-    spots: 5,
-    includesOrientation: true,
-  });
-  const patrolSeries = await savePatrolSeries(db, organizer, input());
-  const orientation = (await all(orientationSeries.id))[0];
-  const patrol = (await all(patrolSeries.id))[0];
-  await changeSignup(db, alice, orientation.id, "join");
-  await changeSignup(db, alice, patrol.id, "join");
+test("revoking patrol approval keeps upcoming bookings and only emails about the change", async () => {
+  const series = await savePatrolSeries(db, organizer, input());
+  const [event] = await all(series.id);
+  await changeSignup(db, alice, event.id, "join");
   await setVolunteerStatus(db, organizer, {
     userId: alice.id,
     version: 0,
@@ -1923,36 +1910,29 @@ test("revoking patrol approval preserves orientation bookings but cancels regula
     patrolApproved: false,
     notify: true,
   });
-  const bookings = (
-    await db
-      .prepare("SELECT event_id AS eventId, status FROM signup WHERE user_id=?")
-      .bind(alice.id)
-      .all<{ eventId: string; status: string }>()
-  ).results;
   assert.equal(
-    bookings.find((row) => row.eventId === orientation.id)?.status,
+    await db
+      .prepare("SELECT status FROM signup WHERE user_id=? AND event_id=?")
+      .bind(alice.id, event.id)
+      .first("status"),
     "confirmed",
   );
-  assert.equal(
-    bookings.find((row) => row.eventId === patrol.id)?.status,
-    "cancelled",
-  );
-  assert.equal(
-    await db
-      .prepare(
-        "SELECT count(*) n FROM event_notification WHERE subject LIKE 'Your registration for % was cancelled' AND body LIKE 'Date: %volunteer access changed%'",
-      )
-      .first("n"),
-    1,
+  assert.deepEqual(
+    (
+      await db
+        .prepare("SELECT subject FROM event_notification")
+        .all<{ subject: string }>()
+    ).results,
+    [{ subject: "Your patrol approval was revoked" }],
   );
 });
 
-test("orientation settings persist on series, future templates and individual exceptions; invalid toggles roll back bookings", async () => {
-  const data = { ...input(), spots: 8, includesOrientation: true };
+test("reserved new volunteer places persist on series, future templates and individual exceptions", async () => {
+  const data = { ...input(), spots: 8, minNewVolunteerSpots: 2 };
   const series = await savePatrolSeries(db, organizer, data);
   const events = await all(series.id);
   const old = await findPatrolSeries(db, organizer, series.id);
-  assert.equal(old.includesOrientation, 1);
+  assert.equal(old.minNewVolunteerSpots, 2);
   await assert.rejects(
     db
       .prepare("UPDATE patrol_series SET spots=1 WHERE id=?")
@@ -1964,8 +1944,8 @@ test("orientation settings persist on series, future templates and individual ex
     db
       .prepare(
         `INSERT INTO patrol_series_template
-    (id,series_id,effective_date,local_time,day_offset,meeting_point,meeting_point_url,spots,open,hidden,includes_orientation)
-    SELECT 'invalid-template',id,first_date,local_time,0,meeting_point,meeting_point_url,1,open,hidden,1 FROM patrol_series WHERE id=?`,
+    (id,series_id,effective_date,local_time,day_offset,meeting_point,meeting_point_url,spots,open,hidden)
+    SELECT 'invalid-template',id,first_date,local_time,0,meeting_point,meeting_point_url,1,open,hidden FROM patrol_series WHERE id=?`,
       )
       .bind(series.id)
       .run(),
@@ -1982,7 +1962,7 @@ test("orientation settings persist on series, future templates and individual ex
         spots: 1,
         open: true,
         hidden: false,
-        includesOrientation: true,
+        minNewVolunteerSpots: 2,
       },
       events[0].id,
       events[0].updatedAt,
@@ -1990,7 +1970,7 @@ test("orientation settings persist on series, future templates and individual ex
     (error: unknown) =>
       error instanceof RequestError &&
       error.status === 400 &&
-      /reserved medic places/.test(error.message),
+      /reserved medic and new volunteer places/.test(error.message),
   );
   await assert.rejects(
     updatePatrolSeriesFrom(
@@ -1998,15 +1978,15 @@ test("orientation settings persist on series, future templates and individual ex
       organizer,
       series.id,
       data.firstDate,
-      { ...templateInput(), includesOrientation: true, spots: 1 },
+      { ...templateInput(), minNewVolunteerSpots: 2, spots: 1 },
       old.updatedAt,
     ),
     (error: unknown) =>
       error instanceof RequestError &&
       error.status === 400 &&
-      /reserved medic places/.test(error.message),
+      /reserved medic and new volunteer places/.test(error.message),
   );
-  assert.ok(events.every((event) => event.includesOrientation === 1));
+  assert.ok(events.every((event) => event.minNewVolunteerSpots === 2));
   await db
     .prepare(
       "UPDATE volunteer_status SET patrol_approved=0 WHERE user_id='bob'",
@@ -2030,31 +2010,9 @@ test("orientation settings persist on series, future templates and individual ex
     spots: 8,
     open: true,
     hidden: false,
-    includesOrientation: false,
+    minNewVolunteerSpots: 0,
   };
-  await assert.rejects(
-    saveEvent(db, organizer, individual, events[1].id, events[1].updatedAt),
-    status(409),
-  );
-  const template = { ...templateInput(), spots: 8, includesOrientation: false };
-  const booked = await all(series.id);
-  await assert.rejects(
-    updatePatrolSeriesFrom(
-      db,
-      organizer,
-      series.id,
-      events[1].occurrenceDate!,
-      template,
-      old.updatedAt,
-      true,
-    ),
-    status(409),
-  );
-  assert.deepEqual(await findPatrolSeries(db, organizer, series.id), old);
-  assert.deepEqual(await all(series.id), booked);
-  assert.equal(await count("patrol_series_template"), 0);
-  assert.equal(await count("event_notification"), 0);
-  await changeSignup(db, newVolunteer, events[1].id, "cancel");
+  const template = { ...templateInput(), spots: 8, minNewVolunteerSpots: 0 };
   await updatePatrolSeriesFrom(
     db,
     organizer,
@@ -2065,16 +2023,16 @@ test("orientation settings persist on series, future templates and individual ex
   );
   assert.equal(
     (await listPatrolTemplates(db, organizer, series.id))[0]
-      .includesOrientation,
+      .minNewVolunteerSpots,
     0,
   );
-  assert.equal((await findEvent(db, events[0].id)).includesOrientation, 1);
-  assert.equal((await findEvent(db, events[1].id)).includesOrientation, 0);
+  assert.equal((await findEvent(db, events[0].id)).minNewVolunteerSpots, 2);
+  assert.equal((await findEvent(db, events[1].id)).minNewVolunteerSpots, 0);
   const distant = await distantDate(
     series.id,
     addCalendarDays(data.firstDate, 70),
   );
-  assert.equal((await findEvent(db, distant.id)).includesOrientation, 0);
+  assert.equal((await findEvent(db, distant.id)).minNewVolunteerSpots, 0);
   const current = await findEvent(db, events[1].id);
   await saveEvent(
     db,
@@ -2082,17 +2040,14 @@ test("orientation settings persist on series, future templates and individual ex
     {
       ...individual,
       startsAt: new Date(current.startsAt).toISOString(),
-      includesOrientation: true,
+      minNewVolunteerSpots: 2,
     },
     current.id,
     current.updatedAt,
   );
   await ensurePatrolOccurrences(db);
-  assert.equal((await findEvent(db, current.id)).includesOrientation, 1);
-  assert.deepEqual(
-    (await listEvents(db, newVolunteer)).map((event) => event.id).sort(),
-    [events[0].id, current.id].sort(),
-  );
+  assert.equal((await findEvent(db, current.id)).minNewVolunteerSpots, 2);
+  assert.equal((await listEvents(db, newVolunteer)).length, 5);
   assert.equal((await listEvents(db, alice)).length, 5);
   // Storage keeps the immutable recurring patrol identity, not a mutually exclusive type.
   assert.equal(
@@ -2172,7 +2127,6 @@ test("stopping at the first date cancels exceptions/bookings, preserves history 
     db,
     organizer,
     {
-      type: "patrol",
       startsAt: new Date(events[1].startsAt).toISOString(),
       meetingPoint: "Exception",
       meetingPointUrl: "",
@@ -2217,7 +2171,7 @@ test("stopping at the first date cancels exceptions/bookings, preserves history 
     String(
       await db.prepare("SELECT body FROM event_notification").first("body"),
     ),
-    /^Date: [^\n]+\nEvent type: /,
+    /^Date: [^\n]+\nReason: Stopping\n/,
   );
   const stopped = await findPatrolSeries(db, organizer, series.id);
   await savePatrolSeries(
@@ -2467,7 +2421,6 @@ test("following-event edits skip separately edited dates, and all-events edits r
     db,
     organizer,
     {
-      type: "patrol",
       startsAt: new Date(events[2].startsAt).toISOString(),
       meetingPoint: "Separate edit",
       meetingPointUrl: "",
@@ -2549,7 +2502,6 @@ test("series edits change only the fields sent, so a separately edited date's va
     db,
     organizer,
     {
-      type: "patrol",
       startsAt: new Date(
         vancouverOccurrenceInstant(moved, "19:00"),
       ).toISOString(),
@@ -2698,14 +2650,13 @@ test("series stay within reach: intervals cap at eight weeks and first dates at 
   );
 });
 
-test("only a new time, meeting point or event type is emailed to booked volunteers", async () => {
+test("only a new time or meeting point is emailed to booked volunteers", async () => {
   const data = input();
   const series = await savePatrolSeries(db, organizer, data);
   const [first, second, third] = await all(series.id);
   for (const { id } of [first, second, third])
     await changeSignup(db, alice, id, "join");
   const event = {
-    type: "patrol",
     startsAt: new Date(first.startsAt).toISOString(),
     meetingPoint: first.meetingPoint,
     meetingPointUrl: "",

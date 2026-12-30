@@ -28,7 +28,7 @@ test("the SQL window and signup guards open each date two months ahead, at Vanco
       INSERT INTO volunteer_status (user_id,active,registration_approved,patrol_approved,approved_by,approved_at,updated_at)
         VALUES ('alice',1,1,1,'organizer',0,0);
       INSERT INTO patrol_series (id,first_date,local_time,interval_weeks,meeting_point,spots,created_by,created_at,updated_at)
-        VALUES ('series','2026-10-20','20:30',2,'Meeting point',3,'organizer',0,0);
+        VALUES ('series','2026-10-20','20:30',2,'Meeting point',5,'organizer',0,0);
     `);
     const dates = [
       "2026-10-20",
@@ -41,7 +41,7 @@ test("the SQL window and signup guards open each date two months ahead, at Vanco
     for (const date of dates) {
       db.prepare(
         `INSERT INTO event (id,type,series_id,occurrence_date,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-        VALUES (?,'patrol','series',?,?,'Meeting point',3,'organizer',0,0)`,
+        VALUES (?,'patrol','series',?,?,'Meeting point',5,'organizer',0,0)`,
       ).run(date, date, vancouverOccurrenceInstant(date, "20:30"));
     }
     const series = {

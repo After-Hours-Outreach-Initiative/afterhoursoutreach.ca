@@ -748,9 +748,6 @@ test("organizers review pending and approved applications with persistent list c
       "Awaiting patrol approval",
     );
     await expect(
-      patrolApproval.locator("[data-orientation-status]"),
-    ).toHaveCount(0);
-    await expect(
       applicationProgress.locator('[data-state="complete"]'),
     ).toHaveCount(3);
     await expect(
@@ -767,7 +764,7 @@ test("organizers review pending and approved applications with persistent list c
     await expect(
       application.getByText("PRIVATE QUEUE ANSWER", { exact: true }),
     ).toHaveCount(0);
-    // An organizer can approve patrols before any orientation is booked.
+    // An organizer can approve patrols before anything is booked.
     const approvePatrols = patrolApproval.getByRole("button", {
       name: "Approve for patrols",
       exact: true,
@@ -787,15 +784,12 @@ test("organizers review pending and approved applications with persistent list c
     await expect(
       patrolApproval.locator("[data-volunteer-profile-link]"),
     ).toHaveAttribute("href", "/volunteers/organizer");
-    await expect(
-      patrolApproval.locator("[data-orientation-status]"),
-    ).toHaveCount(0);
     await patrolApproval
       .getByRole("button", { name: "Revoke patrol approval", exact: true })
       .click();
     await page
       .getByLabel("Reason for revoking patrol approval")
-      .fill("Missed the required orientation.");
+      .fill("Needs another patrol with an organizer.");
     await page
       .getByRole("button", { name: "Revoke and send email", exact: true })
       .click();
@@ -806,15 +800,15 @@ test("organizers review pending and approved applications with persistent list c
     ).toContainText("Revoked by");
     await DB.batch([
       DB.prepare(
-        `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-        VALUES ('queue-orientation','patrol',1,?,'Queue orientation',8,'organizer',0,0)`,
+        `INSERT INTO event (id,type,starts_at,meeting_point,spots,created_by,created_at,updated_at)
+        VALUES ('queue-patrol','patrol',?,'Queue patrol',8,'organizer',0,0)`,
       ).bind(Date.now() + 86_400_000),
       DB.prepare(
-        "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES ('queue-signup','queue-orientation','applicant-50',0,0)",
+        "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES ('queue-signup','queue-patrol','applicant-50',0,0)",
       ),
     ]);
     await page.reload();
-    await expect(patrolApproval).toContainText("Queue orientation");
+    await expect(patrolApproval).toContainText("Queue patrol");
     await expect(
       patrolApproval.getByRole("button", {
         name: "Approve for patrols",
@@ -822,7 +816,7 @@ test("organizers review pending and approved applications with persistent list c
       }),
     ).toBeEnabled();
     await DB.prepare(
-      "UPDATE event SET starts_at=0 WHERE id='queue-orientation'",
+      "UPDATE event SET starts_at=0 WHERE id='queue-patrol'",
     ).run();
     await DB.prepare(
       `UPDATE profile SET teams='["medic"]' WHERE user_id='applicant-50'`,
@@ -841,8 +835,8 @@ test("organizers review pending and approved applications with persistent list c
       summary.getByText("Other training and experience", { exact: true }),
     ).toHaveCount(1);
     await expect(
-      patrolApproval.locator("[data-orientation-event]"),
-    ).toContainText("Queue orientation");
+      patrolApproval.locator("[data-registered-patrol]"),
+    ).toContainText("Queue patrol");
     await expect(approvePatrols).toBeEnabled();
     await expect(patrolApproval.getByRole("button")).toHaveCount(1);
     for (const width of [320, 1280]) {
@@ -885,9 +879,9 @@ test("organizers review pending and approved applications with persistent list c
       await approvedDirectory.text(),
       /data-volunteer-profile-link[^>]*><span>applicant-50 d\.</,
     );
-    // Approval replaces the registered orientation in the summary.
+    // Approval replaces the registered patrol in the summary.
     await expect(
-      patrolApproval.locator("[data-orientation-event]"),
+      patrolApproval.locator("[data-registered-patrol]"),
     ).toHaveCount(0);
     assert.deepEqual(
       (

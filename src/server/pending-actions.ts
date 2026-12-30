@@ -73,12 +73,9 @@ interface Hold {
   minMedicSpots: number;
   minNewVolunteerSpots: number;
   maxNewVolunteers: number;
-  includesOrientation: boolean;
 }
 interface EventSummary {
   id: string;
-  type: "patrol" | "orientation";
-  includesOrientation: number | null;
   startsAt: number;
   updatedAt: number;
   cancelledAt: number | null;
@@ -209,18 +206,14 @@ async function emailedChange(
       const old = (await findEvents(db, [event.id])).get(event.id);
       if (!old) return event;
       const next = event.event;
-      const orientation =
-        next.includesOrientation ??
-        (next.type ? next.type === "orientation" : hasOrientation(old));
       return Math.floor(Date.parse(next.startsAt) / 60_000) !==
         Math.floor(old.startsAt / 60_000) ||
-        next.meetingPoint !== old.meetingPoint ||
-        orientation !== hasOrientation(old)
+        next.meetingPoint !== old.meetingPoint
         ? event
         : null;
     }
     case "bulk-save": {
-      const { startTime, meetingPoint, includesOrientation } = event.changes;
+      const { startTime, meetingPoint } = event.changes;
       const old = await findEvents(
         db,
         event.selection.map((row) => row.id),
@@ -231,10 +224,7 @@ async function emailedChange(
           !current ||
           (startTime !== undefined &&
             vancouverInput(current.startsAt).slice(11, 16) !== startTime) ||
-          (meetingPoint !== undefined &&
-            meetingPoint !== current.meetingPoint) ||
-          (includesOrientation !== undefined &&
-            includesOrientation !== hasOrientation(current))
+          (meetingPoint !== undefined && meetingPoint !== current.meetingPoint)
         );
       });
       return selection.length ? { ...event, selection } : null;
@@ -344,7 +334,7 @@ async function organizerEmails(bindings: AuthBindings, input: Input) {
 async function findEvents(db: Env["DB"], ids: string[]) {
   const rows = await db
     .prepare(
-      `SELECT id, type, includes_orientation AS includesOrientation, starts_at AS startsAt,
+      `SELECT id, starts_at AS startsAt,
         updated_at AS updatedAt, cancelled_at AS cancelledAt, spots,
         title AS title, end_time AS endTime, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl, open, hidden,
         unregister_minutes AS unregisterMinutes,
@@ -357,10 +347,6 @@ async function findEvents(db: Env["DB"], ids: string[]) {
   return new Map(rows.results.map((row) => [row.id, row]));
 }
 
-const hasOrientation = (event: EventSummary) =>
-  event.includesOrientation === null
-    ? event.type === "orientation"
-    : Boolean(event.includesOrientation);
 const eventDay = (event: EventSummary | undefined) =>
   event ? `the event on ${formatEventDay(event.startsAt)}` : "the event";
 // Midday UTC is the same calendar date in Vancouver.
@@ -383,8 +369,6 @@ const fieldNames: Record<string, string> = {
   minNewVolunteerSpots: "new volunteer spots",
   maxNewVolunteers: "new volunteer limit",
   unregisterMinutes: "registration deadline",
-  includesOrientation: "event type",
-  type: "event type",
   open: "visibility",
   hidden: "visibility",
 };
@@ -424,10 +408,6 @@ function savedFields(
     unregisterMinutes:
       next.unregisterMinutes !== undefined &&
       next.unregisterMinutes !== old.unregisterMinutes,
-    includesOrientation:
-      (next.includesOrientation ??
-        (next.type ? next.type === "orientation" : hasOrientation(old))) !==
-      hasOrientation(old),
     open:
       next.open !== Boolean(old.open) || next.hidden !== Boolean(old.hidden),
   };
@@ -477,8 +457,6 @@ function eventHold(
     minMedicSpots?: number;
     minNewVolunteerSpots?: number;
     maxNewVolunteers?: number;
-    includesOrientation?: boolean;
-    type?: "patrol" | "orientation";
   },
 ): Hold {
   return {
@@ -488,9 +466,6 @@ function eventHold(
     minNewVolunteerSpots:
       changes.minNewVolunteerSpots ?? event.minNewVolunteerSpots,
     maxNewVolunteers: changes.maxNewVolunteers ?? event.maxNewVolunteers,
-    includesOrientation:
-      changes.includesOrientation ??
-      (changes.type ? changes.type === "orientation" : hasOrientation(event)),
   };
 }
 
@@ -507,8 +482,6 @@ function requireCurrent(event: EventSummary | undefined, version: number) {
 
 /** Settings as stored, with visibility as the form shows it. */
 const storedSettings = (row: {
-  includesOrientation: number | null;
-  type?: string;
   meetingPoint: string;
   meetingPointUrl: string | null;
   spots: number;
@@ -519,10 +492,6 @@ const storedSettings = (row: {
   open: number;
   hidden: number;
 }): EventSettings => ({
-  includesOrientation:
-    row.includesOrientation === null
-      ? row.type === "orientation"
-      : Boolean(row.includesOrientation),
   meetingPoint: row.meetingPoint,
   meetingPointUrl: row.meetingPointUrl,
   spots: row.spots,
@@ -534,8 +503,6 @@ const storedSettings = (row: {
 });
 /** Requested settings; a missing one stays as it is. */
 const requestedSettings = (next: {
-  includesOrientation?: boolean;
-  type?: "patrol" | "orientation";
   meetingPoint?: string;
   meetingPointUrl?: string;
   spots?: number;
@@ -546,9 +513,6 @@ const requestedSettings = (next: {
   open?: boolean;
   hidden?: boolean;
 }): Partial<EventSettings> => ({
-  includesOrientation:
-    next.includesOrientation ??
-    (next.type ? next.type === "orientation" : undefined),
   meetingPoint: next.meetingPoint,
   meetingPointUrl: next.meetingPointUrl,
   spots: next.spots,
@@ -1110,7 +1074,7 @@ export async function schedulePendingAction(
           .prepare(
             `INSERT INTO event_capacity_hold (action_id, event_id, spots, min_medic_spots,
               min_new_volunteer_spots, max_new_volunteers, includes_orientation)
-            SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${exists}`,
+            SELECT ?, ?, ?, ?, ?, ?, 1 WHERE ${exists}`,
           )
           .bind(
             id,
@@ -1119,7 +1083,6 @@ export async function schedulePendingAction(
             hold.minMedicSpots,
             hold.minNewVolunteerSpots,
             hold.maxNewVolunteers,
-            Number(hold.includesOrientation),
             id,
           ),
       ),
