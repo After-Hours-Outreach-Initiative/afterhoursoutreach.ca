@@ -216,6 +216,8 @@ test("other viewers see signups and cancellations through polling without losing
   browser,
   baseURL,
 }) => {
+  // Four viewers wait for several polls, which takes over 20 seconds alone.
+  test.setTimeout(60_000);
   test.skip(
     !baseURL?.startsWith("http://localhost:"),
     "Local D1 development only",
