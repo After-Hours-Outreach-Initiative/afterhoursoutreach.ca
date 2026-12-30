@@ -121,7 +121,13 @@ numbers from 0–100; zero removes that reservation or disallows new volunteers.
 The new volunteer maximum cannot be below its reserved places.
 A medic must have `medic` in `profile.teams`, both authoritative organizer
 approvals (`registration_approved` and `patrol_approved`). Orientation
-registration is not a role requirement. No extra certification gate is imposed.
+registration is not a role requirement. An organizer must also have verified a
+certification that is still valid when the patrol starts.
+
+`profile.medic_grace_until` lets Medics who joined before verification launched
+keep their status for 14 days after the migration runs. It never marks anyone as
+verified. A final decision ends it early; a pending request or requested changes
+do not. Afterward they count as outreach volunteers until verified.
 
 Patrols with orientation also apply their saved new volunteer reservation and cap.
 Anyone without manual patrol approval,
@@ -321,6 +327,8 @@ Use this command instead of calling `drizzle-kit generate` directly.
   cascading or other destructive child relationships is refused rather than
   silently deleting/changing child data; those upgrades need an explicit data
   migration or a fresh non-production database.
+- `--data=<file.sql>` adds one statement that updates existing rows, placed after
+  schema changes and before triggers are reinstalled.
 - The generator validates the entire migration history in scratch SQLite memory
   before writing output. It never connects to local or remote D1.
 - `db:check` detects source drift, edited SQL, and SQL outside the journal. The

@@ -52,6 +52,90 @@ function approve(id: string) {
   ).run(id);
 }
 
+test("existing approved Medics get 14 days before verification is required", () => {
+  const upgrade = new DatabaseSync(":memory:");
+  const migrations = new URL("../drizzle/", import.meta.url);
+  const files = readdirSync(migrations)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+  const apply = (name: string) =>
+    upgrade.exec(readFileSync(new URL(name, migrations), "utf8"));
+  const launch = files.findIndex((name) =>
+    name.endsWith("_medic_grace_period.sql"),
+  );
+  assert.ok(launch > 0);
+  try {
+    files.slice(0, launch).forEach(apply);
+    const people = [
+      { id: "existing", teams: '["outreach","medic"]', approved: 1 },
+      { id: "regular", teams: '["outreach"]', approved: 1 },
+      { id: "applicant", teams: '["outreach","medic"]', approved: 0 },
+      { id: "verified", teams: '["outreach","medic"]', approved: 1 },
+    ];
+    for (const { id, teams, approved } of people) {
+      upgrade
+        .prepare(
+          "INSERT INTO user (id, name, email, role, created_at, updated_at) VALUES (?, ?, ?, 'volunteer', 0, 0)",
+        )
+        .run(id, id, `${id}@example.org`);
+      upgrade
+        .prepare(
+          `INSERT INTO profile (
+        user_id, preferred_name, phone, birth_date, emergency_contact_name,
+        emergency_contact_phone, emergency_contact_relationship, heard_about_us,
+        motivation, teams, medical_certification, training_experience, registered_at, updated_at,
+        medic_verified_until
+      ) VALUES (?, ?, '555', '2000-01-01', 'Contact', '555', 'Friend', 'Friend', 'Help', ?, 'None', 'None', 0, 0, ?)`,
+        )
+        .run(id, id, teams, id === "verified" ? 8640000000000000 : null);
+      upgrade
+        .prepare(
+          "INSERT INTO volunteer_status (user_id, registration_approved, updated_at) VALUES (?, ?, 0)",
+        )
+        .run(id, approved);
+    }
+    const before = Date.now();
+    files.slice(launch).forEach(apply);
+    const grace = (id: string) =>
+      upgrade
+        .prepare(
+          "SELECT medic_grace_until AS until FROM profile WHERE user_id=?",
+        )
+        .get(id)!.until as number | null;
+    const fourteenDays = 14 * 86_400_000;
+    assert.ok(Math.abs(grace("existing")! - before - fourteenDays) < 60_000);
+    for (const id of ["regular", "applicant", "verified"])
+      assert.equal(grace(id), null, id);
+  } finally {
+    upgrade.close();
+  }
+});
+
+test("a grace-period Medic holds a medic place only for patrols before it ends", () => {
+  const day = 86_400_000;
+  approve("alice");
+  db.prepare(
+    "UPDATE profile SET teams='[\"medic\"]', medic_grace_until=? WHERE user_id='alice'",
+  ).run(Date.now() + 14 * day);
+  const event = (id: string, startsAt: number) =>
+    db
+      .prepare(
+        `INSERT INTO event (id, type, starts_at, meeting_point, spots, min_medic_spots, created_by, created_at, updated_at)
+      VALUES (?, 'patrol', ?, 'Meeting point', 1, 1, 'organizer', 0, 0)`,
+      )
+      .run(id, startsAt);
+  event("during", Date.now() + 7 * day);
+  event("after", Date.now() + 21 * day);
+  signUp("during", "during", "alice");
+  assert.throws(
+    () => signUp("after", "after", "alice"),
+    /signup_places_reserved/,
+  );
+  // General places stay open to them once the grace period is over.
+  db.exec("UPDATE event SET min_medic_spots=0 WHERE id='after'");
+  signUp("after", "after", "alice");
+});
+
 function signUp(id: string, eventId: string, userId: string) {
   db.prepare(
     "INSERT INTO signup (id, event_id, user_id, created_at, updated_at) VALUES (?, ?, ?, 0, 0)",

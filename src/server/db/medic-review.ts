@@ -10,6 +10,7 @@ import {
 import {
   currentCredentialSql,
   submittedCredentialSql,
+  verifiedCredentialSql,
   profileDisplayNameSql,
 } from "./sql";
 
@@ -63,7 +64,7 @@ export async function reviewMedic(
   const pending =
     "EXISTS (SELECT 1 FROM medic_review r WHERE r.id=p.medic_review_id AND r.decision='pending')";
   const guard = self
-    ? `NOT ${pending} AND NOT ${currentCredentialSql("p")} AND ${submittedCredentialSql("p")}`
+    ? `NOT ${pending} AND NOT ${verifiedCredentialSql("p")} AND ${submittedCredentialSql("p")}`
     : decision === "revoked"
       ? currentCredentialSql("p")
       : `${pending} ${decision === "verified" ? "AND " + submittedCredentialSql("p") : ""}`;
@@ -155,7 +156,7 @@ export async function medicDetails(db: Env["DB"], id: string) {
   const [state, history] = await db.batch([
     db
       .prepare(
-        `SELECT p.updated_at AS version,p.medic_review_id AS previous,p.medic_verified_expiry AS expiry,p.medic_verified_until AS untilMs,${currentCredentialSql("p")} AS active,${submittedCredentialSql("p")} AS valid FROM profile p WHERE user_id=?`,
+        `SELECT p.updated_at AS version,p.medic_review_id AS previous,p.medic_verified_expiry AS expiry,p.medic_verified_until AS untilMs,p.medic_grace_until AS graceUntil,${verifiedCredentialSql("p")} AS verified,${currentCredentialSql("p")} AS active,${submittedCredentialSql("p")} AS valid FROM profile p WHERE user_id=?`,
       )
       .bind(id),
     db
@@ -170,6 +171,8 @@ export async function medicDetails(db: Env["DB"], id: string) {
       previous: string | null;
       expiry: string | null;
       untilMs: number | null;
+      graceUntil: number | null;
+      verified: number;
       active: number;
       valid: number;
     },

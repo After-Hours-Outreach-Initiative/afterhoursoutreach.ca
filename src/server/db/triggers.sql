@@ -56,7 +56,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
+          AND max(coalesce(p.medic_verified_until,0),coalesce(p.medic_grace_until,0)) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed'
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -174,7 +174,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
+          AND max(coalesce(p.medic_verified_until,0),coalesce(p.medic_grace_until,0)) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed' AND id != OLD.id
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -204,7 +204,7 @@ BEGIN
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_medic = 1 AND s.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = s.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
+          AND max(coalesce(p.medic_verified_until,0),coalesce(p.medic_grace_until,0)) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM signup s WHERE s.event_id = NEW.event_id AND s.status = 'confirmed'
   ) counts
@@ -223,7 +223,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
+          AND max(coalesce(p.medic_verified_until,0),coalesce(p.medic_grace_until,0)) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed'
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -243,7 +243,7 @@ BEGIN
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_medic = 1 AND booked.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = booked.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
+          AND max(coalesce(p.medic_verified_until,0),coalesce(p.medic_grace_until,0)) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), (SELECT starts_at FROM event WHERE id=NEW.event_id))) END), 0) AS medics,
       coalesce(sum(CASE WHEN booked.user_id IS NULL THEN booked.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = booked.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM (SELECT user_id, manual_medic, manual_new FROM signup WHERE event_id = NEW.event_id AND status = 'confirmed' AND id != OLD.id
       UNION ALL SELECT NEW.user_id, NEW.manual_medic, NEW.manual_new) booked
@@ -349,7 +349,7 @@ BEGIN
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_medic = 1 AND s.manual_new = 0 ELSE EXISTS (SELECT 1 FROM profile p JOIN volunteer_status v ON v.user_id = p.user_id
         WHERE p.user_id = s.user_id AND v.registration_approved = 1 AND v.patrol_approved = 1
           AND EXISTS (SELECT 1 FROM json_each(p.teams) WHERE value = 'medic')
-          AND coalesce(p.medic_verified_until,0) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), NEW.starts_at)) END), 0) AS medics,
+          AND max(coalesce(p.medic_verified_until,0),coalesce(p.medic_grace_until,0)) > max(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER), NEW.starts_at)) END), 0) AS medics,
       coalesce(sum(CASE WHEN s.user_id IS NULL THEN s.manual_new ELSE NOT EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id = s.user_id AND v.patrol_approved = 1) END), 0) AS new_volunteers
     FROM signup s WHERE s.event_id = OLD.id AND s.status = 'confirmed'
   ) counts
@@ -488,7 +488,7 @@ BEGIN
   UPDATE discord_link SET version=version+1, next_attempt_at=0 WHERE user_id=NEW.id;
 END;
 --> statement-breakpoint
-CREATE TRIGGER discord_team_changed AFTER UPDATE OF teams, medic_verified_until ON profile
+CREATE TRIGGER discord_team_changed AFTER UPDATE OF teams, medic_verified_until, medic_grace_until ON profile
 BEGIN
   UPDATE discord_link SET version=version+1, next_attempt_at=0 WHERE user_id=NEW.user_id;
 END;
@@ -564,6 +564,8 @@ BEGIN
     medic_verified_until=CASE WHEN NEW.decision='verified' THEN coalesce(medical_certification_until,8640000000000000)
       WHEN NEW.decision IN ('withdrawn','revoked') THEN NULL ELSE medic_verified_until END,
     medic_verified_expiry=CASE WHEN NEW.decision='verified' THEN NEW.expiry
-      WHEN NEW.decision IN ('withdrawn','revoked') THEN NULL ELSE medic_verified_expiry END
+      WHEN NEW.decision IN ('withdrawn','revoked') THEN NULL ELSE medic_verified_expiry END,
+    -- Any final decision ends the grace period; pending and revise keep it.
+    medic_grace_until=CASE WHEN NEW.decision IN ('pending','revise') THEN medic_grace_until END
   WHERE user_id=NEW.user_id;
 END;

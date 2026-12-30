@@ -249,6 +249,8 @@ export const profile = sqliteTable("profile", {
   medical_certification_until: integer(),
   medic_verified_until: integer(),
   medic_verified_expiry: text(),
+  // Medics from before verification launched stay eligible until this instant.
+  medic_grace_until: integer(),
   medic_review_id: text(),
   medical_certification_expiry: text(),
   training_experience: text().notNull(),

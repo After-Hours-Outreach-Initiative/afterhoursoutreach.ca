@@ -168,6 +168,7 @@ export function renderMigration(
   statements: string[],
   previousTriggers: Trigger[],
   triggers: Trigger[],
+  data?: string,
 ) {
   return (
     header +
@@ -176,6 +177,8 @@ export function renderMigration(
         ({ name }) => `DROP TRIGGER IF EXISTS "${name}";`,
       ),
       ...statements.map((sql) => sql.trim()),
+      // One-time change to existing rows, frozen with this migration.
+      ...(data?.trim() ? [data.trim()] : []),
       ...triggers.map(({ sql }) => sql),
     ].join(breakpoint) +
     "\n"
@@ -188,12 +191,14 @@ export async function generateDatabaseMigration({
   triggers = readDatabaseTriggers(),
   name = "database",
   check = false,
+  data,
 }: {
   directory?: string;
   schema?: Record<string, unknown>;
   triggers?: Trigger[];
   name?: string;
   check?: boolean;
+  data?: string;
 } = {}) {
   if (!/^[a-z][a-z0-9_]*$/.test(name))
     throw new Error(
@@ -255,7 +260,7 @@ export async function generateDatabaseMigration({
       from,
       current,
     );
-    sql = renderMigration(statements, previousTriggers, triggers);
+    sql = renderMigration(statements, previousTriggers, triggers, data);
   }
 
   // Validate the complete history in scratch memory, never against a real D1 binding.
@@ -308,9 +313,17 @@ if (
 ) {
   try {
     const { values } = parseArgs({
-      options: { check: { type: "boolean" }, name: { type: "string" } },
+      options: {
+        check: { type: "boolean" },
+        name: { type: "string" },
+        // Path to one SQL statement that updates existing rows.
+        data: { type: "string" },
+      },
     });
-    const migration = await generateDatabaseMigration(values);
+    const migration = await generateDatabaseMigration({
+      ...values,
+      data: values.data && readFileSync(values.data, "utf8"),
+    });
     console.log(
       migration
         ? `Generated drizzle/${migration}`
