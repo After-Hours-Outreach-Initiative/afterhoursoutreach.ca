@@ -227,7 +227,7 @@ notify?, scope?)` provides **this and following** editing, including
   `intervalWeeks` and `endDate`. Every template field is optional: omitted
   fields keep the series values for that date, so clients send only what
   changed. A new interval is stored on the template and
-  restarts the cadence from its effective date (`onCadence`/`onCadenceSql`);
+  restarts the cadence from its effective date (`onCadence`);
   upcoming dates that leave the cadence, or fall after a new end date, are
   cancelled with their bookings in the same batch. Upcoming dates cancelled by
   an earlier schedule change come back when the new schedule includes them.
@@ -251,11 +251,6 @@ scope?)` cancels from that date, or from the next upcoming date for scope
   instead, which, like deletion, is permanent. It cancels existing future
   occurrences and bookings at/after it, including exceptions, but keeps past
   history.
-- Organizer upcoming lists include cancelled dates that
-  `restorePatrolOccurrence(db, actor, eventId, version)` can reopen
-  (`restorableEventSql`): on cadence, before any stop date and within the end
-  date. Restoring applies the series' current details for that date unless the
-  date was edited on its own; cancelled bookings stay cancelled.
 
 The first date and time zone remain immutable. Time/interval settings affect only
 newly generated future snapshots; use this-and-future edits to change existing

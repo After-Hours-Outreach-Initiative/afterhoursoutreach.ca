@@ -98,10 +98,3 @@ export const confirmOverLimits = (
     description,
     confirmLabel: `${action} anyway`,
   });
-
-export const confirmEventRestore = (form: HTMLFormElement) =>
-  confirmAction(form, {
-    title: "Restore this event?",
-    description: `${eventLabel(form)} comes back with the series' current details. Earlier registrations stay cancelled, so volunteers need to register again.`,
-    confirmLabel: "Restore",
-  });

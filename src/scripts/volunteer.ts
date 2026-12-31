@@ -13,7 +13,6 @@ import { actionFragment, loadActionPage } from "./action-page";
 import { syncApplicationProgress } from "./application-progress";
 import { focusAfterUpdate } from "./focus";
 import {
-  confirmEventRestore,
   confirmEventUnregistration,
   confirmOverLimits,
 } from "./confirm-dialog";
@@ -488,9 +487,7 @@ onPageLoad((page) => {
           : element?.matches("[data-live-signup]") ||
               (!element && focused?.closest("[data-live-signup]"))
             ? '[data-live-signup] button[type="submit"]'
-            : element?.matches(
-                  "[data-event-save], [data-event-cancel], [data-event-restore]",
-                )
+            : element?.matches("[data-event-save], [data-event-cancel]")
               ? "[data-show-dialog]"
               : element?.matches("[data-add-attendee]") ||
                   (!element && focused?.matches("[data-attendee-open]"))
@@ -811,21 +808,19 @@ onPageLoad((page) => {
       const loadingLabel = loading?.textContent;
       const resultTitle = element.matches("[data-bulk-event-save]")
         ? "Selected events saved"
-        : element.matches("[data-event-restore]")
-          ? "Event restored"
-          : element.matches("[data-event-save]")
-            ? "Event saved"
-            : element.matches("[data-event-cancel]")
-              ? "Event cancelled"
-              : element.matches("[data-manage-signup], [data-edit-manual]")
-                ? "Registration changed"
-                : element.matches("[data-add-attendee]")
-                  ? "Volunteers added"
-                  : element.matches("[data-organizer-role]")
-                    ? "Account role saved"
-                    : element.matches("[data-organizer-rejection]")
-                      ? "Application rejected"
-                      : "Volunteer access saved";
+        : element.matches("[data-event-save]")
+          ? "Event saved"
+          : element.matches("[data-event-cancel]")
+            ? "Event cancelled"
+            : element.matches("[data-manage-signup], [data-edit-manual]")
+              ? "Registration changed"
+              : element.matches("[data-add-attendee]")
+                ? "Volunteers added"
+                : element.matches("[data-organizer-role]")
+                  ? "Account role saved"
+                  : element.matches("[data-organizer-rejection]")
+                    ? "Application rejected"
+                    : "Volunteer access saved";
       const message = element.querySelector<HTMLElement>("[data-form-message]");
       if (message) {
         message.hidden = true;
@@ -837,11 +832,6 @@ onPageLoad((page) => {
           element.matches("[data-live-signup]") &&
           values.get("action") === "cancel" &&
           !(await confirmEventUnregistration(element))
-        )
-          return;
-        if (
-          element.matches("[data-event-restore]") &&
-          !(await confirmEventRestore(element))
         )
           return;
         const notify =
@@ -1115,12 +1105,6 @@ onPageLoad((page) => {
         reason: str(v, "reason"),
       },
   );
-
-  form("[data-event-restore]", "/api/v1/events/action", (v) => ({
-    action: "restore-occurrence",
-    id: str(v, "id"),
-    version: Number(v.get("version")),
-  }));
 
   form("[data-edit-manual]", "/api/v1/events/action", (v) => ({
     action: "edit-attendee",

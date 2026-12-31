@@ -84,11 +84,8 @@ following events or all events, and cancels upcoming dates that no longer fit.
 Changing it back brings those dates back. Cancelling this and following events
 sets the last date to the day before, so it can be extended later.
 
-Cancelled recurring dates stay in the organizer's event list, marked
-**Cancelled**. Their card shows **Restore** instead of **Edit**, which brings
-the date back with the series' current details, unless it was edited on its
-own, and without its earlier registrations. Volunteers and the calendar don't
-show cancelled dates.
+Cancelled dates disappear from the event list and calendar for everyone. To run
+a patrol on a cancelled date, create a new event.
 
 **Select** shows a checkbox tab on top of each upcoming event card. While
 selecting, a bar at the bottom of the screen shows the selection count with

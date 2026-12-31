@@ -171,7 +171,6 @@ export function createEventCardFixture(
     seriesConfirmed: publicRoster.length,
     intervalWeeks: scenario.id === "mixed" ? 2 : null,
     edited: 0,
-    restorable: 0,
     signedUp: 0,
   };
   const requested = registeredOverride ?? Boolean(scenario.registered);

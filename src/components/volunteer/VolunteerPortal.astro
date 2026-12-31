@@ -339,15 +339,11 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
         )}
         <div class="volunteer-event-schedule">
           <EventCalendar
-            events={events
-              // Cancelled series dates stay listed so they can be restored.
-              .filter((event) => !event.cancelledAt || event.seriesId)
-              .map((event) => ({
-                id: event.id,
-                startsAt: event.startsAt,
-                label: `Patrol at ${event.meetingPoint}`,
-                cancelled: Boolean(event.cancelledAt),
-              }))}
+            events={events.map((event) => ({
+              id: event.id,
+              startsAt: event.startsAt,
+              label: `Patrol at ${event.meetingPoint}`,
+            }))}
           />
           <div class="volunteer-event-results">
             {manage && <BulkEventEditor />}

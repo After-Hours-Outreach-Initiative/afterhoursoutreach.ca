@@ -45,9 +45,7 @@ register for any of them.
 Cancelled events disappear from event lists and calendars. Their details,
 registration records, and audit history are retained. Organizers
 can see cancellations in the audit log, including events with no registrations.
-Cancelled recurring dates are not regenerated. A future cancelled date that is
-still on its series' schedule stays in the organizer's list and can be restored
-with its card's **Restore** button; its registrations stay cancelled. Dates
+Cancelled recurring dates are not regenerated. Dates
 cancelled by a schedule change (`seriesSchedule` or `seriesEndDate` in the
 cancellation audit) are restored automatically when a later schedule edit
 includes them again.

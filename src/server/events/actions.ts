@@ -23,7 +23,6 @@ import {
   savePatrolSeries,
   updatePatrolSeriesFrom,
   stopPatrolSeries,
-  restorePatrolOccurrence,
 } from "@/server/db/events";
 
 const id = z.string().min(1).max(200);
@@ -90,11 +89,6 @@ const actionSchema = z.discriminatedUnion("action", [
     version: z.number().int().nonnegative(),
     reason,
     notify: z.boolean().default(false),
-  }),
-  z.strictObject({
-    action: z.literal("restore-occurrence"),
-    id,
-    version: z.number().int().nonnegative(),
   }),
   z.strictObject({
     action: z.literal("save"),
@@ -220,14 +214,6 @@ export async function runEventAction(
         input.reason,
         input.notify,
         input.scope,
-      );
-      break;
-    case "restore-occurrence":
-      result = await restorePatrolOccurrence(
-        db,
-        actor,
-        input.id,
-        input.version,
       );
       break;
     case "save":
