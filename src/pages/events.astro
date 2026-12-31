@@ -8,7 +8,7 @@ import {
 } from "@/server/db/access";
 import { forwardCookies } from "@/server/auth";
 import { RequestError } from "@/server/http";
-import { resolveEventViewer } from "@/server/events/view-as";
+import { requestViewer } from "@/server/events/view-as";
 export const prerender = false;
 const account = await accountContext(env, Astro.request);
 forwardCookies(account.headers, Astro.response.headers);
@@ -25,12 +25,7 @@ let viewer = null;
 if (manage || view === "organizer") {
   try {
     requireOrganizer(account.actor);
-    // Organizers can preview the volunteer list as a type or a volunteer.
-    viewer = await resolveEventViewer(
-      env.DB,
-      account.actor,
-      Astro.url.searchParams.get("viewAs"),
-    );
+    viewer = await requestViewer(env.DB, Astro.request, account.actor);
   } catch (error) {
     if (error instanceof RequestError)
       return new Response(error.message, { status: error.status });

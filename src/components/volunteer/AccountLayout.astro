@@ -16,6 +16,7 @@ interface Props {
   name?: string;
   greetingName?: string;
   email?: string;
+  viewAs?: string;
   publicSpacing?: boolean;
 }
 const {
@@ -29,6 +30,7 @@ const {
   name,
   greetingName,
   email,
+  viewAs,
   publicSpacing = false,
 } = Astro.props;
 // Account forms also need the same authoritative navigation as public pages.
@@ -48,6 +50,7 @@ const account =
         name,
         greetingName,
         email,
+        viewAs,
       };
 ---
 

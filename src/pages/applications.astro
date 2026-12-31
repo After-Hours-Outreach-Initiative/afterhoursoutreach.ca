@@ -4,6 +4,7 @@ import VolunteerDirectory from "@/components/volunteer/VolunteerDirectory.astro"
 import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
 import { listApplications } from "@/server/db/volunteers";
+import { organizerPageRedirect } from "@/server/events/view-as";
 import { forwardCookies } from "@/server/auth";
 import { RequestError } from "@/server/http";
 import {
@@ -41,6 +42,10 @@ try {
     );
   if (actor.role !== "organizer")
     return new Response("Organizer access is required.", { status: 403 });
+  const viewRedirect = await organizerPageRedirect(env.DB, Astro.request, {
+    actor,
+  });
+  if (viewRedirect) return Astro.redirect(viewRedirect);
   accountName = actor.name;
   accountGreeting = greetingName;
   accountEmail = email;

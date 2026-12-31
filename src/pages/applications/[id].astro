@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
 import { findVolunteer, viewVolunteerProfile } from "@/server/db/volunteers";
 import { loadApplicationProgress } from "@/server/db/application-progress";
+import { organizerPageRedirect } from "@/server/events/view-as";
 import { forwardCookies } from "@/server/auth";
 import { RequestError } from "@/server/http";
 import { volunteerListReturnUrl } from "@/data/volunteer-list";
@@ -29,6 +30,10 @@ try {
       `/volunteer/sign-in?returnTo=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`,
     );
   requireOrganizer(actor);
+  const viewRedirect = await organizerPageRedirect(env.DB, Astro.request, {
+    actor,
+  });
+  if (viewRedirect) return Astro.redirect(viewRedirect);
   accountName = actor.name;
   accountGreeting = greetingName;
   accountEmail = email;

@@ -1,0 +1,154 @@
+---
+import { env } from "cloudflare:workers";
+import CheckIcon from "@/components/icons/CheckIcon.astro";
+import AccountLayout from "@/components/volunteer/AccountLayout.astro";
+import ViewAsSearch from "@/components/volunteer/ViewAsSearch.astro";
+import { forwardCookies } from "@/server/auth";
+import { accountContext, requireOrganizer } from "@/server/db/access";
+import { listVolunteers } from "@/server/db/volunteers";
+import { requestViewer, viewAsTypes } from "@/server/events/view-as";
+import { RequestError } from "@/server/http";
+
+export const prerender = false;
+const context = await accountContext(env, Astro.request);
+const { actor } = context;
+forwardCookies(context.headers, Astro.response.headers);
+if (!actor) return Astro.redirect("/volunteer/sign-in?returnTo=%2Fview-as");
+try {
+  requireOrganizer(actor);
+} catch (error) {
+  if (error instanceof RequestError)
+    return new Response(error.message, { status: error.status });
+  throw error;
+}
+const viewer = await requestViewer(env.DB, Astro.request, actor);
+// Set when an organizer page sent them here because this viewer can't open it.
+const blocked = Boolean(viewer) && Astro.url.searchParams.has("from");
+const people = (await listVolunteers(env.DB, actor, "", "name")).allRows
+  .filter(
+    (person) =>
+      person.role === "volunteer" &&
+      person.active &&
+      person.applicationApproved,
+  )
+  .map(({ id, name, searchName, category, medicMark }) => ({
+    id,
+    name,
+    searchName,
+    category,
+    medicMark: Boolean(medicMark),
+  }));
+// An empty value returns to the organizer's own view.
+const views = [
+  { value: "", label: "Organizer (your view)" },
+  ...Object.entries(viewAsTypes).map(([value, { label }]) => ({
+    value,
+    label,
+  })),
+];
+---
+
+<AccountLayout
+  {context}
+  title="View as"
+  description="See the website the way volunteers do."
+  signedIn
+>
+  <h1 slot="heading" class="mb-6 text-2xl md:text-4xl">
+    View as
+  </h1>
+  {blocked && (
+    <p class="volunteer-notice" role="status">
+      That page isn't available when viewing as {viewer!.label}.
+    </p>
+  )}
+  <p class="max-w-3xl text-zinc-300">
+    See every page the way someone else does, until you stop or sign out. You
+    can't register for patrols while viewing as someone else.
+  </p>
+  <form
+    class="view-as-form"
+    data-view-as-form
+    data-destination="/events"
+    action="/api/v1/account/view-as"
+    method="post"
+  >
+    <section aria-labelledby="view-as-types">
+      <h2 id="view-as-types" class="text-xl">
+        Role
+      </h2>
+      <ul class="view-as-options">
+        {views.map(({ value, label }) => {
+          const current = (viewer?.value ?? "") === value;
+          return (
+            <li>
+              <button
+                type="submit"
+                name="view"
+                value={value}
+                aria-current={current ? "true" : undefined}
+              >
+                {label}
+                {current && <CheckIcon class="size-5 shrink-0" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+    <section aria-labelledby="view-as-people">
+      <h2 id="view-as-people" class="text-xl">
+        A specific volunteer
+      </h2>
+      <ViewAsSearch {people} />
+    </section>
+    <p data-form-message role="status" hidden></p>
+  </form>
+</AccountLayout>
+<script>
+  import "@/scripts/view-as";
+</script>
+
+<style>
+  .view-as-form {
+    display: grid;
+    gap: 2rem;
+    max-width: 32rem;
+    margin-top: 2rem;
+  }
+  .view-as-form h2 {
+    margin-bottom: 0.75rem;
+  }
+  .view-as-options {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #3f3f46;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+  .view-as-options li + li {
+    border-top: 1px solid #3f3f46;
+  }
+  .view-as-options button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.5rem 1rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .view-as-options button:hover {
+    background: #27272a;
+  }
+  .view-as-options button[aria-current] {
+    background: var(--color-blue-deep);
+    color: #e0e7ff;
+  }
+  .view-as-options button:focus-visible {
+    outline: 3px solid #a5b4fc;
+    outline-offset: -3px;
+  }
+</style>

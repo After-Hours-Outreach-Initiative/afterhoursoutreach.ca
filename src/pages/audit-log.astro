@@ -11,6 +11,7 @@ import SearchXIcon from "@/components/icons/SearchXIcon.astro";
 import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
 import { listAuditLog, listAuditUsers } from "@/server/db/audit-log";
+import { organizerPageRedirect } from "@/server/events/view-as";
 import { forwardCookies } from "@/server/auth";
 import { RequestError } from "@/server/http";
 import {
@@ -52,6 +53,10 @@ try {
     );
   if (actor.role !== "organizer")
     return new Response("Organizer access is required.", { status: 403 });
+  const viewRedirect = await organizerPageRedirect(env.DB, Astro.request, {
+    actor,
+  });
+  if (viewRedirect) return Astro.redirect(viewRedirect);
   accountName = actor.name;
   accountGreeting = greetingName;
   accountEmail = email;

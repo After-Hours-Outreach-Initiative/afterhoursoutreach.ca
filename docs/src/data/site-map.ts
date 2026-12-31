@@ -42,6 +42,7 @@ export const siteMap: SiteMapNode[] = [
         role: "organizer",
         children: [{ path: "/volunteers/[id]", role: "organizer" }],
       },
+      { path: "/view-as", role: "organizer" },
     ],
   },
   { path: "/404" },

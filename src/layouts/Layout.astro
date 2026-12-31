@@ -5,6 +5,7 @@ import BackToTop from "@/components/BackToTop.astro";
 import Footer from "@/components/Footer.astro";
 import Header from "@/components/Header.astro";
 import DevPanel from "@/dev/DevPanel.astro";
+import ViewAsBanner from "@/components/ViewAsBanner.astro";
 import PendingActions from "@/components/PendingActions.astro";
 import type { ComponentProps } from "astro/types";
 import { Font } from "astro:assets";
@@ -91,12 +92,14 @@ const {
   </head>
   <body
     data-app-dock={account.signedIn ? "" : undefined}
+    data-view-as={account.viewAs}
     data-app-scope={
       appNavigation
         ? JSON.stringify([
             account.email,
             account.organizer,
             account.eventAccess,
+            account.viewAs,
           ])
         : undefined
     }
@@ -137,6 +140,8 @@ const {
         />
       )
     }
+
+    {account.viewAs && <ViewAsBanner label={account.viewAs} />}
 
     <main id="main-content" class="flex-1 bg-black" tabindex="-1">
       <slot />

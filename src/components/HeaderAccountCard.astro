@@ -10,6 +10,8 @@ interface Props {
   /** Organizers reach the audit log from here, not the main navigation. */
   auditLog?: boolean;
   auditLogPage?: boolean;
+  viewAsLink?: boolean;
+  viewAsPage?: boolean;
   class?: string;
   showIcon?: boolean;
   showArrows?: boolean;
@@ -22,6 +24,8 @@ const {
   accountPage,
   auditLog = false,
   auditLogPage = false,
+  viewAsLink = false,
+  viewAsPage = false,
   class: className,
   showIcon = false,
   showArrows = false,
@@ -65,6 +69,14 @@ const {
     auditLog && (
       <a href="/audit-log" aria-current={auditLogPage ? "page" : undefined}>
         Audit Log
+        {showArrows && <ArrowRightIcon class="header-mobile-arrow" />}
+      </a>
+    )
+  }
+  {
+    viewAsLink && (
+      <a href="/view-as" aria-current={viewAsPage ? "page" : undefined}>
+        View as
         {showArrows && <ArrowRightIcon class="header-mobile-arrow" />}
       </a>
     )

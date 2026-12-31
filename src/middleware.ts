@@ -4,7 +4,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const started = performance.now();
   const response = await next();
   const privateRoute =
-    /^\/(?:api\/v1\/(?:auth|account|events|organizer)(?:\/|$)|(?:volunteer|volunteers|applications)(?:\/|$)|(?:events|apply|documents|privacy|audit-log)\/?$)/.test(
+    /^\/(?:api\/v1\/(?:auth|account|events|organizer)(?:\/|$)|(?:volunteer|volunteers|applications)(?:\/|$)|(?:events|apply|documents|privacy|audit-log|view-as)\/?$)/.test(
       context.url.pathname,
     );
   if (!privateRoute) return response;

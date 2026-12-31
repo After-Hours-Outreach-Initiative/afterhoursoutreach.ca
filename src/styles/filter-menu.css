@@ -1,4 +1,4 @@
-/* Popover menus, such as the events page's view-as menu. */
+/* Popover menus, such as the directory's sort menu. */
 .filter-menu-trigger[data-active] {
   border-color: #818cf8;
   background: var(--color-blue-deep);

@@ -1,4 +1,8 @@
-import { type Actor, requireOrganizer } from "../db/access";
+import {
+  type Actor,
+  type accountContext,
+  requireOrganizer,
+} from "../db/access";
 import {
   isApplicationComplete,
   loadApplicationProgress,
@@ -10,10 +14,9 @@ import { personDisplayName } from "../../data/person-name";
 import type { AttendeeCategory } from "../../data/event-roster";
 import { attendeeCategorySql, medicMarkSql } from "../db/sql";
 
-/** Volunteer types an organizer can preview the event list as. */
+/** Volunteer types an organizer can view the website as. */
 export const viewAsTypes = {
   new: { label: "New volunteer", patrolApproved: false, medic: false },
-  "new-medic": { label: "New medic", patrolApproved: false, medic: true },
   outreach: { label: "Outreach Volunteer", patrolApproved: true, medic: false },
   medic: { label: "Medic", patrolApproved: true, medic: true },
 } as const;
@@ -61,7 +64,7 @@ export async function resolveEventViewer(
     return {
       value,
       label: type.label,
-      medicEligible: type.medic && type.patrolApproved,
+      medicEligible: type.medic,
       actor: {
         ...base,
         // No account has this ID, so the viewer has no registrations.
@@ -83,7 +86,7 @@ export async function resolveEventViewer(
             ${attendeeCategorySql("u.id")} AS category, ${medicMarkSql("u.id")} AS medicMark
           FROM user u JOIN profile p ON p.user_id = u.id
           JOIN volunteer_status v ON v.user_id = u.id
-          WHERE u.id = ? AND u.deleted_at IS NULL`,
+          WHERE u.id = ? AND u.role = 'volunteer' AND u.deleted_at IS NULL`,
         )
         .bind(id)
         .first<{
@@ -126,6 +129,71 @@ export async function resolveEventViewer(
       patrolApproved: Boolean(person.patrolApproved),
     },
   };
+}
+
+const cookieName = "ahoi-view-as";
+
+/**
+ * Remember the choice until the browser closes. Naming the session drops it on
+ * sign-out or an account switch. It grants nothing: every read of it requires
+ * organizer access again.
+ */
+export function viewAsCookie(actor: Actor, value: string | null, url: string) {
+  return [
+    `${cookieName}=${value ? encodeURIComponent(`${actor.sessionId} ${value}`) : ""}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    ...(new URL(url).protocol === "https:" ? ["Secure"] : []),
+    ...(value ? [] : ["Max-Age=0"]),
+  ].join("; ");
+}
+
+function chosenView(request: Request, actor: Actor) {
+  const cookie = request.headers
+    .get("cookie")
+    ?.split(/;\s*/)
+    .find((item) => item.startsWith(`${cookieName}=`));
+  if (!cookie) return null;
+  try {
+    const [sessionId, value] = decodeURIComponent(
+      cookie.slice(cookieName.length + 1),
+    ).split(" ");
+    return sessionId === actor.sessionId && value ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Who the organizer making this request is viewing the website as, if anyone. */
+export async function requestViewer(
+  db: Env["DB"],
+  request: Request,
+  actor: Actor | null,
+): Promise<EventViewer | null> {
+  const value = actor?.role === "organizer" && chosenView(request, actor);
+  if (!value) return null;
+  try {
+    return await resolveEventViewer(db, actor, value);
+  } catch (error) {
+    // The volunteer is gone, or the organizer can no longer manage anything.
+    if (error instanceof RequestError) return null;
+    throw error;
+  }
+}
+
+/**
+ * Where to send an organizer who opens an organizer page while viewing the
+ * website as someone who can't. Null when the page may open.
+ */
+export async function organizerPageRedirect(
+  db: Env["DB"],
+  request: Request,
+  { actor }: Pick<Awaited<ReturnType<typeof accountContext>>, "actor">,
+) {
+  if (!(await requestViewer(db, request, actor))) return null;
+  const { pathname, search } = new URL(request.url);
+  return `/view-as?from=${encodeURIComponent(pathname + search)}`;
 }
 
 /** The volunteer event list exactly as the viewer would see it. */

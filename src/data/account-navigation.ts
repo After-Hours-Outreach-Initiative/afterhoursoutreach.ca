@@ -10,6 +10,8 @@ export interface AccountNavigation {
   organizer: boolean;
   eventAccess: boolean;
   readyApplicationCount: number;
+  /** Who an organizer is viewing the website as; the rest describes that view. */
+  viewAs?: string;
 }
 
 export function accountGreeting(answers?: PersonName | null, name?: string) {
