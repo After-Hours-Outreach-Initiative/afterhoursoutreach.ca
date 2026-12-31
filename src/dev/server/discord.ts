@@ -7,12 +7,14 @@ import {
 import type { DiscordBindings } from "../../server/discord/config";
 import { loadDiscordStatus } from "../../server/discord/status";
 import { eligibleRoles, type Eligibility } from "../../server/discord/sync";
+import { switchDiscordStatements } from "../../server/discord/oauth";
 import { RequestError } from "../../server/http";
 
 const simulationSchema = z.strictObject({
   userId: z.string(),
   consent: z.literal(true),
-  outcome: z.enum(["authorize", "screening", "unavailable"]),
+  outcome: z.enum(["authorize", "screening", "unavailable", "taken"]),
+  switching: z.boolean().default(false),
 });
 
 /** Normal deletion flow, fictional links only; imported solely in DEV builds. */
@@ -60,7 +62,53 @@ export async function simulateDiscordConnection(
       "Discord could not be connected. Please try again.",
     );
 
+  if (parsed.data.outcome === "taken")
+    throw new RequestError(
+      409,
+      "That Discord identity is already linked to another volunteer account.",
+    );
+
   const now = Date.now();
+  const old = await db
+    .prepare(
+      "SELECT discord_id FROM discord_link WHERE user_id=? AND guild_id='local-only'",
+    )
+    .bind(actor.id)
+    .first<string>("discord_id");
+  if (parsed.data.switching && old) {
+    // Alternate between two fictional accounts. The local job has no server to
+    // remove roles from, so its removal finishes at once.
+    const next =
+      old === `local:${actor.id}`
+        ? `local:${actor.id}:other`
+        : `local:${actor.id}`;
+    await db.batch([
+      ...switchDiscordStatements(db, actor, old, now),
+      db
+        .prepare(
+          `UPDATE discord_link SET discord_id=?,username=?,completed_at=NULL,member_verified_at=NULL,
+            observed_roles=NULL,nickname=NULL,version=version+1 WHERE user_id=? AND discord_id=?`,
+        )
+        .bind(
+          next,
+          next.endsWith(":other") ? "aho_other_account" : "aho_volunteer",
+          actor.id,
+          old,
+        ),
+      db
+        .prepare(
+          "DELETE FROM discord_role_removal WHERE discord_id=? AND guild_id='local-only'",
+        )
+        .bind(old),
+    ]);
+  }
+  const linkedId =
+    (await db
+      .prepare(
+        "SELECT discord_id FROM discord_link WHERE user_id=? AND guild_id='local-only'",
+      )
+      .bind(actor.id)
+      .first<string>("discord_id")) ?? `local:${actor.id}`;
   const verified = parsed.data.outcome === "authorize" ? now : null;
   const result = await db
     .prepare(
@@ -80,7 +128,7 @@ export async function simulateDiscordConnection(
     )
     .bind(
       actor.id,
-      `local:${actor.id}`,
+      linkedId,
       now,
       verified,
       verified,
@@ -112,13 +160,14 @@ export async function loadLocalDiscordStatus(
       FROM discord_link d JOIN user u ON u.id=d.user_id
       LEFT JOIN profile p ON p.user_id=d.user_id
       LEFT JOIN volunteer_status v ON v.user_id=d.user_id
-      WHERE d.user_id=? AND d.discord_id=? AND d.guild_id='local-only'
+      WHERE d.user_id=? AND d.guild_id='local-only'
         AND d.member_verified_at IS NOT NULL AND d.last_error IS NULL`,
   )
-    .bind(userId, `local:${userId}`)
+    .bind(userId)
     .first<Eligibility & { version: number }>();
   if (link) {
     const roles = eligibleRoles(link, {
+      newVolunteer: "local-new-volunteer",
       volunteer: "local-volunteer",
       organizer: "local-organizer",
       medic: "local-medic",
@@ -126,18 +175,11 @@ export async function loadLocalDiscordStatus(
     const observedRoles = JSON.stringify(roles);
     await env.DB.prepare(
       `UPDATE discord_link SET observed_roles=?,synced_version=version,last_synced_at=?
-        WHERE user_id=? AND discord_id=? AND guild_id='local-only' AND version=?
+        WHERE user_id=? AND guild_id='local-only' AND version=?
           AND member_verified_at IS NOT NULL AND last_error IS NULL
           AND (synced_version!=version OR observed_roles IS NOT ?)`,
     )
-      .bind(
-        observedRoles,
-        Date.now(),
-        userId,
-        `local:${userId}`,
-        link.version,
-        observedRoles,
-      )
+      .bind(observedRoles, Date.now(), userId, link.version, observedRoles)
       .run();
   }
   return { ...(await loadDiscordStatus(env, userId)), configured: true };

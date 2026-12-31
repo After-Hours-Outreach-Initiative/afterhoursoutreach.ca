@@ -1,4 +1,9 @@
 ---
+import {
+  canLinkDiscord,
+  discordRequiredForReview,
+} from "@/server/discord/config";
+import { loadDiscordStatus } from "@/server/discord/status";
 import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
 import {
@@ -13,8 +18,6 @@ import AccountLayout from "@/components/volunteer/AccountLayout.astro";
 import VolunteerProfileView from "@/components/volunteer/VolunteerProfileView.astro";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon.astro";
 import { loadApplicationProgress } from "@/server/db/application-progress";
-// Discord connection is temporarily disabled.
-// import { loadDiscordStatus } from "@/server/discord/status";
 import "@/styles/volunteer.css";
 export const prerender = false;
 let profile;
@@ -38,7 +41,12 @@ try {
   accountGreeting = greetingName;
   accountEmail = email;
   profile = await viewVolunteerProfile(env.DB, actor, Astro.params.id ?? "");
-  person = await findVolunteer(env.DB, actor, Astro.params.id ?? "");
+  person = await findVolunteer(
+    env.DB,
+    actor,
+    Astro.params.id ?? "",
+    discordRequiredForReview(env),
+  );
   applicationProgress = await loadApplicationProgress(
     env.DB,
     Astro.params.id ?? "",
@@ -53,11 +61,13 @@ try {
 }
 if (!profile || !person)
   return new Response("Volunteer not found", { status: 404 });
+const discord = canLinkDiscord(env, true)
+  ? await loadDiscordStatus(env, person.id)
+  : null;
 const returnUrl = volunteerListReturnUrl(
   Astro.url.searchParams.get("returnTo") ??
     (person.applicationApproved ? "/volunteers" : "/applications"),
 );
-// const discord = await loadDiscordStatus(env, person.id);
 ---
 
 <AccountLayout
@@ -82,6 +92,20 @@ const returnUrl = volunteerListReturnUrl(
   <section class="volunteer-panel">
     <VolunteerProfileView {profile} {person} progress={applicationProgress} />
   </section>
+  {discord && (
+    <section
+      class="volunteer-panel"
+      aria-labelledby="volunteer-discord-heading"
+      data-volunteer-discord
+    >
+      <h2 id="volunteer-discord-heading">Discord</h2>
+      <p class="mt-4">
+        {discord.username
+          ? `Connected as @${discord.username}. ${discord.connection.replace(/\.$/, "")}. ${discord.sync.replace(/\.$/, "")}.`
+          : "Not connected."}
+      </p>
+    </section>
+  )}
 </AccountLayout>
 <script>
   import "@/scripts/volunteer";

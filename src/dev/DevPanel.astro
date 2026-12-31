@@ -1,4 +1,6 @@
 ---
+import { env } from "cloudflare:workers";
+import { discordRequiredForReview } from "../server/discord/config";
 import DialogHeader from "@/components/DialogHeader.astro";
 ---
 
@@ -54,8 +56,9 @@ import DialogHeader from "@/components/DialogHeader.astro";
             {[
               ["form", "Submit sample application"],
               ["naloxone", "Complete Naloxone 101"],
-              // Discord connection is temporarily disabled.
-              // ["discord", "Simulate Discord connection"],
+              ...(discordRequiredForReview(env)
+                ? [["discord", "Simulate Discord connection"]]
+                : []),
               ["review", "Approve application"],
             ].map(([step, label]) => (
               <button

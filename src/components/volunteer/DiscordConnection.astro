@@ -6,8 +6,14 @@ interface Props {
   userId: string;
   canConnect?: boolean;
   required?: boolean;
+  canSwitch?: boolean;
 }
-const { userId, canConnect = true, required = false } = Astro.props;
+const {
+  userId,
+  canConnect = true,
+  required = false,
+  canSwitch = false,
+} = Astro.props;
 const status = import.meta.env.DEV
   ? await (
       await import("@/dev/server/discord")
@@ -16,5 +22,5 @@ const status = import.meta.env.DEV
 const result = Astro.url.searchParams.get("discord");
 ---
 
-<DiscordConnectionView {status} {canConnect} {required} {result} />
+<DiscordConnectionView {status} {canConnect} {required} {canSwitch} {result} />
 <script src="../../scripts/discord.ts"></script>

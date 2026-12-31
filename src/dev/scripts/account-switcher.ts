@@ -115,10 +115,18 @@ export function initAccountSwitcher() {
             : step === "discord"
               ? discord
               : Boolean(progress?.applicationApproved);
-      // Discord connection is temporarily disabled: omit && (step === "discord" || discord).
+      // The review button is offered with Discord incomplete only while linking
+      // is not required, when the panel has no Discord step.
+      const needsDiscord = Array.from(steps).some(
+        (other) => other.dataset.applicationStep === "discord",
+      );
       const available =
         step === "form" ||
-        (step === "naloxone" ? submitted : submitted && naloxone);
+        (step === "naloxone"
+          ? submitted
+          : submitted &&
+            naloxone &&
+            (step === "discord" || discord || !needsDiscord));
       button.disabled = busy || !currentUserId || !available || completed;
       const status = button.querySelector<HTMLElement>("[data-step-status]");
       if (status) status.textContent = completed ? "Completed" : "";

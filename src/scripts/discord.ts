@@ -5,7 +5,7 @@ document.addEventListener("submit", async (event) => {
   const form = event.target;
   if (
     !(form instanceof HTMLFormElement) ||
-    !form.matches("[data-discord-connect]")
+    !form.matches("[data-discord-connect], [data-discord-switch]")
   )
     return;
   event.preventDefault();
@@ -37,6 +37,7 @@ document.addEventListener("submit", async (event) => {
         userId: root.dataset.discordUser,
         // Submitting starts authorization; permissions are approved on Discord.
         consent: true,
+        ...(form.matches("[data-discord-switch]") ? { switching: true } : {}),
         ...(outcome ? { outcome } : {}),
       }),
     });

@@ -13,6 +13,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { createDatabase } from "../../server/db";
 import { profile } from "../../server/db/schema";
+import { discordRequiredForReview } from "../../server/discord/config";
 import { loadApplicationProgress } from "../../server/db/application-progress";
 import { RequestError, safeReturnTo } from "../../server/http";
 import type { AuthBindings } from "../../server/auth";
@@ -265,6 +266,7 @@ export function developmentAccounts(bindings: AuthBindings) {
               bindings.DB,
               actor,
               ctx.body.step,
+              discordRequiredForReview(bindings),
             );
             return ctx.json({ next: "/volunteer" });
           } catch (error) {

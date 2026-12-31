@@ -1,6 +1,6 @@
 import { createDialogHeader } from "../../scripts/dialog";
 
-type DiscordOutcome = "authorize" | "screening" | "unavailable";
+type DiscordOutcome = "authorize" | "screening" | "unavailable" | "taken";
 
 /** Replace Discord's external authorization screen, not the website's real UI. */
 export function localDiscordDialog(): Promise<DiscordOutcome | null> {
@@ -34,6 +34,7 @@ export function localDiscordDialog(): Promise<DiscordOutcome | null> {
     ["", "Cancel", "btn-quiet"],
     ["screening", "Simulate server rules required", "btn-outline"],
     ["unavailable", "Simulate Discord unavailable", "btn-outline"],
+    ["taken", "Simulate account linked to someone else", "btn-outline"],
     ["authorize", "Authorize connection", "btn-primary"],
   ]) {
     const button = document.createElement("button");
@@ -54,7 +55,8 @@ export function localDiscordDialog(): Promise<DiscordOutcome | null> {
         resolve(
           outcome === "authorize" ||
             outcome === "screening" ||
-            outcome === "unavailable"
+            outcome === "unavailable" ||
+            outcome === "taken"
             ? outcome
             : null,
         );

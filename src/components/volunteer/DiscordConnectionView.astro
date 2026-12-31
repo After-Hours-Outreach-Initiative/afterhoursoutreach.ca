@@ -10,6 +10,8 @@ interface Props {
   status: DiscordConnectionStatus;
   canConnect?: boolean;
   required?: boolean;
+  /** Offer replacing the linked account with a different one. */
+  canSwitch?: boolean;
   result?: string | null;
 }
 
@@ -17,6 +19,7 @@ const {
   status,
   canConnect = true,
   required = false,
+  canSwitch = false,
   result = null,
 } = Astro.props;
 const description = discordConnectionDescription(status, required, canConnect);
@@ -71,6 +74,24 @@ const notice = discordConnectionMessage(status);
           <span data-discord-connect-label>
             {status.needsReconnect ? "Reconnect Discord" : "Connect Discord"}
           </span>
+        </button>
+      </form>
+    )
+  }
+  {
+    status.configured && canConnect && canSwitch && (
+      <form
+        class="volunteer-form mt-4"
+        data-discord-switch
+        hidden={!status.username}
+      >
+        <p data-discord-message role="status" hidden />
+        <p>
+          Your roles move to the new account. On Discord’s page, check that
+          you’re signed in to the account you want to use.
+        </p>
+        <button class="btn btn-quiet" type="submit">
+          Use a different Discord account
         </button>
       </form>
     )

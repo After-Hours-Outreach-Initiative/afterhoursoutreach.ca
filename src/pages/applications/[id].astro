@@ -1,4 +1,5 @@
 ---
+import { discordRequiredForReview } from "@/server/discord/config";
 import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
 import { findVolunteer, viewVolunteerProfile } from "@/server/db/volunteers";
@@ -33,7 +34,12 @@ try {
   accountGreeting = greetingName;
   accountEmail = email;
   const userId = Astro.params.id ?? "";
-  person = await findVolunteer(env.DB, actor, userId);
+  person = await findVolunteer(
+    env.DB,
+    actor,
+    userId,
+    discordRequiredForReview(env),
+  );
   if (!person) return new Response("Application not found.", { status: 404 });
   // Use the audited disclosure path for the immutable submission and legacy answers.
   profile = await viewVolunteerProfile(env.DB, actor, userId);

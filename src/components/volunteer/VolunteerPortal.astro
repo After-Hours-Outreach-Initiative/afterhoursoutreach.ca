@@ -27,8 +27,11 @@ import EventCalendar from "./EventCalendar.astro";
 import EventEditor from "./EventEditor.astro";
 import BulkEventEditor from "./BulkEventEditor.astro";
 import ApplicationProgress from "./ApplicationProgress.astro";
-// Discord connection is temporarily disabled.
-// import DiscordConnectionNotice from "./DiscordConnectionNotice.astro";
+import DiscordConnectionNotice from "./DiscordConnectionNotice.astro";
+import {
+  canLinkDiscord,
+  discordRequiredForReview,
+} from "@/server/discord/config";
 import SubmittedApplication from "./SubmittedApplication.astro";
 import { loadSubmittedApplication } from "@/server/db/profiles";
 import {
@@ -89,7 +92,7 @@ const [
     ? listVolunteers(env.DB, actor, "", "name")
     : Promise.resolve(null),
   actor.role === "organizer" && eventAccess
-    ? countReadyApplications(env.DB, actor)
+    ? countReadyApplications(env.DB, actor, discordRequiredForReview(env))
     : Promise.resolve(0),
   showApplicationProgress
     ? loadApplicationProgress(env.DB, actor.id)
@@ -209,13 +212,11 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
       ),
     )}
   >
-    {/* Discord connection is temporarily disabled.
-    {
-      !manage && actor.applicationComplete && (
+    {!viewer &&
+      actor.applicationComplete &&
+      canLinkDiscord(env, actor.role === "organizer") && (
         <DiscordConnectionNotice userId={actor.id} />
-      )
-    }
-    */}
+      )}
     {actor.applicationSubmitted && !actor.active && (
       <p class="volunteer-notice" role="status">
         Your volunteer account is inactive. Contact an organizer at{" "}

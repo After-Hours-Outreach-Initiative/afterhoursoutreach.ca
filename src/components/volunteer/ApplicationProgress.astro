@@ -4,8 +4,9 @@ import ArrowRightIcon from "@/components/icons/ArrowRightIcon.astro";
 import CheckIcon from "@/components/icons/CheckIcon.astro";
 import ChevronDownIcon from "@/components/icons/ChevronDownIcon.astro";
 import NaloxoneCourseStep from "./NaloxoneCourseStep.astro";
-// Discord connection is temporarily disabled; keep the integration for later.
-// import DiscordConnection from "./DiscordConnection.astro";
+import { env } from "cloudflare:workers";
+import { discordRequiredForReview } from "@/server/discord/config";
+import DiscordConnection from "./DiscordConnection.astro";
 
 interface Props {
   progress: ApplicationProgress;
@@ -28,6 +29,10 @@ const dateFormat = new Intl.DateTimeFormat("en-CA", {
 });
 const canConfirmNaloxone =
   progress.submittedAt !== null && progress.naloxoneCompletedAt === null;
+const requireDiscord =
+  discordRequiredForReview(env) &&
+  Boolean(progress.discordRequired) &&
+  !progress.applicationApproved;
 const steps = [
   {
     key: "form",
@@ -42,17 +47,21 @@ const steps = [
     completedAt: progress.naloxoneCompletedAt,
     canConfirm: canConfirmNaloxone,
   },
-  /* Discord connection is temporarily disabled.
-  {
-    key: "discord",
-    title: "Connect Discord",
-    completed: !progress.discordRequired || progress.discordCompletedAt != null,
-    completedAt: progress.discordCompletedAt ?? null,
-    canConnect:
-      progress.submittedAt !== null &&
-      (!progress.discordRequired || progress.naloxoneCompletedAt !== null),
-  },
-  */
+  // People approved without it keep their access, so it is only a step before
+  // the decision, and only for applicants it applies to.
+  ...(requireDiscord
+    ? [
+        {
+          key: "discord",
+          title: "Connect Discord",
+          completed: progress.discordCompletedAt != null,
+          completedAt: progress.discordCompletedAt ?? null,
+          canConnect:
+            progress.submittedAt !== null &&
+            progress.naloxoneCompletedAt !== null,
+        },
+      ]
+    : []),
   {
     key: "review",
     title: progress.applicationRejectionReason
@@ -109,23 +118,13 @@ const currentStep = steps.findIndex((step) => !step.completed);
                 </span>
                 {step.completed ? (
                   <span class="application-progress-status text-sm">
-                    {step.key === "discord" &&
-                    !progress.discordRequired &&
-                    progress.discordCompletedAt == null ? (
-                      "Not required for existing volunteers"
+                  Completed:{" "}
+                  {step.completedAt !== null ? (
+                    <time datetime={new Date(step.completedAt).toISOString()}>
+                      {dateFormat.format(step.completedAt)}
+                    </time>
                     ) : (
-                      <>
-                        Completed:{" "}
-                        {step.completedAt !== null ? (
-                          <time
-                            datetime={new Date(step.completedAt).toISOString()}
-                          >
-                            {dateFormat.format(step.completedAt)}
-                          </time>
-                        ) : (
-                          "Date not recorded"
-                        )}
-                      </>
+                    "Date not recorded"
                     )}
                   </span>
                 ) : step.key === "review" && index === currentStep ? (
@@ -180,26 +179,22 @@ const currentStep = steps.findIndex((step) => !step.completed);
                       : "An organizer will review your application. We’ll email you to let you know whether it’s approved and what to do next. You can also return to this page to check its status."}
                   </p>
                 ))}
-              {/* Discord connection is temporarily disabled.
-              {step.key === "discord" &&
-                (step.completed ? (
-                  <p>
-                    {progress.discordCompletedAt != null
-                      ? "Discord connected."
-                      : "Discord is optional for your account."}{" "}
-                    <a href="/volunteer/account#account-discord-heading">
-                      Manage Discord connection
-                    </a>
-                    .
-                  </p>
-                ) : (
-                  <DiscordConnection
-                    {userId}
-                    canConnect={step.canConnect}
-                    required={progress.discordRequired}
-                  />
-                ))}
-              */}
+            {step.key === "discord" &&
+              (step.completed ? (
+                <p>
+                  Discord connected.{" "}
+                  <a href="/volunteer/account#account-discord-heading">
+                    Manage Discord connection
+                  </a>
+                  .
+                </p>
+              ) : (
+                <DiscordConnection
+                  {userId}
+                  canConnect={step.canConnect}
+                  required
+                />
+              ))}
             </div>
           </details>
         </li>
@@ -207,12 +202,6 @@ const currentStep = steps.findIndex((step) => !step.completed);
     }
   </ol>
 </section>
-
-{
-  /* Discord connection is temporarily disabled.
-<script src="../../scripts/discord.ts"></script>
-*/
-}
 
 <style>
   .application-progress-list {

@@ -40,4 +40,6 @@ export function updateDiscordConnection(
       : "Connect Discord";
     if (form.hidden && focused) identity.focus({ preventScroll: true });
   }
+  const other = root.querySelector<HTMLElement>("[data-discord-switch]");
+  if (other) other.hidden = !status.configured || !status.username;
 }

@@ -1,4 +1,6 @@
 ---
+import { env } from "cloudflare:workers";
+import { discordRequiredForReview } from "@/server/discord/config";
 import type {
   viewVolunteerProfile,
   VolunteerRow,
@@ -21,7 +23,10 @@ interface Props {
   progress: ApplicationProgress;
 }
 const { profile, person, progress } = Astro.props;
-const ready = isApplicationReadyForReview(progress);
+const ready = isApplicationReadyForReview(
+  progress,
+  discordRequiredForReview(env),
+);
 const contents = [
   { id: "application-review-overview", heading: "Overview" },
   { id: "application-review-form-heading", heading: "Application form" },

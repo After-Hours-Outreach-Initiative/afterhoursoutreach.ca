@@ -4,7 +4,10 @@ import {
   writePermission,
   type Actor,
 } from "../../server/db/access";
-import { loadApplicationProgress } from "../../server/db/application-progress";
+import {
+  isApplicationReadyForReview,
+  loadApplicationProgress,
+} from "../../server/db/application-progress";
 import { confirmNaloxoneCompletion } from "../../server/db/naloxone";
 import { saveProfile } from "../../server/db/profiles";
 import { RequestError } from "../../server/http";
@@ -16,6 +19,7 @@ export async function completeLocalApplicationStep(
   db: Env["DB"],
   actor: Actor,
   step: DevelopmentApplicationStep,
+  requireDiscord = false,
 ) {
   if (step === "form") {
     const sample = sampleProfileFixtures("local", Date.now()).find(
@@ -53,12 +57,11 @@ export async function completeLocalApplicationStep(
       });
     return;
   }
-  // Discord connection is temporarily disabled.
-  // if (progress.discordRequired && progress.discordCompletedAt == null)
-  //   throw new RequestError(
-  //     409,
-  //     "Complete the simulated Discord connection first.",
-  //   );
+  if (!isApplicationReadyForReview(progress, requireDiscord))
+    throw new RequestError(
+      409,
+      "Complete the simulated Discord connection first.",
+    );
   if (progress.applicationApproved) return;
   const now = Date.now();
   // This deliberate development-only approval bypass changes only this account's
