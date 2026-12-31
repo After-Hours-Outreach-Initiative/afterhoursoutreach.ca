@@ -306,6 +306,8 @@ const fieldLabels: Record<string, string> = {
   registrationApproved: "Application approval",
   patrolApproved: "New volunteer status",
   naloxoneCompletedAt: "Naloxone course completion",
+  discordConnected: "Discord connection",
+  discordAccount: "Discord account",
   active: "Account active",
   role: "Account role",
   localTime: "Local start time",

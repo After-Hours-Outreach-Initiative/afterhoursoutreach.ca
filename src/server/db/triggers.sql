@@ -466,11 +466,40 @@ BEGIN
   UPDATE discord_link SET version=version+1, next_attempt_at=0 WHERE user_id=OLD.user_id;
 END;
 --> statement-breakpoint
+-- Nicknames follow the website's display name.
+CREATE TRIGGER discord_name_changed AFTER UPDATE OF first_name, last_name, preferred_name ON profile
+WHEN NEW.first_name IS NOT OLD.first_name OR NEW.last_name IS NOT OLD.last_name OR NEW.preferred_name IS NOT OLD.preferred_name
+BEGIN
+  UPDATE discord_link SET version=version+1, next_attempt_at=0 WHERE user_id=NEW.user_id;
+END;
+--> statement-breakpoint
+CREATE TRIGGER discord_account_name_changed AFTER UPDATE OF name ON user
+WHEN NEW.name IS NOT OLD.name
+BEGIN
+  UPDATE discord_link SET version=version+1, next_attempt_at=0 WHERE user_id=NEW.id;
+END;
+--> statement-breakpoint
 -- Reauthorization may refresh consent/tokens, but never silently swap identities.
+-- The one exception is a requested switch, which first queues role removal for
+-- the old Discord account.
 CREATE TRIGGER discord_identity_immutable BEFORE UPDATE OF user_id, discord_id, guild_id ON discord_link
 WHEN NEW.user_id IS NOT OLD.user_id OR NEW.discord_id IS NOT OLD.discord_id OR NEW.guild_id IS NOT OLD.guild_id
 BEGIN
-  SELECT RAISE(ABORT, 'discord_identity_immutable');
+  SELECT RAISE(ABORT, 'discord_identity_immutable')
+  WHERE NEW.user_id IS NOT OLD.user_id OR NEW.guild_id IS NOT OLD.guild_id
+    OR NOT EXISTS (SELECT 1 FROM discord_role_removal WHERE discord_id=OLD.discord_id AND guild_id=OLD.guild_id);
+END;
+--> statement-breakpoint
+-- A linked account's roles belong to its link, so drop any older removal for it.
+CREATE TRIGGER discord_link_created AFTER INSERT ON discord_link
+BEGIN
+  DELETE FROM discord_role_removal WHERE discord_id=NEW.discord_id AND guild_id=NEW.guild_id;
+END;
+--> statement-breakpoint
+CREATE TRIGGER discord_link_switched AFTER UPDATE OF discord_id ON discord_link
+WHEN NEW.discord_id IS NOT OLD.discord_id
+BEGIN
+  DELETE FROM discord_role_removal WHERE discord_id=NEW.discord_id AND guild_id=NEW.guild_id;
 END;
 --> statement-breakpoint
 

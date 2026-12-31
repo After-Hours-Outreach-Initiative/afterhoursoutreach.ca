@@ -6,6 +6,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -144,6 +145,8 @@ export const discordOAuth = sqliteTable("discord_oauth", {
   verifier: text().notNull(),
   origin: text().notNull(),
   expires_at: timestamp().notNull(),
+  // The person asked to replace their linked Discord account with another one.
+  switching: integer({ mode: "boolean" }).notNull().default(false),
 });
 
 // The link is also a durable, coalescing outbox. Workers always derive roles
@@ -171,8 +174,30 @@ export const discordLink = sqliteTable(
     attempts: integer().notNull().default(0),
     last_synced_at: timestamp(),
     last_error: text(), // Fixed public error code only; never provider bodies.
+    // The server nickname last read from or written to Discord.
+    nickname: text(),
+    // A refused nickname (such as the server owner's) never delays role sync.
+    nickname_error: text(),
   },
   (table) => [index("discord_link_due").on(table.next_attempt_at)],
+);
+
+// A Discord account its owner replaced with another one. Kept until every
+// managed role is confirmed removed; relinking the same account clears it.
+export const discordRoleRemoval = sqliteTable(
+  "discord_role_removal",
+  {
+    discord_id: text().notNull(),
+    guild_id: text().notNull(),
+    created_at: timestamp().notNull(),
+    next_attempt_at: timestamp().notNull(),
+    attempts: integer().notNull().default(0),
+    last_error: text(), // Fixed error code only; never provider bodies.
+  },
+  (table) => [
+    primaryKey({ columns: [table.discord_id, table.guild_id] }),
+    index("discord_role_removal_due").on(table.next_attempt_at),
+  ],
 );
 
 // One distributed lease for the dedicated bot. Rate-limit cooldowns survive
