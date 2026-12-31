@@ -61,21 +61,13 @@ const publicVisibility = settings
       type="time"
       required
       value={event?.endTime ?? defaultEndTime}
-      aria-describedby={`${id}-end-time-help`}
     />
-    <p class="volunteer-help" id={`${id}-end-time-help`}>
-      An end time at or before the start means the next day.
-    </p>
   </div>
   {(!event || recurring) && (
     <div class="volunteer-field volunteer-wide" data-recurrence-controls>
       {!recurring && (
         <label class="volunteer-check volunteer-recurrence-toggle">
-          <input
-            type="checkbox"
-            name="recurring"
-            aria-describedby={`${id}-recurring-help`}
-          />
+          <input type="checkbox" name="recurring" />
           <span class="volunteer-recurrence-label">
             <RecurringIcon class="volunteer-recurrence-icon" />
             <span>Recurring patrol</span>
@@ -115,11 +107,11 @@ const publicVisibility = settings
           />
         </div>
       </div>
-      <p class="volunteer-help" id={`${id}-recurring-help`}>
-        {recurring
-          ? "Changing these applies to this and following events, or all events."
-          : "Volunteers can register for dates up to two months ahead."}
-      </p>
+      {recurring && (
+        <p class="volunteer-help">
+          Changing these applies to this and following events, or all events.
+        </p>
+      )}
     </div>
   )}
 </FieldGroup>
@@ -175,7 +167,6 @@ const publicVisibility = settings
       id={`${id}-spots`}
       name="spots"
       label="Volunteer spots"
-      help="Total places, including the reserved ones below."
       min={minimumEventSpots(limits)}
       max="100"
       value={settings?.spots ?? 8}
@@ -199,28 +190,24 @@ const publicVisibility = settings
         {
           name: "minMedicSpots",
           label: "Minimum medic spots",
-          help: "Held for approved medics.",
           error: "Enter a whole number from 0 to 100.",
         },
         {
           name: "minNewVolunteerSpots",
           label: "Minimum new volunteer spots",
-          help: "Held for new volunteers.",
           error: "Enter a whole number from 0 to 100.",
         },
         {
           name: "maxNewVolunteers",
           label: "Maximum new volunteers",
-          help: "The most new volunteers who can register.",
           error:
             "Enter a whole number from 0 to 100, at least the minimum new volunteer spots.",
         },
-      ].map(({ name, label, help, error }) => (
+      ].map(({ name, label, error }) => (
         <StepperField
           id={`${id}-${name}`}
           name={name}
           label={label}
-          help={help}
           min="0"
           max="100"
           value={limits[name as keyof typeof defaultEventLimits]}
@@ -249,12 +236,8 @@ const publicVisibility = settings
         step="1"
         required
         value={settings?.unregisterMinutes ?? defaultUnregisterMinutes}
-        aria-describedby={`${id}-unregisterMinutes-help error-${id}-unregisterMinutes`}
+        aria-describedby={`error-${id}-unregisterMinutes`}
       />
-      <p class="volunteer-help" id={`${id}-unregisterMinutes-help`}>
-        Volunteers can register and unregister until this many minutes after the
-        event starts, or until it ends.
-      </p>
       <FieldError
         field={`${id}-unregisterMinutes`}
         message={`Enter a whole number from 0 to ${maxUnregisterMinutes}.`}

@@ -818,7 +818,6 @@ body:has(
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "label stepper"
-    "help help"
     "error error";
   align-items: center;
   gap: 0.25rem 1rem;
@@ -830,27 +829,8 @@ body:has(
 .volunteer-stepper-field > .volunteer-stepper {
   grid-area: stepper;
 }
-.volunteer-stepper-field > .volunteer-help {
-  grid-area: help;
-  margin: 0;
-}
 .volunteer-stepper-field > [data-error] {
   grid-area: error;
-}
-@container (min-width: 32rem) {
-  .volunteer-stepper-field {
-    grid-template-areas:
-      "label stepper"
-      "help stepper"
-      "error error";
-    row-gap: 0.125rem;
-  }
-  .volunteer-stepper-field:has(> .volunteer-help) > label {
-    align-self: end;
-  }
-  .volunteer-stepper-field > .volunteer-help {
-    align-self: start;
-  }
 }
 .volunteer-stepper {
   display: grid;
@@ -919,7 +899,6 @@ body:has(
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "label"
-      "help"
       "stepper"
       "error";
   }
@@ -933,7 +912,6 @@ body:has(
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "label"
-      "help"
       "stepper"
       "error";
   }

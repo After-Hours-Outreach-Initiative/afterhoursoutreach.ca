@@ -190,10 +190,7 @@ const actions = ["move", "remove"] as const;
           <input type="hidden" name="id" value={signup.id} />
           {action === "move" && (
             <>
-              <SignupMoveCalendar
-                id={`signup-calendar-${signup.id}`}
-                event={event}
-              />
+              <SignupMoveCalendar event={event} />
               <div class="volunteer-field">
                 <label for={`signup-destination-${signup.id}`}>
                   Destination
