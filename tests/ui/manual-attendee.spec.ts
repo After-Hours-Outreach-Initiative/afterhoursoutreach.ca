@@ -141,14 +141,14 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
   await expect(robin).toHaveCount(1);
   await expect(robin.locator(".attendee-avatar")).toBeVisible();
   await expect(robin.locator('[data-volunteer-role="organizer"]')).toHaveText(
-    "Organizer",
+    "Director",
   );
   await search.press("Enter");
   await expect(search).toHaveValue("");
   await expect(search).toBeFocused();
   await expect(staged.locator("[data-staged-row]")).toHaveCount(1);
   await expect(staged.locator('[data-volunteer-role="organizer"]')).toHaveText(
-    "Organizer",
+    "Director",
   );
   await search.fill("Robin");
   await expect(form.locator("[data-search-message]")).toContainText(

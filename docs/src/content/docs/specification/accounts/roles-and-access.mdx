@@ -11,9 +11,11 @@ import RoleTransition from "../../../../components/RoleTransition.astro";
 | Role      | Avatar and badge                          | Access                                                  |
 | --------- | ----------------------------------------- | ------------------------------------------------------- |
 | Volunteer | <RoleAppearance />                        | Manages their own profile and books eligible events.    |
-| Organizer | <RoleAppearance badges={["organizer"]} /> | Reviews applications and manages volunteers and events. |
+| Director  | <RoleAppearance badges={["organizer"]} /> | Reviews applications and manages volunteers and events. |
 
-Event access also depends on account status and approvals. Organizers keep the
+Developers have the same access as directors, with their own badge.
+
+Event access also depends on account status and approvals. Directors keep the
 avatar for their volunteer category.
 
 ## Volunteer categories
@@ -38,7 +40,7 @@ New accounts start as applicants with <RoleAppearance applicant />.
     badges: ["new-volunteer"],
   }}
   approval
-  note="An organizer approves the application to open event access and patrol booking. The New category stays until their first patrol ends."
+  note="A director approves the application to open event access and patrol booking. The New category stays until their first patrol ends."
 />
 
 <RoleTransition
@@ -51,7 +53,7 @@ New accounts start as applicants with <RoleAppearance applicant />.
   action="First patrol ends, or Mark as OG volunteer"
   reverseAction="Unmark as OG volunteer"
   reversible
-  note="Automatic when the first patrol ends. Organizers can mark existing volunteers as OG so they never count as new."
+  note="Automatic when the first patrol ends. Directors can mark existing volunteers as OG so they never count as new."
 />
 
 <RoleTransition
@@ -78,9 +80,9 @@ New accounts start as applicants with <RoleAppearance applicant />.
 
 <RoleTransition
   from={{ label: "Volunteer" }}
-  to={{ label: "Organizer", badges: ["organizer"] }}
-  action="Make organizer"
+  to={{ label: "Director", badges: ["organizer"] }}
+  action="Make director"
   reverseAction="Make volunteer"
   reversible
-  note="Organizers promote active volunteers with a verified email and approved application. At least one active organizer must remain."
+  note="Directors promote active volunteers with a verified email and approved application. At least one active director or developer must remain."
 />

@@ -57,7 +57,7 @@ Access-revocation workflows cancel affected future bookings atomically.
 
 Organizer mutations default to no email unless the API receives `notify: true`.
 The prompt behavior and silent actions are defined in the
-[Notifications specification](/specification/notifications/#organizer-choices).
+[Notifications specification](/specification/notifications/#director-choices).
 
 See [Notification delivery](/implementation/notifications/) for transactional
 outboxes, leases, and retry limits.

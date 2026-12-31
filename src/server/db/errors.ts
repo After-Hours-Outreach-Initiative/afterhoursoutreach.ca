@@ -43,7 +43,10 @@ export function databaseWriteError(error: unknown): never {
       "This event is closed or you are not eligible to register.",
     );
   if (message.includes("last_organizer"))
-    throw new RequestError(409, "Keep at least one active organizer.");
+    throw new RequestError(
+      409,
+      "Keep at least one active director or developer.",
+    );
   if (message.includes("UNIQUE constraint failed: signup"))
     throw new RequestError(
       409,

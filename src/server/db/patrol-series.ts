@@ -620,7 +620,7 @@ export async function savePatrolSeries(
         old ? 409 : 403,
         old
           ? "This recurring event changed. Reload before editing it."
-          : "Organizer authorization changed. Sign in again.",
+          : "Your access changed. Sign in again.",
       );
     await ensurePatrolOccurrences(db, id);
     return { id, operation, message: "Recurring event saved." };
@@ -1048,7 +1048,7 @@ export async function updatePatrolSeriesFrom(
     if (!results[0].meta.changes)
       throw new RequestError(
         409,
-        "This recurring event or your organizer authorization changed. Reload before editing it.",
+        "This recurring event or your access changed. Reload before editing it.",
       );
     await ensurePatrolOccurrences(db, id);
     const restored = returning.length
@@ -1280,7 +1280,7 @@ async function stopSeries(
   if (!results[0].meta.changes)
     throw new RequestError(
       409,
-      "This recurring event or your organizer authorization changed. Reload the page.",
+      "This recurring event or your access changed. Reload the page.",
     );
   await ensurePatrolOccurrences(db, id);
   return {
@@ -1418,7 +1418,7 @@ export async function restorePatrolOccurrence(
   if (!results[0].meta.changes)
     throw new RequestError(
       409,
-      "This date or your organizer authorization changed. Reload the page.",
+      "This date or your access changed. Reload the page.",
     );
   return {
     operation,

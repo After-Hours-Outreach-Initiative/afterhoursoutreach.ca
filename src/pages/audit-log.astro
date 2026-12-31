@@ -51,7 +51,7 @@ try {
       `/volunteer/sign-in?returnTo=${encodeURIComponent(pageUrl)}`,
     );
   if (actor.role !== "organizer")
-    return new Response("Organizer access is required.", { status: 403 });
+    return new Response("Director access is required.", { status: 403 });
   accountName = actor.name;
   accountGreeting = greetingName;
   accountEmail = email;
@@ -138,7 +138,7 @@ const filterMenus = [
 <AccountLayout
   {context}
   title="Audit Log"
-  description="Organizer history of volunteer, event, and recurring event changes."
+  description="Director history of volunteer, event, and recurring event changes."
   signedIn
   organizer
   name={accountName}

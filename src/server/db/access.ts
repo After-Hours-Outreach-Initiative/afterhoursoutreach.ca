@@ -178,12 +178,12 @@ export function requireVolunteer(actor: Actor | null): asserts actor is Actor {
   if (!actor.active)
     throw new RequestError(
       403,
-      `Your volunteer account is inactive. Contact an organizer at ${contactEmail} to restore access.`,
+      `Your volunteer account is inactive. Contact a director at ${contactEmail} to restore access.`,
     );
   if (!actor.applicationApproved && actor.role !== "organizer")
     throw new RequestError(
       403,
-      "Your application is awaiting organizer approval.",
+      "Your application is awaiting director approval.",
     );
   if (
     !actor.applicationComplete &&
@@ -197,5 +197,5 @@ export function requireVolunteer(actor: Actor | null): asserts actor is Actor {
 export function requireOrganizer(actor: Actor | null): asserts actor is Actor {
   requireVolunteer(actor);
   if (actor.role !== "organizer")
-    throw new RequestError(403, "Organizer access is required.");
+    throw new RequestError(403, "Director access is required.");
 }

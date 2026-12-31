@@ -41,7 +41,7 @@ try {
       `/volunteer/sign-in?returnTo=${encodeURIComponent(listUrl)}`,
     );
   if (actor.role !== "organizer")
-    return new Response("Organizer access is required.", { status: 403 });
+    return new Response("Director access is required.", { status: 403 });
   accountName = actor.name;
   accountGreeting = greetingName;
   accountEmail = email;
@@ -72,7 +72,7 @@ try {
 <AccountLayout
   {context}
   title="Applications"
-  description="Organizer application review."
+  description="Director application review."
   signedIn
   organizer
   name={accountName}

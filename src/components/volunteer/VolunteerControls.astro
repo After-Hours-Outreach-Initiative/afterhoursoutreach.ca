@@ -12,7 +12,7 @@ const { person } = Astro.props;
   aria-labelledby="volunteer-organizer-controls-heading"
 >
   <h2 id="volunteer-organizer-controls-heading" data-contents-section>
-    Organizer controls
+    Director controls
   </h2>
   <div data-pending-slot="access application"></div>
   {Boolean(person.applicationApproved) && (
@@ -106,7 +106,7 @@ const { person } = Astro.props;
               value="organizer"
               selected={person.role === "organizer" && !person.developerLabel}
             >
-              Organizer
+              Director
             </option>
             <option
               value="developer"

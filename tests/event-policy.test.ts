@@ -148,7 +148,7 @@ test("pending applications cannot sign up for any event; organizers retain acces
   const pending = { ...volunteer, applicationApproved: false };
   assert.match(
     signupBlockReason(pending, event, 0, now)!,
-    /awaiting organizer approval/,
+    /awaiting director approval/,
   );
   assert.equal(
     signupBlockReason({ ...pending, role: "organizer" }, event, 0, now),
@@ -169,7 +169,7 @@ test("sign-in, application and active status are required", () => {
   );
   assert.equal(
     signupBlockReason({ ...volunteer, active: false }, event, 0, now)!,
-    `Your volunteer account is inactive. Contact an organizer at ${contactEmail} to restore access.`,
+    `Your volunteer account is inactive. Contact a director at ${contactEmail} to restore access.`,
   );
 });
 

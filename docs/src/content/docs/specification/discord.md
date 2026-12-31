@@ -16,7 +16,7 @@ Bot setup, OAuth mechanics, synchronization, and recovery procedures live in
 pilot, then `everyone`. Only `everyone` makes connecting a step before review.
 
 New applicants submit the application form, confirm Naloxone 101 completion,
-connect Discord, then await organizer review.
+connect Discord, then await director review.
 
 1. The applicant consents on the website and in Discord to identity access and
    joining the After Hours Outreach server.
@@ -54,11 +54,11 @@ website account, a link, and verified full Discord membership.
 | ------------- | ------------------------------------------------- |
 | New Volunteer | First patrol not ended yet                        |
 | Volunteer     | First patrol ended, or marked as OG               |
-| Organizer     | Website organizer status                          |
+| Director      | Website director status                           |
 | Medic         | Medic team selected and no longer a new volunteer |
 
 Someone has exactly one of New Volunteer and Volunteer, and the next is added before
-the other is removed. Organizer status does not
+the other is removed. Director status does not
 bypass active-account or application-approval requirements for Discord.
 Certification expiry is not an additional Discord-role eligibility condition.
 Patrol bookings do not change role eligibility; a first patrol ending can.
@@ -81,11 +81,11 @@ The [Discord bot](https://github.com/After-Hours-Outreach-Initiative/ahoi-bot)
 posts the next three patrols, the previous one, and cancellations in the volunteer
 channel. Posts show display names, medic marks, and counts. Linked members join and
 leave with buttons, under the same rules and limits as the website. The volunteer
-cutoff applies to organizers on Discord too.
+cutoff applies to directors on Discord too.
 
 ## Connection status
 
-The application tracker, account settings, and authorized organizer review show
+The application tracker, account settings, and authorized director review show
 connection and synchronization status. Linked identity, verified membership,
 and synchronized roles are distinct milestones. Pending and failed work remains
-visible so the person or organizer can follow up.
+visible so the person or director can follow up.
