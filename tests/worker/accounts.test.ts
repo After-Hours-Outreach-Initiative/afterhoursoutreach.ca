@@ -24,7 +24,7 @@ import {
   codeOfConductRules,
   codeOfConductVersion,
 } from "../../src/data/code-of-conduct";
-import { withoutEmail } from "../helpers/without-email";
+import { builtWorker, withoutEmail } from "../helpers/built-worker";
 
 const origin = "https://afterhoursoutreach.ca";
 const secret = "test-only-worker-auth-secret-12345678901234567890";
@@ -1843,7 +1843,7 @@ test("a built Worker cannot enable account switching with local runtime vars", a
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: {
           APP_ENV: "local",
           AUTH_BASE_URL: "http://localhost:4321",

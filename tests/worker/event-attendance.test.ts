@@ -6,6 +6,7 @@ import { createTestHarness } from "wrangler";
 import { createSignInOTP } from "../helpers/email-otp";
 import { addCalendarDays, vancouverInput } from "../../src/data/event-time";
 import { inPlaceAction } from "../helpers/in-place-action";
+import { builtWorker } from "../helpers/built-worker";
 
 test("event avatars and abbreviated rosters render privately on desktop/mobile, including managed occurrences and maximum capacity", async () => {
   const origin = "https://afterhoursoutreach.ca";
@@ -13,7 +14,7 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: { BETTER_AUTH_SECRET: secret },
       },

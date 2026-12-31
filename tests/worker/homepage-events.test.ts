@@ -3,13 +3,14 @@ import { createTestHarness } from "wrangler";
 import sharp from "sharp";
 import { formatEventDate } from "../../src/data/event-time";
 import { createSignInOTP } from "../helpers/email-otp";
+import { builtWorker } from "../helpers/built-worker";
 
 test("homepage photo is already cropped to its displayed aspect ratio in production", async () => {
   const origin = "https://afterhoursoutreach.ca";
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: {
           BETTER_AUTH_SECRET: "homepage-image-test-secret-12345678901234567890",
@@ -53,7 +54,7 @@ test("homepage exposes only the next two published dates and remaining spot coun
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: { BETTER_AUTH_SECRET: secret },
       },

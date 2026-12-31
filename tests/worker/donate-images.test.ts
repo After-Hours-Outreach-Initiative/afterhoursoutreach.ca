@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
 import { createTestHarness } from "wrangler";
+import { builtWorker } from "../helpers/built-worker";
 
 test("donation images request bounded Shopify thumbnails without cropping", async () => {
   const origin = "https://afterhoursoutreach.ca";
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: {
           BETTER_AUTH_SECRET: "donate-images-test-secret-12345678901234567890",

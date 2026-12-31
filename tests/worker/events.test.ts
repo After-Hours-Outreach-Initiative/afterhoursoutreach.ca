@@ -13,7 +13,7 @@ import { fillDateInput } from "../helpers/date-input";
 import { createSignInOTP } from "../helpers/email-otp";
 import { totpFromSetupKey } from "../helpers/totp";
 import { hashAuthValue } from "../../src/server/db/rate-limits";
-import { withoutEmail } from "../helpers/without-email";
+import { withoutEmail } from "../helpers/built-worker";
 
 const origin = "https://afterhoursoutreach.ca";
 const secret = "worker-event-test-secret-12345678901234567890";

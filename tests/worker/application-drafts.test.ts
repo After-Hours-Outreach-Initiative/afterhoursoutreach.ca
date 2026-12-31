@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { createTestHarness } from "wrangler";
 import { createSignInOTP } from "../helpers/email-otp";
 import { sampleAnswers } from "../helpers/local-account";
+import { builtWorker } from "../helpers/built-worker";
 
 test("draft API enforces authentication, origin, ownership, revisions, and private resumption", async () => {
   const origin = "https://afterhoursoutreach.ca";
@@ -10,7 +11,7 @@ test("draft API enforces authentication, origin, ownership, revisions, and priva
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: { BETTER_AUTH_SECRET: secret },
       },

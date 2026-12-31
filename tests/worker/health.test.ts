@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
 import { createTestHarness } from "wrangler";
 import journal from "../../drizzle/meta/_journal.json";
 import { assertDatabaseReady } from "../../src/server/db/readiness";
+import { builtWorker } from "../helpers/built-worker";
 
 const migrations = await readD1Migrations(
   fileURLToPath(new URL("../../drizzle", import.meta.url)),
@@ -15,7 +16,7 @@ describe("database readiness in the built Worker", () => {
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: "" },
         secrets: {
           BETTER_AUTH_SECRET: "health-test-secret-12345678901234567890",

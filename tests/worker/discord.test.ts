@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { createTestHarness } from "wrangler";
 import { seedVerifiedDiscordMembership } from "../helpers/discord";
 import { createSignInOTP } from "../helpers/email-otp";
+import { builtWorker } from "../helpers/built-worker";
 
 test("Discord routes enforce same-origin consent and browser/session binding without altering email sign-in", async () => {
   const origin = "https://afterhoursoutreach.ca",
@@ -10,7 +11,7 @@ test("Discord routes enforce same-origin consent and browser/session binding wit
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: {
           APP_ENV: "production",
           AUTH_BASE_URL: origin,

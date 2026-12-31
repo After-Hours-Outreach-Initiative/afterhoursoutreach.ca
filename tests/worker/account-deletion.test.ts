@@ -4,6 +4,7 @@ import { test } from "vitest";
 import { createTestHarness } from "wrangler";
 import { expect } from "@playwright/test";
 import { createSignInOTP } from "../helpers/email-otp";
+import { builtWorker } from "../helpers/built-worker";
 
 test("self-service deletion requires fresh, confirmed same-origin authentication and preserves retained history", async () => {
   const origin = "https://afterhoursoutreach.ca";
@@ -11,7 +12,7 @@ test("self-service deletion requires fresh, confirmed same-origin authentication
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: { BETTER_AUTH_SECRET: secret },
       },

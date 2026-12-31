@@ -5,6 +5,7 @@ import { createTestHarness } from "wrangler";
 import { createSignInOTP } from "../helpers/email-otp";
 import { sampleAnswers } from "../helpers/local-account";
 import { profileWriteBody } from "../helpers/profile-write";
+import { builtWorker } from "../helpers/built-worker";
 
 for (const failFirst of [false, true]) {
   test(`overlapping signup refreshes stay ordered${failFirst ? " after a failed refresh" : ""}`, async () => {
@@ -13,7 +14,7 @@ for (const failFirst of [false, true]) {
     const server = createTestHarness({
       workers: [
         {
-          configPath: "dist/server/wrangler.json",
+          configPath: builtWorker(),
           vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
           secrets: {
             BETTER_AUTH_SECRET: secret,

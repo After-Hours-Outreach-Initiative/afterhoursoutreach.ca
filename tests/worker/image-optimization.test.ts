@@ -1,13 +1,14 @@
 import { expect, test } from "vitest";
 import { createTestHarness } from "wrangler";
 import sharp from "sharp";
+import { builtWorker } from "../helpers/built-worker";
 
 test("dynamic public pages serve resized WebP images with long-lived caching", async () => {
   const origin = "https://afterhoursoutreach.ca";
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: {
           BETTER_AUTH_SECRET:

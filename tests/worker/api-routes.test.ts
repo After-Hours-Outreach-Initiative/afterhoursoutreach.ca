@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createTestHarness } from "wrangler";
+import { builtWorker } from "../helpers/built-worker";
 
 test("API routes use the v1 prefix and retain private headers on workers.dev", async () => {
   const origin =
@@ -8,7 +9,7 @@ test("API routes use the v1 prefix and retain private headers on workers.dev", a
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: "" },
         secrets: {
           BETTER_AUTH_SECRET: "api-routes-test-secret-12345678901234567890",

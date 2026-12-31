@@ -4,6 +4,7 @@ import { createSignInOTP } from "../helpers/email-otp";
 import { seedVerifiedDiscordMembership } from "../helpers/discord";
 import { profileWriteBody } from "../helpers/profile-write";
 import { sampleAnswers } from "../helpers/local-account";
+import { builtWorker } from "../helpers/built-worker";
 
 test("built Worker returns scoped versions for signups, cancellations and revoked sessions", async () => {
   const origin = "https://afterhoursoutreach.ca";
@@ -11,7 +12,7 @@ test("built Worker returns scoped versions for signups, cancellations and revoke
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: { BETTER_AUTH_SECRET: secret },
       },

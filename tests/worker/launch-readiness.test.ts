@@ -6,6 +6,7 @@ import { createSignInOTP } from "../helpers/email-otp";
 import { seedVerifiedDiscordMembership } from "../helpers/discord";
 import { sampleAnswers } from "../helpers/local-account";
 import { profileWriteBody } from "../helpers/profile-write";
+import { builtWorker } from "../helpers/built-worker";
 
 const origin = "https://afterhoursoutreach.ca";
 const secret = "launch-readiness-test-secret-12345678901234567890";
@@ -14,7 +15,7 @@ describe("launch readiness regressions", { concurrent: false }, () => {
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: {
           BETTER_AUTH_SECRET: secret,

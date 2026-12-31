@@ -13,7 +13,7 @@ import {
   formatApplicationCompletedTime,
   formatApplicationSubmittedTime,
 } from "../../src/data/application";
-import { withoutEmail } from "../helpers/without-email";
+import { withoutEmail } from "../helpers/built-worker";
 
 test("organizers review pending and approved applications with persistent list context", async () => {
   const origin = "https://afterhoursoutreach.ca";

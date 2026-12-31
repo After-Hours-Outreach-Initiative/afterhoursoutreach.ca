@@ -11,6 +11,7 @@ import { profileWriteBody } from "../helpers/profile-write";
 import { sampleAnswers } from "../helpers/local-account";
 import { addCalendarDays, vancouverInput } from "../../src/data/event-time";
 import { fillDateInput } from "../helpers/date-input";
+import { builtWorker } from "../helpers/built-worker";
 
 test("organizer recurrence API and controls preserve exceptions/bookings; an open volunteer page rolls forward at start", async () => {
   const origin = "https://afterhoursoutreach.ca";
@@ -18,7 +19,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist/server/wrangler.json",
+        configPath: builtWorker(),
         vars: { APP_ENV: "production", AUTH_BASE_URL: origin },
         secrets: { BETTER_AUTH_SECRET: secret },
       },

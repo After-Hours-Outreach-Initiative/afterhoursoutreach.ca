@@ -5,7 +5,7 @@ import { createTestHarness } from "wrangler";
 import { createSignInOTP } from "../helpers/email-otp";
 import { seedVerifiedDiscordMembership } from "../helpers/discord";
 import { profileWriteBody } from "../helpers/profile-write";
-import { withoutEmail } from "../helpers/without-email";
+import { withoutEmail } from "../helpers/built-worker";
 
 const origin = "https://afterhoursoutreach.ca";
 const secret = "organizer-email-test-secret-12345678901234567890";
