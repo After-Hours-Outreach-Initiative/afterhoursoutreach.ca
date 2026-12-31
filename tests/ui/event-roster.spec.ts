@@ -97,11 +97,7 @@ test("cards show every spot through first/last signup updates", async ({
         card.locator(".event-avatar-row .attendee-avatar"),
       ).toHaveCount(0);
       await expect(card.locator("[data-empty-spot]")).toHaveCount(8);
-      await expect(
-        card.locator(
-          '[data-empty-spot="medic"], [data-empty-spot="new-volunteer"]',
-        ),
-      ).toHaveCount(4);
+      await expect(card.locator('[data-empty-spot="medic"]')).toHaveCount(2);
       await expect(roster(card)).toHaveCount(0);
       const before = await geometry(card);
       expect(before.rowHeight).toBe(24);

@@ -98,7 +98,10 @@ test("organizer bulk selection stays visible, preserves dates and invalidates st
   );
   await dialog.getByRole("button", { name: "Save selected events" }).click();
   const body = (await submitted).postDataJSON();
-  expect(body.changes).toEqual({ meetingPoint: `${label} updated` });
+  expect(body.changes).toEqual({
+    meetingPoint: `${label} updated`,
+    minNewVolunteerSpots: 0,
+  });
   expect(body.selection.map((row: { id: string }) => row.id)).toEqual(ids);
   expect(body.notify).toBe(true);
   await expect(dialog).not.toBeVisible();
@@ -118,9 +121,7 @@ test("organizer bulk selection stays visible, preserves dates and invalidates st
   // A background update cannot silently replace the dialog's optimistic version.
   await cards.first().locator("[data-bulk-event]").check();
   await page.getByRole("button", { name: "Bulk edit", exact: true }).click();
-  await dialog
-    .getByLabel("Minimum new volunteer spots", { exact: true })
-    .fill("1");
+  await dialog.getByLabel("Minimum medic spots", { exact: true }).fill("1");
   const selection = JSON.parse(
     await dialog.locator('[name="selection"]').inputValue(),
   );
@@ -136,7 +137,7 @@ test("organizer bulk selection stays visible, preserves dates and invalidates st
     dialog.getByRole("button", { name: "Save selected events" }),
   ).toBeDisabled();
   await expect(
-    dialog.getByLabel("Minimum new volunteer spots", { exact: true }),
+    dialog.getByLabel("Minimum medic spots", { exact: true }),
   ).toHaveValue("1");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.locator("[data-bulk-count]")).toContainText("0 selected");

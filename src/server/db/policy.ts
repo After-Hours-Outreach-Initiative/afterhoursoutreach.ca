@@ -93,7 +93,7 @@ export function overLimitsMessage(
 }
 
 export const eventCapacityMessage =
-  "Volunteer spots must cover the reserved medic and new volunteer places. The new volunteer maximum cannot be below its reserved places.";
+  "Volunteer spots must cover the reserved medic places.";
 
 export function validEventCapacity(
   event: Partial<EventLimits> & { spots: number },

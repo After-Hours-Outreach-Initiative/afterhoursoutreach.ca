@@ -127,10 +127,11 @@ an upcoming event asks the organizer to confirm; once an event starts, it doesn'
 ask. Spots can also be set below the number registered: nobody loses their place.
 
 While registration is open, the row of avatars covers every spot: people who
-registered are filled in, open spots are grey outlines, spots reserved for medics
-have a cross, and spots reserved for new volunteers are green. An event nobody has
-registered for shows only the outlines. The outlines go away once registration
-closes.
+registered are filled in, open spots are grey outlines, and spots reserved for
+medics have a cross. An event nobody has registered for shows only the outlines.
+The outlines go away once registration closes.
+
+New volunteers have a maximum but no reserved spots.
 
 **Edit volunteer** corrects the name, New volunteer, and Medic badges of someone
 an organizer added by name. People with accounts edit their own details. A move

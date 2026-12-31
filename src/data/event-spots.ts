@@ -4,12 +4,7 @@ import type { EventRow } from "@/server/db/events";
 export function emptySpots(
   event: Pick<
     EventRow,
-    | "spots"
-    | "confirmed"
-    | "medicConfirmed"
-    | "newVolunteerConfirmed"
-    | "minMedicSpots"
-    | "minNewVolunteerSpots"
+    "spots" | "confirmed" | "medicConfirmed" | "minMedicSpots"
   >,
 ) {
   const empty = Math.max(0, event.spots - event.confirmed);
@@ -18,11 +13,7 @@ export function emptySpots(
     empty,
     Math.max(0, event.minMedicSpots - event.medicConfirmed),
   );
-  const newVolunteer = Math.min(
-    empty - medic,
-    Math.max(0, event.minNewVolunteerSpots - event.newVolunteerConfirmed),
-  );
-  return { open: empty - medic - newVolunteer, medic, newVolunteer };
+  return { open: empty - medic, medic };
 }
 
 export type EmptySpots = ReturnType<typeof emptySpots>;

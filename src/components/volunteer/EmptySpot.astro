@@ -1,14 +1,9 @@
 ---
 interface Props {
-  reservedFor?: "medic" | "new-volunteer";
+  reservedFor?: "medic";
 }
 const { reservedFor } = Astro.props;
-const title =
-  reservedFor === "medic"
-    ? "Reserved for a medic"
-    : reservedFor === "new-volunteer"
-      ? "Reserved for a new volunteer"
-      : "Open spot";
+const title = reservedFor === "medic" ? "Reserved for a medic" : "Open spot";
 ---
 
 {/* The row's label gives screen readers the counts. */}
@@ -40,9 +35,6 @@ const title =
     height: 1.5rem;
     flex: 0 0 auto;
     color: #71717a;
-  }
-  .empty-spot[data-empty-spot="new-volunteer"] {
-    color: #22c55e;
   }
   svg {
     width: 100%;

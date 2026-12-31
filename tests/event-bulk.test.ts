@@ -16,7 +16,7 @@ test("bulk visibility sets registration and visibility together", () => {
         publicVisibility: "false",
       }),
     ).changes,
-  ).toEqual({ open: false, hidden: true });
+  ).toEqual({ open: false, hidden: true, minNewVolunteerSpots: 0 });
   expect(
     bulkEventAction(
       form({ initial: JSON.stringify({ publicVisibility: null }) }),
@@ -29,5 +29,5 @@ test("bulk visibility sets registration and visibility together", () => {
         publicVisibility: "true",
       }),
     ).changes,
-  ).toEqual({ open: true, hidden: false });
+  ).toEqual({ open: true, hidden: false, minNewVolunteerSpots: 0 });
 });
