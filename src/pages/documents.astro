@@ -31,25 +31,19 @@ const sections = context.actor.role === "organizer" ? organizerDocuments : [];
         <h2 id={`documents-${section.id}`} class="text-xl md:text-2xl">
           {section.title}
         </h2>
-        {section.description && (
-          <p class="mt-3 text-base text-zinc-400">{section.description}</p>
-        )}
         <ul class="mt-6 space-y-4">
           {section.links.map((link) => (
             <li class="flex flex-wrap items-center justify-between gap-x-8 gap-y-5 border border-zinc-700 bg-ink p-6">
-              <div class="min-w-0 max-w-2xl">
-                <h3 class="text-lg">{link.name}</h3>
-                <p class="mt-2 text-base text-zinc-300">{link.detail}</p>
-              </div>
+              <h3 class="min-w-0 text-lg">{link.name}</h3>
               <a
                 class="btn btn-outline"
                 href={link.href}
                 target="_blank"
                 rel="noreferrer"
               >
-                {link.action}
+                Open{" "}
+                <span class="sr-only">{link.name} (opens in a new tab)</span>
                 <ArrowUpRightIcon class="btn-icon" />
-                <span class="sr-only">(opens in a new tab)</span>
               </a>
             </li>
           ))}
