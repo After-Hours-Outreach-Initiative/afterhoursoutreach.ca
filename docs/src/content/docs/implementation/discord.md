@@ -19,35 +19,42 @@ and authorized organizer review expose separate connection, membership, and sync
 states. Account status polls for two minutes and offers manual refresh; the
 application page refresh reveals completed milestones.
 
+`discordRequiredForReview` in `src/server/discord/config.ts` decides whether
+connecting is an application step. Linking and nicknames stay off until every ID
+and secret, including the New Volunteer role, is configured.
+
 Eligibility changes enqueue reconciliation atomically through SQLite triggers.
 Only individual role add/remove endpoints are used; unrelated roles and other
 member properties are never replaced. See the specification for eligibility.
 
 ## Dedicated bot and server setup
 
-1. Create a **new dedicated application and bot** in the Discord Developer Portal;
-   do not reuse another bot or a personal user token. Keep it private. Its bot token
+1. Use one dedicated application and bot in the Discord Developer Portal, shared
+   with `ahoi-bot`; never a personal user token. Keep it private. Its bot token
    and OAuth client credentials must belong to the same application.
-2. Install it into the intended server with **Manage Roles** and **Create Instant
-   Invite** (required for Add Guild Member). Do not grant Administrator, Kick
+2. Install it into the intended server with **Manage Roles**, **Manage
+   Nicknames** and **Create Instant Invite** (required for Add Guild Member).
+   `ahoi-bot` needs its own channel permissions. Do not grant Administrator, Kick
    Members, Ban Members, or message-reading permissions. This integration uses
    REST for individual members, not Gateway events or the privileged member-list
    intent. Ensure server-level 2FA requirements are satisfied by the bot owner.
-3. Identify the Volunteer, Organizer, and Medic roles. Place the bot's highest
-   role above all three. They must be distinct, ordinary editable roles, not
+3. Identify the New Volunteer, Volunteer, Organizer, and Medic roles. Place the
+   bot's highest role above all four and above the members it renames. They must be distinct, ordinary editable roles, not
    `@everyone` or integration-managed roles. Review their channel permissions and
-   ensure other auto-role integrations do not assign these three roles.
+   ensure other auto-role integrations do not assign these roles.
 4. Enable Developer Mode in Discord to copy IDs. Configure these **non-secret**
    variables in source `wrangler.jsonc`, preserving string values (snowflakes are
    not safe JavaScript numbers):
 
-   | Variable                    | Value                    |
-   | --------------------------- | ------------------------ |
-   | `DISCORD_CLIENT_ID`         | Dedicated application ID |
-   | `DISCORD_GUILD_ID`          | Server ID                |
-   | `DISCORD_VOLUNTEER_ROLE_ID` | Volunteer role ID        |
-   | `DISCORD_ORGANIZER_ROLE_ID` | Organizer role ID        |
-   | `DISCORD_MEDIC_ROLE_ID`     | Medic role ID            |
+   | Variable                        | Value                                          |
+   | ------------------------------- | ---------------------------------------------- |
+   | `DISCORD_CLIENT_ID`             | Dedicated application ID                       |
+   | `DISCORD_GUILD_ID`              | Server ID                                      |
+   | `DISCORD_NEW_VOLUNTEER_ROLE_ID` | New Volunteer role ID; blank keeps linking off |
+   | `DISCORD_VOLUNTEER_ROLE_ID`     | Volunteer role ID                              |
+   | `DISCORD_ORGANIZER_ROLE_ID`     | Organizer role ID                              |
+   | `DISCORD_MEDIC_ROLE_ID`         | Medic role ID                                  |
+   | `DISCORD_LINKING`               | `organizers` or `everyone`                     |
 
 5. Register the exact production OAuth redirect URI:
    `https://afterhoursoutreach.ca/api/v1/account/discord/callback`.
@@ -84,8 +91,7 @@ credentials. Keep the existing `pnpm build` / `pnpm deploy` migration and
 framework-generated Wrangler pipeline; no tooling migration is needed.
 
 The optional Discord configuration fails closed when IDs/secrets are missing or
-invalid; email sign-in remains available. **Do not launch new applications until
-the bot, IDs, secrets, and privacy-policy notice are ready.** Secret names are not
+invalid, and applications continue without the Discord step. Secret names are not
 added to the global required-secret list so unrelated account deployments and
 previews can still run without a live bot.
 
@@ -96,6 +102,7 @@ production Discord secrets in Previews Base or branch previews; their D1 is shar
 Existing sample personas model grandfathered volunteers, not invented Discord
 consent. The development-only **Simulate Discord connection** shortcut stores a
 fictional `local-only` server/identity with no tokens and makes no provider calls.
+Set `DISCORD_LINKING="everyone"` in `.dev.vars` to try the application step.
 It is excluded from hosted builds. Only use sample data in local/preview testing.
 
 ## Durable retries and monitoring
@@ -148,26 +155,33 @@ SameSite=Lax browser cookie. Starting again invalidates the older flow. The
 callback validates Discord's issuer and rechecks live verified-email/second-factor
 session authorization before storing a link. Signing out, revoking the session,
 switching accounts or replaying the callback cannot attach another identity.
-Uniqueness constraints resolve concurrent duplicate links; an immutable-identity
-trigger rejects swaps. Neither Discord's email nor a client-provided Discord ID
+Uniqueness constraints resolve concurrent duplicate links. A trigger rejects an
+identity change unless the old account is queued in `discord_role_removal`. Neither Discord's email nor a client-provided Discord ID
 selects the linked account.
 
-For a correction or consent-withdrawal request, verify the requester using an
-established website/contact channel. There is no self-service identity swap:
+People switch accounts themselves in Account settings. The old account stays in
+`discord_role_removal` until its managed roles are confirmed removed, or it is no
+longer in the server; failures retry with backoff.
+
+For consent withdrawal, verify the requester through an established contact channel:
 
 1. Deactivate the website account (or revoke application approval) and wait until
-   all three managed roles have been confirmed removed. If Discord is unavailable,
-   keep the link and removal work pending; do not delete the retry record.
+   the managed roles are confirmed removed. If Discord is unavailable, keep the
+   link and removal work pending; do not delete the retry record.
 2. An authorized operator must verify the member's actual roles in Discord before
    removing the link record and any pending OAuth record. Record the request and
    action privately under the privacy retention rules. Do not kick the member or
    remove unrelated roles. Account deletion is deliberately blocked while a link
    exists, so role-removal obligations cannot disappear through a cascade.
-3. For a correction, let the volunteer authorize the intended identity afresh;
-   never edit `discord_id` in place or attach a Discord ID based on an email match.
-   Restore website activity/approval only when appropriate. Existing volunteers
-   stay exempt; new applicants still need the required step. For consent withdrawal,
-   explain any effect on participation and retained decision records.
+3. Explain any effect on participation and retained decision records.
+
+## Bot API
+
+`BotApi` in `src/server/bot` is a private Worker entrypoint for `ahoi-bot`, reached
+only through a Cloudflare service binding. It has three methods: `getChannel`,
+`join` and `leave`. `src/server/bot/contract.ts` is identical in both repos; make
+only additive changes. The website finds the account linked to the Discord user and
+applies its normal sign-up rules. Previews refuse every call.
 
 Reference APIs: [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2),
 [guild members and roles](https://docs.discord.com/developers/resources/guild),

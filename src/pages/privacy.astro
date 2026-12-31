@@ -83,13 +83,14 @@ const account = await loadAccountNavigation(
         <li>
           <strong>Discord connection.</strong> With your explicit consent we
           link one Discord ID and username to your volunteer account, join our
-          server, verify membership, and synchronize Volunteer, Organizer, and
-          Medic roles from website eligibility. We keep consent and completion
-          times, membership checks, and synchronization status/retry records.{" "}
-          {/* Discord connection is temporarily disabled. Discord linking is required
-          after Naloxone 101 and before review for new applications; existing volunteers
-          keep website access without linking. */}
-          Email sign-in is unchanged.
+          server, verify membership, and synchronize New Volunteer, Volunteer,
+          Organizer, and Medic roles from website eligibility. Once your
+          application is approved, we set your server nickname to your volunteer
+          display name (preferred first name or first name, plus last initial).
+          We keep consent and completion times, membership checks, and
+          synchronization status/retry records. If you switch to a different
+          Discord account, we keep the previous Discord ID until our roles are
+          removed from it. Email sign-in is unchanged.
         </li>
         <li>
           <strong>Technical and authentication records.</strong> Hosting
@@ -169,13 +170,13 @@ const account = await loadAccountNavigation(
         copies of the answers.
       </p>
       <p class="mt-6">
-        Event rosters are organizer-only. They show volunteer display names
-        (preferred first name or first name, plus last initial) and patrol
-        approval status, not medical or emergency-contact answers. Other
-        volunteers see available event details and signup counts, not other
-        volunteers’ roster names or full profiles. Two-factor authentication is
-        optional for both volunteers and organizers; once enabled, it is
-        required at sign-in.
+        Volunteers with approved applications can see who is signed up for a
+        patrol: display names (preferred first name or first name, plus last
+        initial) and who is a medic, not contact details, medical or
+        emergency-contact answers, or full profiles. Patrol posts in our private
+        Discord server’s volunteer channel may show the same names and medic
+        marks. Two-factor authentication is optional for both volunteers and
+        organizers; once enabled, it is required at sign-in.
       </p>
       <p class="mt-6">
         People administering our hosting, database, and email systems may have
@@ -234,11 +235,11 @@ const account = await loadAccountNavigation(
       <p class="mt-6">
         Discord authorization requests only identity and permission to join our
         server, not your Discord email, messages, contacts, or other servers.
-        The dedicated bot receives your Discord ID and the eligibility-based
-        role changes; we do not send profile answers, medical details, or
-        emergency contacts to Discord. Server members may see your membership
-        and assigned roles, including Medic or Organizer status. Discord
-        processes this information under its own{" "}
+        The dedicated bot receives your Discord ID, volunteer display name, and
+        the eligibility-based role changes; we do not send profile answers,
+        medical details, or emergency contacts to Discord. Server members may
+        see your membership and assigned roles, including Medic or Organizer
+        status. Discord processes this information under its own{" "}
         <a
           href="https://discord.com/privacy"
           class="underline underline-offset-4"

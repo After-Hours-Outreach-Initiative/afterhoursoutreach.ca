@@ -12,10 +12,8 @@ Bot setup, OAuth mechanics, synchronization, and recovery procedures live in
 
 ## Connection workflow
 
-**Planned requirement:** the application currently pauses Discord as a completion
-requirement. Form submission and Naloxone confirmation allow entry into review.
-The connection rules below describe the intended step when resumed; integration
-code remains present. See the [current implementation review](/implementation/privacy/#email-and-discord-data).
+`DISCORD_LINKING` decides who is offered the connection: `organizers` for the
+pilot, then `everyone`. Only `everyone` makes connecting a step before review.
 
 New applicants submit the application form, confirm Naloxone 101 completion,
 connect Discord, then await organizer review.
@@ -28,35 +26,39 @@ connect Discord, then await organizer review.
 4. If the server requires Membership Screening, the person accepts the rules in
    Discord. Role assignment must not bypass screening.
 
-Existing submitted profiles are exempt from the linking requirement and keep
-website access without connecting. They may connect from **Account settings**,
+Existing submitted profiles are exempt from the linking requirement. Website
+access never depends on Discord, including for people approved before linking
+opened. They may connect from **Account settings**,
 under **Discord**, without supplying invented historical course-completion dates.
 Unsubmitted accounts become new applicants when they submit.
 
 ## Identity and consent
 
 - One Discord identity can belong to only one website account.
-- An account cannot silently switch to another Discord identity.
+- **Use a different Discord account** replaces the linked identity after fresh
+  consent. Managed roles leave the old account and move to the new one. An
+  identity already linked to someone else is refused.
 - Linking does not merge accounts by email or provide Discord sign-in.
 - Consent covers joining for that authorization attempt. Leaving the server does
   not authorize automatic rejoining later; reconnecting requires fresh consent
   for the same identity.
-- Correction and consent withdrawal require an authorized recovery process that
-  preserves pending role-removal obligations. See
+- Consent withdrawal requires an authorized process that preserves pending role-removal obligations. See
   [Security and account recovery](/implementation/discord/#security-and-account-recovery).
 
 ## Managed roles
 
-All three roles require a submitted profile, an **active, application-approved**
+All roles require a submitted profile, an **active, application-approved**
 website account, a link, and verified full Discord membership.
 
-| Role      | Additional requirement                            |
-| --------- | ------------------------------------------------- |
-| Volunteer | None                                              |
-| Organizer | Website organizer status                          |
-| Medic     | Medic team selected and no longer a new volunteer |
+| Role          | Additional requirement                            |
+| ------------- | ------------------------------------------------- |
+| New Volunteer | First patrol not ended yet                        |
+| Volunteer     | First patrol ended, or marked as OG               |
+| Organizer     | Website organizer status                          |
+| Medic         | Medic team selected and no longer a new volunteer |
 
-There is no Outreach or separate new volunteer role. Organizer status does not
+Someone has exactly one of New Volunteer and Volunteer, and the next is added before
+the other is removed. Organizer status does not
 bypass active-account or application-approval requirements for Discord.
 Certification expiry is not an additional Discord-role eligibility condition.
 Patrol bookings do not change role eligibility; a first patrol ending can.
@@ -66,8 +68,20 @@ Reactivation, restored approval, team edits, and website role changes reconcile
 the roles to current eligibility. Manually changing a managed role in Discord
 does not override these rules; synchronization corrects drift.
 
-Unrelated roles, nicknames, channels, messages, and server membership are preserved.
+Approved, linked members get their volunteer display name, such as "Vince C.", as
+their server nickname. Changes made in Discord are corrected. Discord does not let
+a bot rename the server owner.
+
+Unrelated roles, channels, messages, and server membership are preserved.
 The integration never kicks or bans a member.
+
+## Patrol channel
+
+The [Discord bot](https://github.com/After-Hours-Outreach-Initiative/ahoi-bot)
+posts the next three patrols, the previous one, and cancellations in the volunteer
+channel. Posts show display names, medic marks, and counts. Linked members join and
+leave with buttons, under the same rules and limits as the website. The volunteer
+cutoff applies to organizers on Discord too.
 
 ## Connection status
 

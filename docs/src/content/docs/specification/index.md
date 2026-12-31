@@ -31,8 +31,8 @@ active-account, application, or qualification checks.
 
 1. Sign in by email and complete the application, including the Code of Conduct
    acknowledgement.
-2. Confirm Naloxone 101 completion. The Discord application requirement is
-   currently paused; the intended linking rules are described separately.
+2. Confirm Naloxone 101 completion and, once linking opens to everyone,
+   [connect Discord](/specification/discord/).
 3. Wait for organizer application approval. Account editing remains available;
    events are unavailable until approval.
 4. Book a first patrol.

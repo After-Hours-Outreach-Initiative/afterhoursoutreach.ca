@@ -86,7 +86,6 @@ authentication is optional and enforced at sign-in for enrolled accounts.
 volunteer viewers and returns display names, attendee category, and a medic mark
 for visible upcoming events. It omits private profile fields and internal account
 IDs. `VolunteerPortal.astro` and `PublicEventRoster.astro` render this limited view.
-The policy's organizer-only roster statement is therefore stale.
 
 ## Email and Discord data
 
@@ -99,10 +98,9 @@ without storing their message content.
 
 Discord linking code stores one unique identity, consent/membership times, and
 minimal synchronization state; short-lived join tokens are encrypted and refresh
-tokens discarded. The application currently **pauses Discord as a completion
-requirement** in `src/server/db/application-progress.ts`; do not repeat the old
-claim that every new applicant must link before review. Integration code remains
-present, and preview mode excludes live OAuth/sync.
+tokens discarded. A replaced identity is kept until its roles are removed. Discord
+receives the display name as a nickname and in patrol posts. Preview mode excludes
+live OAuth, sync, and the bot API.
 
 ## Retention and cleanup boundaries
 

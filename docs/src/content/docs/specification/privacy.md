@@ -54,14 +54,9 @@ emergency, medical, and training answers. Full-profile views and profile edits a
 audited; edit logs record changed fields rather than copied answers. Two-factor
 authentication is optional, and required at sign-in once enabled.
 
-Roster visibility currently differs from the policy wording: eligible volunteers
-can see limited rosters in the application. Resolve that discrepancy through
-[Privacy planning](/planning/privacy/#policy-and-code-discrepancies) before treating
-organizer-only roster visibility as an enforced requirement.
-
 Provider disclosures cover Cloudflare hosting/storage and email delivery,
-notification content, and consented Discord identity/membership and managed roles.
-Discord does not receive volunteer profile answers. Public third-party images and
+notification content, and consented Discord identity/membership, managed
+roles, and display names. Discord does not receive volunteer profile answers. Public third-party images and
 outbound donation/social links are also described. Live provider settings and
 organizational procedures need evidence beyond this specification.
 

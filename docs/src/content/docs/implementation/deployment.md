@@ -93,9 +93,8 @@ Account secret: `BETTER_AUTH_SECRET`. Email uses the `EMAIL` send binding, which
 needs Email Sending enabled for the domain. Previews have no binding and show
 sign-in emails on screen.
 Discord additionally needs private client/bot/encryption secrets and the server
-and three role IDs documented in [Discord setup](/implementation/discord/#dedicated-bot-and-server-setup).
-Blank IDs disable Discord without affecting email sign-in; configure before
-accepting new applications. No production Discord credentials belong in previews.
+and role IDs documented in [Discord setup](/implementation/discord/#dedicated-bot-and-server-setup).
+Blank IDs disable Discord without affecting email sign-in or applications. No production Discord credentials belong in previews.
 Use `wrangler preview base-config secret put NAME` for new previews, or
 `wrangler preview secret put NAME --name BRANCH` for an existing preview.
 Account secrets are configured in Previews Base. Email requests remain rate limited.
