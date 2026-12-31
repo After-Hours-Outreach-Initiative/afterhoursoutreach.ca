@@ -2,6 +2,7 @@ import type { AccountNavigation } from "../data/account-navigation";
 import { forwardCookies, type AuthBindings } from "./auth";
 import { accountContext, canViewEvents } from "./db/access";
 import { countReadyApplications } from "./db/volunteers";
+import { requestViewer } from "./events/view-as";
 
 /** Resolve the header before rendering; personalized HTML must never enter HTTP caches. */
 export async function loadAccountNavigation(
@@ -26,17 +27,21 @@ export async function loadAccountNavigation(
       resolved ?? (await accountContext(bindings, request));
     // Pages supplying their resolved context have already forwarded cookies.
     if (!resolved) forwardCookies(headers, responseHeaders);
-    const eventAccess = canViewEvents(actor);
+    const viewer = await requestViewer(bindings.DB, request, actor);
+    const subject = viewer?.actor ?? actor;
+    const organizer = subject?.role === "organizer";
+    const eventAccess = canViewEvents(subject);
     return actor
       ? {
           signedIn: true,
           name: actor.name,
           greetingName,
           email,
-          organizer: actor.role === "organizer",
+          organizer,
           eventAccess,
+          viewAs: viewer?.label,
           readyApplicationCount:
-            actor.role === "organizer" && eventAccess
+            organizer && eventAccess
               ? await countReadyApplications(bindings.DB, actor)
               : 0,
         }

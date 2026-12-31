@@ -59,8 +59,8 @@ const items = [
     label: "Account",
     href: "/volunteer/account",
     icon: AccountIcon,
-    // The audit log is reached from the account menu.
-    current: current === "/volunteer/account" || current === "/audit-log",
+    // The audit log and View as are reached from the account menu.
+    current: ["/volunteer/account", "/audit-log", "/view-as"].includes(current),
   },
 ];
 ---
