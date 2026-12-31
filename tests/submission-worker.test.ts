@@ -4,6 +4,7 @@ import { afterEach, test, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ submission: vi.fn(), medic: vi.fn() }));
 vi.mock("@astrojs/cloudflare/handler", () => ({ handle: vi.fn() }));
 vi.mock("../src/server/bot/entrypoint", () => ({ BotApi: class {} }));
+vi.mock("../src/server/bot/notify", () => ({ notifyPatrolBot: vi.fn() }));
 vi.mock("../src/server/submission-notifications", () => ({
   runSubmissionNotificationJob: mocks.submission,
   submissionDeliveryCron: "30 * * * *",

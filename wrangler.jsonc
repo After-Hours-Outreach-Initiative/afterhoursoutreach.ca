@@ -23,6 +23,15 @@
       "remote": false,
     },
   ],
+  // The Discord bot (`ahoi-bot`), told when patrols change. It must be deployed
+  // before the website. Previews have no binding: they share a database.
+  "services": [
+    {
+      "binding": "DISCORD_BOT",
+      "service": "ahoi-bot",
+      "entrypoint": "BotSync",
+    },
+  ],
   // Previews have no binding: they show sign-in emails instead of sending them.
   "send_email": [
     {

@@ -1,3 +1,4 @@
+import { notifyPatrolBot } from "./bot/notify";
 import type { AuthBindings } from "./auth";
 import {
   permissionValues,
@@ -1236,6 +1237,7 @@ export async function runPendingAction(
     }
     status = "done";
     message = delivery.message;
+    notifyPatrolBot(bindings);
   } catch (error) {
     message =
       error instanceof RequestError

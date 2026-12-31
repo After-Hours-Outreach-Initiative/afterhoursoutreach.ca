@@ -1,3 +1,4 @@
+import { notifyPatrolBot } from "@/server/bot/notify";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
@@ -58,6 +59,7 @@ export const POST: APIRoute = async ({ request }) => {
             organizerActionNotifies(input, result),
           ),
         );
+    if (!pending) notifyPatrolBot(env);
     const response = Response.json(
       { ...delivery },
       { headers: { "Cache-Control": "no-store" } },

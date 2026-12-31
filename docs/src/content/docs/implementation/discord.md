@@ -183,6 +183,10 @@ only through a Cloudflare service binding. It has three methods: `getChannel`,
 only additive changes. The website finds the account linked to the Discord user and
 applies its normal sign-up rules. Previews refuse every call.
 
+`notifyPatrolBot` tells the bot after a change that can affect its channel, over the
+`DISCORD_BOT` binding. Failures are logged and ignored, because the bot also checks
+every minute. Deploy `ahoi-bot` before a website version that has this binding.
+
 Reference APIs: [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2),
 [guild members and roles](https://docs.discord.com/developers/resources/guild),
 [Discord rate limits](https://docs.discord.com/developers/topics/rate-limits), and

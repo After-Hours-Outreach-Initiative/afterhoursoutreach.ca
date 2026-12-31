@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { createTestHarness } from "wrangler";
+import { createSignInOTP } from "../helpers/email-otp";
 
+const secret = "bot-api-test-auth-secret-1234567890123456789";
+const origin = "https://afterhoursoutreach.ca";
 const guild = "100000000000000002";
 const member = "200000000000000001";
 
@@ -16,12 +19,12 @@ async function start(APP_ENV: string) {
           DISCORD_GUILD_ID: guild,
         },
         secrets: {
-          BETTER_AUTH_SECRET: "bot-api-test-auth-secret-1234567890123456789",
+          BETTER_AUTH_SECRET: secret,
         },
       },
       {
         config: {
-          name: "bot-caller",
+          name: "ahoi-bot",
           main: "tests/helpers/bot-caller.js",
           compatibility_date: "2026-10-01",
           services: [
@@ -40,16 +43,16 @@ async function start(APP_ENV: string) {
   await site.applyD1Migrations("DB");
   const call = async (...request: unknown[]) =>
     (await (
-      await server.getWorker("bot-caller").fetch("https://bot.test/", {
+      await server.getWorker("ahoi-bot").fetch("https://bot.test/", {
         method: "POST",
         body: JSON.stringify(request),
       })
     ).json()) as { value?: any; error?: string };
-  return { server, call, DB: (await site.getEnv()).DB };
+  return { server, site, call, DB: (await site.getEnv()).DB };
 }
 
 test("the built Worker exposes the bot contract over a service binding only", async () => {
-  const { server, call, DB } = await start("production");
+  const { server, site, call, DB } = await start("production");
   try {
     assert.deepEqual(await call("getChannel"), { value: { patrols: [] } });
     const startsAt = Date.now() + 24 * 60 * 60_000;
@@ -84,6 +87,40 @@ test("the built Worker exposes the bot contract over a service binding only", as
       { name: "Alice S.", medic: false },
     ]);
     assert.equal((await call("leave", "next", member)).value.status, "left");
+
+    // Changes made on the website tell the bot, whose failures never matter.
+    const post = (path: string, body: object, cookie = "") =>
+      site.fetch(origin + path, {
+        method: "POST",
+        headers: { origin, cookie, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const session = await post(
+      "/api/v1/auth/sign-in/email-otp",
+      await createSignInOTP(DB, secret, "alice@example.org"),
+    );
+    const cookie = session.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    const notified = async () => (await call("notified")).value as number;
+    assert.equal(await notified(), 0);
+    for (const [index, action] of ["join", "cancel"].entries()) {
+      const response = await post(
+        "/api/v1/events/action",
+        { action, id: "next" },
+        cookie,
+      );
+      assert.equal(response.status, 200, await response.clone().text());
+      await vi.waitFor(async () => assert.equal(await notified(), index + 1));
+      await call("down");
+    }
+    assert.equal(
+      (await post("/api/v1/events/action", { action: "x", id: "next" }, cookie))
+        .status,
+      400,
+    );
+    assert.equal(await notified(), 2);
 
     // Bad input is refused, and failures never describe the database.
     assert.match((await call("join", "next", "alice")).error!, /Invalid/);

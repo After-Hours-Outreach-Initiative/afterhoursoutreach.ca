@@ -1,3 +1,4 @@
+import { notifyPatrolBot } from "@/server/bot/notify";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { accountContext } from "@/server/db/access";
@@ -62,6 +63,7 @@ export const POST: APIRoute = async ({ request }) => {
     const result = pending
       ? { message: pending.message }
       : await runEventAction(env.DB, actor, input);
+    if (!pending) notifyPatrolBot(env);
     const delivery = pending
       ? { message: pending.message, pendingAction: pending.action }
       : await actionEmailResult(bindings, result, eventActionNotifies(input));

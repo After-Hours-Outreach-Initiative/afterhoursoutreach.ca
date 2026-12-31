@@ -1,3 +1,4 @@
+import type { BotBindings } from "../bot/notify";
 import type { DiscordBindings } from "../discord/config";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import {
@@ -49,7 +50,8 @@ export type AuthBindings = Pick<
   Env,
   "DB" | "APP_ENV" | "AUTH_BASE_URL" | "BETTER_AUTH_SECRET" | "EMAIL"
 > &
-  DiscordBindings;
+  DiscordBindings &
+  BotBindings;
 
 /** Never trust forwarded hosts or mutate the shared runtime bindings. */
 export function authBindingsForRequest(

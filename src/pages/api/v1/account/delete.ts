@@ -1,3 +1,4 @@
+import { notifyPatrolBot } from "@/server/bot/notify";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import {
@@ -44,6 +45,7 @@ export const POST: APIRoute = async ({ request }) => {
       { userId: current.user.id, sessionId: current.session.id },
       await readJson(request),
     );
+    notifyPatrolBot(env);
     if (import.meta.env.DEV) {
       const { simulateDeletedDiscord } = await import("@/dev/server/discord");
       await simulateDeletedDiscord(env.DB, current.user.id);

@@ -1,3 +1,4 @@
+import { notifyPatrolBot } from "@/server/bot/notify";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { forwardCookies } from "@/server/auth";
@@ -60,6 +61,7 @@ export const POST: APIRoute = async ({ request }) => {
       baseline: baseline as ApplicationAnswers | undefined,
       draft,
     });
+    notifyPatrolBot(env); // The display name or medic team may have changed.
     const response = Response.json(
       {
         ...saved,
