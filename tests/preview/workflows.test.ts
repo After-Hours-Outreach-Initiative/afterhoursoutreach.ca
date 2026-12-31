@@ -8,6 +8,7 @@ import { seedVerifiedDiscordMembership } from "../helpers/discord";
 import { profileWriteBody } from "../helpers/profile-write";
 import { sampleAnswers } from "../helpers/local-account";
 import { addCalendarDays, vancouverInput } from "../../src/data/event-time";
+import { builtWorker } from "../helpers/built-worker";
 
 test("built Preview walkthrough: submission suppression, conflicts, approval queue and recurring management", async () => {
   const origin = "https://task7-preview.example.org";
@@ -15,7 +16,7 @@ test("built Preview walkthrough: submission suppression, conflicts, approval que
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist-preview/server/wrangler.json",
+        configPath: builtWorker("dist-preview/server/wrangler.json"),
         // Deliberately wrong runtime mode: the Preview build must still suppress
         // organizer mail. Never supply a real provider key to this local harness.
         vars: { APP_ENV: "production", AUTH_BASE_URL: "" },

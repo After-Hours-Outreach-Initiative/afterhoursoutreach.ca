@@ -9,8 +9,11 @@ export interface BotBindings {
 
 /** Tell the Discord bot that something shown in the patrol channel may have
  * changed. Never delays or fails the change: the bot also checks every minute. */
-export function notifyPatrolBot({ DISCORD_BOT: bot }: BotBindings) {
-  if (!bot || developmentBuild()) return;
+export function notifyPatrolBot({
+  APP_ENV,
+  DISCORD_BOT: bot,
+}: BotBindings & Pick<Env, "APP_ENV">) {
+  if (!bot || APP_ENV === "preview" || developmentBuild()) return;
   waitUntil(
     (async () => {
       try {

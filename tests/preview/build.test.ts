@@ -6,12 +6,13 @@ import {
   previewEventFixtures,
   previewEventId,
 } from "../../scripts/preview-event-fixtures";
+import { builtWorker } from "../helpers/built-worker";
 
 test("preview builds support real account features but reject development endpoints", async () => {
   const server = createTestHarness({
     workers: [
       {
-        configPath: "dist-preview/server/wrangler.json",
+        configPath: builtWorker("dist-preview/server/wrangler.json"),
         vars: { APP_ENV: "preview", AUTH_BASE_URL: "" },
         secrets: {
           BETTER_AUTH_SECRET: "preview-test-secret-12345678901234567890",
