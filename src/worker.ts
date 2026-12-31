@@ -13,6 +13,9 @@ import {
 import { finishFirstPatrols } from "./server/db/new-volunteers";
 import { runDuePendingActions } from "./server/pending-actions";
 
+// The Discord bot's private entrypoint, reached only through its service binding.
+export { BotApi } from "./server/bot/entrypoint";
+
 export default {
   fetch: handle,
   async scheduled(controller, bindings) {
