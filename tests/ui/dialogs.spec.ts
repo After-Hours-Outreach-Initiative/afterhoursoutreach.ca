@@ -172,12 +172,8 @@ test("event dialogs offer only cancellation for future events and keep ended his
   await expect(page.locator(`[data-live-event="${standaloneId}"]`)).toHaveCount(
     0,
   );
-  // Organizers keep a cancelled series date so they can restore it.
-  const cancelledOccurrence = page.locator(
-    `[data-live-event="${occurrenceId}"]`,
-  );
-  await expect(cancelledOccurrence.locator(".volunteer-hidden")).toHaveText(
-    "Cancelled",
+  await expect(page.locator(`[data-live-event="${occurrenceId}"]`)).toHaveCount(
+    0,
   );
   const activeOccurrenceId = `patrol:${series.id}:${addCalendarDays(firstDate, 7)}`;
   for (const [id, upcoming, recurring] of [
@@ -281,31 +277,6 @@ test("event dialogs offer only cancellation for future events and keep ended his
       return new Set(ids).size === ids.length;
     }),
   ).toBe(true);
-  // A cancelled date offers Restore in place of Edit, without an editor.
-  await expect(
-    cancelledOccurrence.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await expect(cancelledOccurrence.locator("dialog")).toHaveCount(0);
-  // Restoring asks first; cancelling the prompt leaves the date cancelled.
-  const restore = cancelledOccurrence.getByRole("button", {
-    name: "Restore",
-    exact: true,
-  });
-  const confirm = page.getByRole("dialog", {
-    name: "Restore this event?",
-    exact: true,
-  });
-  await restore.click();
-  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(confirm).toHaveCount(0);
-  await expect(restore).toBeFocused();
-  await expect(cancelledOccurrence.locator(".volunteer-hidden")).toHaveCount(1);
-  await restore.click();
-  await confirm.getByRole("button", { name: "Restore", exact: true }).click();
-  await expect(cancelledOccurrence.locator(".volunteer-hidden")).toHaveCount(0);
-  await expect(
-    cancelledOccurrence.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeFocused();
 });
 
 test("event cancellation morphs in place and preserves its draft after failure", async ({

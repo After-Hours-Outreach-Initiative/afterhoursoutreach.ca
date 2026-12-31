@@ -21,7 +21,6 @@ import PatrolActivity from "../PatrolActivity.astro";
 import KitCount from "./KitCount.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
-import RestoreIcon from "@/components/icons/RestoreIcon.astro";
 import RecurringIcon from "@/components/icons/RecurringIcon.astro";
 import { seriesCadence } from "@/data/event-series";
 import EventRoster from "./EventRoster.astro";
@@ -96,13 +95,10 @@ const blocked =
   data-event-start={event.startsAt}
   data-event-label={event.title || `Patrol at ${event.meetingPoint}`}
   data-event-type="patrol"
-  data-event-cancelled={event.cancelledAt && event.seriesId ? "" : undefined}
 >
   <div class="volunteer-event-layout">
     <div class="volunteer-event-info">
-      {event.cancelledAt ? (
-        <p class="volunteer-hidden volunteer-cancelled">Cancelled</p>
-      ) : event.hidden ? (
+      {event.hidden ? (
         <p class="volunteer-hidden">Public visibility off</p>
       ) : !event.open ? (
         <p class="volunteer-hidden">Registration closed</p>
@@ -256,25 +252,7 @@ const blocked =
           <p data-form-message role="status" hidden />
         </form>
       ) : null}
-      {organizer && future && event.cancelledAt ? (
-        event.restorable ? (
-          // Earlier registrations stay cancelled; restoring reopens the date.
-          <form data-event-restore action="/api/v1/events/action" method="post">
-            <input type="hidden" name="id" value={event.id} />
-            <input type="hidden" name="version" value={event.updatedAt} />
-            <button
-              class="btn btn-quiet"
-              type="submit"
-              disabled={preview}
-              data-loading-label="Restoring…"
-            >
-              <RestoreIcon class="btn-icon" />
-              Restore
-            </button>
-            <p data-form-message role="status" hidden />
-          </form>
-        ) : null
-      ) : organizer && !event.cancelledAt ? (
+      {organizer && !event.cancelledAt && (
         <button
           class="btn btn-quiet"
           type="button"
@@ -285,7 +263,7 @@ const blocked =
           <PencilIcon class="btn-icon" />
           Edit
         </button>
-      ) : null}
+      )}
     </div>
   </div>
   {!organizer && endsAt > now && publicRoster.length > 0 && (

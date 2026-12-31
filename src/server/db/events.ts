@@ -59,7 +59,6 @@ import {
 import {
   ensurePatrolOccurrences,
   recurringSignupWindowSql,
-  restorableEventSql,
   separateEditSql,
 } from "./patrol-series";
 
@@ -70,7 +69,6 @@ export {
   listPatrolSeries,
   findPatrolSeries,
   ensurePatrolOccurrences,
-  restorePatrolOccurrence,
   patrolOccurrenceId,
   patrolTemplateSchema,
   patrolTemplateRequestSchema,
@@ -179,8 +177,6 @@ export interface EventRow extends EventLimits {
   intervalWeeks: number | null;
   /** Organizer views only: edited on its own, so series edits skip it. */
   edited: number;
-  /** Organizer views only: a cancelled series date that can be restored. */
-  restorable: number;
   signedUp: number;
 }
 export interface RosterRow {
@@ -566,7 +562,6 @@ export async function listEvents(
     ${organizer ? `(${futureSignups(false)})` : "0"} AS seriesConfirmed,
     ${intervalSql} AS intervalWeeks,
     ${organizer ? separateEditSql() : "0"} AS edited,
-    ${organizer ? restorableEventSql() : "0"} AS restorable,
     EXISTS(SELECT 1 FROM signup
       WHERE event_id = e.id AND user_id = ? AND status = 'confirmed') AS signedUp
     FROM event e`;
@@ -580,7 +575,7 @@ export async function listEvents(
     ? db
         .prepare(
           `${select} WHERE ${notDeleted}
-          AND (e.cancelled_at IS NULL${view === "manage-upcoming" ? ` OR ${restorableEventSql()}` : ""})
+          AND e.cancelled_at IS NULL
           ${view === "manage" ? "" : `AND ${phase}`}
         ORDER BY
           (e.id = ?) DESC,

@@ -25,7 +25,6 @@ import {
   manageSignup,
   patrolOccurrenceId,
   patrolTemplateFor,
-  restorePatrolOccurrence,
   saveEvent,
   bulkSaveEvents,
   savePatrolSeries,
@@ -771,7 +770,7 @@ test("closed, full and hidden occurrences reject signups; hidden recurring occur
   assert.equal(await count("signup"), 2);
 });
 
-test("cancellation cancels only that roster, is not regenerated, and can be restored without its bookings", async () => {
+test("cancellation cancels only that roster, and is not regenerated", async () => {
   const series = await savePatrolSeries(db, organizer, input());
   const events = await all(series.id);
   await changeSignup(db, alice, events[0].id, "join");
@@ -815,68 +814,25 @@ test("cancellation cancels only that roster, is not regenerated, and can be rest
       .run(),
     /recurring_occurrence_tombstone/,
   );
-  const cancelled = await findEvent(db, events[0].id);
-  await assert.rejects(
-    restorePatrolOccurrence(db, alice, events[0].id, cancelled.updatedAt),
-    status(403),
-  );
-  await assert.rejects(
-    restorePatrolOccurrence(
-      db,
-      organizer,
-      events[0].id,
-      cancelled.updatedAt + 1,
-    ),
-    status(409),
-  );
-  await assert.rejects(
-    restorePatrolOccurrence(db, organizer, events[1].id, events[1].updatedAt),
-    status(409),
-  );
-  await restorePatrolOccurrence(
-    db,
-    organizer,
-    events[0].id,
-    cancelled.updatedAt,
-  );
-  const restored = await findEvent(db, events[0].id);
-  assert.equal(restored.cancelledAt, null);
-  assert.equal(restored.open, 1);
-  assert.equal(restored.hidden, 0);
-  assert.equal(restored.inSignupWindow, 1);
-  assert.equal((await window()).length, 5);
-  assert.equal(
-    await db
-      .prepare("SELECT status FROM signup WHERE event_id=?")
-      .bind(events[0].id)
-      .first("status"),
-    "cancelled",
-  );
-  assert.ok(
-    (await listAuditLog(db, organizer)).entries.some(
-      (entry) =>
-        entry.subjectId === events[0].id && entry.action === "restored",
-    ),
-  );
-  await changeSignup(db, alice, events[0].id, "join");
-  await db
-    .prepare("UPDATE event SET starts_at=0 WHERE id=?")
-    .bind(events[2].id)
-    .run();
+  // A one-off can run on the cancelled date without reviving the series date.
+  await saveEvent(db, organizer, {
+    minNewVolunteerSpots: 0,
+    startsAt: new Date(events[0].startsAt).toISOString(),
+    meetingPoint: "Replacement one-off",
+    meetingPointUrl: "",
+    spots: 4,
+    open: true,
+    hidden: false,
+  });
+  const listed = await listEvents(db, organizer, undefined, "manage-upcoming");
+  assert.ok(listed.some((row) => row.meetingPoint === "Replacement one-off"));
+  assert.ok(!listed.some((row) => row.id === events[0].id));
+  // Only a future date can be reopened by a schedule change.
   await cancelEvent(db, organizer, events[3].id, events[3].updatedAt, "");
   await db
     .prepare("UPDATE event SET starts_at=0 WHERE id=?")
     .bind(events[3].id)
     .run();
-  await assert.rejects(
-    restorePatrolOccurrence(
-      db,
-      organizer,
-      events[3].id,
-      (await findEvent(db, events[3].id)).updatedAt,
-    ),
-    status(409),
-  );
   await assert.rejects(
     db
       .prepare("UPDATE event SET cancelled_at=NULL WHERE id=?")
@@ -939,10 +895,6 @@ test("legacy deletion uses versioned cancellation and retains registered occurre
     4,
   );
   assert.deepEqual(await all(unrelated.id), unrelatedRows);
-  await assert.rejects(
-    restorePatrolOccurrence(db, organizer, first.id, first.updatedAt),
-    status(409),
-  );
   // A second action cannot change already-cancelled registered history.
   await cancelEvent(db, organizer, second.id, second.updatedAt, "");
   const cancelled = await findEvent(db, second.id);
@@ -1037,18 +989,6 @@ test("past events reject cancellation and legacy deletion; series removal preser
       .bind(series.id)
       .first("n"),
     occurrenceCount,
-  );
-  await assert.rejects(
-    restorePatrolOccurrence(
-      db,
-      organizer,
-      future.id,
-      (await db
-        .prepare("SELECT updated_at FROM event WHERE id=?")
-        .bind(future.id)
-        .first<number>("updated_at"))!,
-    ),
-    status(404),
   );
   await deleteEvent(
     db,
@@ -1155,18 +1095,12 @@ test("cancellation hides empty and previously registered events while retaining 
         entry.subjectName.includes("Meeting point"),
     ),
   );
-  for (const view of ["manage", "volunteer"] as const)
+  for (const view of ["manage", "manage-upcoming", "volunteer"] as const)
     assert.ok(
       (await listEvents(db, organizer, empty.id, view)).every(
         (row) => !row.cancelledAt,
       ),
     );
-  // Organizers keep cancelled series dates they can still restore.
-  assert.ok(
-    (await listEvents(db, organizer, empty.id, "manage-upcoming")).every(
-      (row) => !row.cancelledAt || (row.seriesId && row.restorable),
-    ),
-  );
   await db
     .prepare("UPDATE event SET starts_at=0 WHERE cancelled_at IS NOT NULL")
     .run();
@@ -2181,16 +2115,6 @@ test("stopping at the first date cancels exceptions/bookings, preserves history 
     (await all(series.id)).map((event) => event.id),
     [events[2].id],
   );
-  for (const event of [events[0], events[3]])
-    await assert.rejects(
-      restorePatrolOccurrence(
-        db,
-        organizer,
-        event.id,
-        (await findEvent(db, event.id)).updatedAt,
-      ),
-      status(409),
-    );
   assert.ok((await findEvent(db, events[0].id)).cancelledAt);
 });
 
@@ -2315,12 +2239,8 @@ test("a new interval restarts the cadence from that date, cancelling dates that 
       .first("n"),
     1,
   );
-  // Off-cadence dates can't be restored, and generation follows the new cadence.
+  // Generation follows the new cadence.
   const dropped = await findEvent(db, events[2].id);
-  await assert.rejects(
-    restorePatrolOccurrence(db, organizer, dropped.id, dropped.updatedAt),
-    status(409),
-  );
   const listed = await listEvents(db, organizer, undefined, "manage-upcoming");
   assert.equal(
     listed.find((event) => event.id === events[3].id)?.intervalWeeks,
@@ -2586,36 +2506,6 @@ test("cancelling following events sets the last date, and extending it brings th
   );
   for (const event of events)
     assert.equal((await findEvent(db, event.id)).cancelledAt, null);
-});
-
-test("restoring a date applies series changes made while it was cancelled", async () => {
-  const series = await savePatrolSeries(db, organizer, {
-    ...input(),
-    intervalWeeks: 1,
-  });
-  const events = await all(series.id);
-  const cancelled = await findEvent(db, events[2].id);
-  await cancelEvent(db, organizer, cancelled.id, cancelled.updatedAt, "");
-  await updatePatrolSeriesFrom(
-    db,
-    organizer,
-    series.id,
-    events[1].occurrenceDate!,
-    { meetingPoint: "New place", localTime: "21:00" },
-    (await findPatrolSeries(db, organizer, series.id)).updatedAt,
-    false,
-    "all",
-  );
-  await restorePatrolOccurrence(
-    db,
-    organizer,
-    cancelled.id,
-    (await findEvent(db, cancelled.id)).updatedAt,
-  );
-  const restored = await findEvent(db, cancelled.id);
-  assert.equal(restored.cancelledAt, null);
-  assert.equal(restored.meetingPoint, "New place");
-  assert.equal(vancouverInput(restored.startsAt).slice(11), "21:00");
 });
 
 test("series stay within reach: intervals cap at eight weeks and first dates at two months", async () => {

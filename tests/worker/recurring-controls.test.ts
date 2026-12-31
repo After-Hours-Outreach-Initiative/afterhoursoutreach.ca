@@ -363,7 +363,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       await action({ action: "join", id: initial[0].id }, volunteer.cookie),
     );
 
-    // A cancelled series date stays listed for organizers, who can restore it.
+    // A cancelled series date leaves the organizer list.
     const occurrenceCount = await occurrences.count();
     const lastId = `patrol:${series.id}:${addCalendarDays(firstDate, 56)}`;
     const lastCard = organizerPage.locator(`[data-live-event="${lastId}"]`);
@@ -377,27 +377,8 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
         reason: "",
       }),
     );
-    await expect(lastCard.locator(".volunteer-hidden")).toHaveText(
-      "Cancelled",
-      { timeout: 15_000 },
-    );
-    await expect(occurrences).toHaveCount(occurrenceCount);
-    await lastCard
-      .getByRole("button", { name: "Restore", exact: true })
-      .click();
-    await organizerPage
-      .getByRole("dialog", { name: "Restore this event?", exact: true })
-      .getByRole("button", { name: "Restore", exact: true })
-      .click();
-    await expect(lastCard.locator(".volunteer-hidden")).toHaveCount(0);
-    await expect(
-      lastCard.getByRole("button", { name: "Edit", exact: true }),
-    ).toBeFocused();
-    expect(
-      await DB.prepare("SELECT cancelled_at FROM event WHERE id=?")
-        .bind(lastId)
-        .first("cancelled_at"),
-    ).toBeNull();
+    await expect(lastCard).toHaveCount(0, { timeout: 15_000 });
+    await expect(occurrences).toHaveCount(occurrenceCount - 1);
 
     await organizerPage
       .getByRole("button", { name: "Create", exact: true })
@@ -618,12 +599,13 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       page.locator(`[data-live-event="${initial[0].id}"]`),
     ).toBeVisible();
     // Every date in the next two months is listed; the started one stays until it ends.
-    for (const days of [28, 42, 56])
+    for (const days of [28, 42])
       await expect(
         page.locator(
           `[data-live-event="patrol:${series.id}:${addCalendarDays(firstDate, days)}"]`,
         ),
       ).toBeVisible();
+    await expect(page.locator(`[data-live-event="${lastId}"]`)).toHaveCount(0);
     const startedCard = page.locator(
       `[data-event-list] [data-live-event="${initial[0].id}"]`,
     );
