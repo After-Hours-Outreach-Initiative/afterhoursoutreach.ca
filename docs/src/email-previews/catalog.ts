@@ -13,12 +13,19 @@ import {
   patrolSeriesStoppedEmail,
   registrationAddedEmail,
   registrationChangedEmail,
-  roleChangedEmail,
+  rolesChangedEmail,
   signInEmailContent,
   volunteerAccessEmail,
   type EmailContent,
   type EmailEvent,
 } from "../../../src/data/email-templates";
+
+const noRoles = {
+  director: false,
+  developer: false,
+  teamLead: false,
+  operations: false,
+};
 
 export interface EmailExample extends EmailContent {
   name: string;
@@ -294,9 +301,20 @@ export const emailPreviews: EmailPreview[] = [
     trigger: "A director promotes or demotes an account.",
     delivery: `${optionalDelivery} The role change also revokes existing sessions.`,
     source: source.volunteers,
-    examples: (["organizer", "volunteer"] as const).map((role) =>
-      notification(`Role changed to ${role}`, roleChangedEmail(role)),
-    ),
+    examples: [
+      notification(
+        "Made a director",
+        rolesChangedEmail(noRoles, { ...noRoles, director: true }),
+      ),
+      notification(
+        "Made a team lead",
+        rolesChangedEmail(noRoles, { ...noRoles, teamLead: true }),
+      ),
+      notification(
+        "Back to volunteer",
+        rolesChangedEmail({ ...noRoles, director: true }, noRoles),
+      ),
+    ],
   },
   {
     id: "access-registration-cancelled",

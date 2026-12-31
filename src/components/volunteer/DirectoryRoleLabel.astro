@@ -27,10 +27,14 @@ const category =
   <AttendeeAvatar
     category={category}
     medicMark={role === "medic"}
+    teamLead={role === "team-lead"}
     applicant={applicant}
     decorative
   />
-  {role === "developer" || role === "organizer" ? (
+  {role === "developer" ||
+  role === "organizer" ||
+  role === "team-lead" ||
+  role === "operations" ? (
     <VolunteerRoleBadge {role} />
   ) : role === "medic" ? (
     <VolunteerRoleBadge role="medic" />

@@ -28,6 +28,21 @@ avatar for their volunteer category.
 | Medic              | <RoleAppearance category="medic" badges={["medic"]} />                                    | No longer new, on the medic team.      |
 | New medic          | <RoleAppearance category="new-volunteer" medicMark badges={["new-volunteer", "medic"]} /> | Medic-team volunteer who is still new. |
 
+## Team leads
+
+Directors tick Team lead on a volunteer's profile: <RoleAppearance teamLead badges={["team-lead"]} />.
+It goes with any category or role. A director then picks one registered team lead for each patrol.
+
+From 12 hours before that patrol starts until a day after it ends, its lead can
+take attendance, record naloxone kits, and view emergency contacts. Each
+emergency contact view is logged. Leads can't open profiles, approve people,
+change roles, or create or delete patrols.
+
+## Combining roles
+
+Someone can hold several of Director, Developer, Team lead, and Operations.
+Director and Developer give the same access. Operations grants none.
+
 ## Role changes
 
 New accounts start as applicants with <RoleAppearance applicant />.

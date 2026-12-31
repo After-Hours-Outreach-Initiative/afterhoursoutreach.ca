@@ -23,6 +23,12 @@ import {
 } from "./access";
 import { RequestError } from "../http";
 import {
+  activeLeadSql,
+  patrolPermission,
+  patrolPermissionValues,
+  requirePatrolLead,
+} from "./patrol-leads";
+import {
   approvedMedicSql,
   applicationStepsCompleteSql,
   attendeeCategorySql,
@@ -147,7 +153,9 @@ export const bulkEventSchema = z.strictObject({
     ),
 });
 export interface EventRow extends EventLimits {
-  /** Organizer views only. */
+  /** Whether the viewer leads this patrol. */
+  leading: number;
+  /** Organizer views, and the patrol's team lead. */
   kitsStart?: number | null;
   kitsLeft?: number | null;
   endTime?: string;
@@ -200,12 +208,18 @@ export interface RosterRow {
   category: AttendeeCategory;
   // Display-only marker; category and approvedMedicSql still govern capacity.
   medicMark: number;
+  teamLead: number;
+  /** Chosen to lead this patrol. */
+  leading: number;
+  attended: number | null;
 }
 export interface PublicRosterRow {
   eventId: string;
   name: string;
   category: AttendeeCategory;
   medicMark: number;
+  teamLead: number;
+  leading: number;
 }
 export interface PublicRoster {
   people: PublicRosterRow[];
@@ -251,11 +265,14 @@ export const addVolunteersSchema = z
 
 export interface SignupCandidate {
   developerLabel?: number;
+  directorLabel?: number;
+  operations?: number;
   id: string;
   name: string;
   role: "volunteer" | "organizer";
   category: AttendeeCategory;
   medicMark: number;
+  teamLead: number;
 }
 
 // Shared by organizer search and the atomic batch guard. Account roles always
@@ -279,7 +296,8 @@ export async function searchSignupCandidates(
   if (!search.trim()) return [];
   const rows = await db
     .prepare(
-      `SELECT u.id, u.role, u.developer_label AS developerLabel, ${profileDisplayNameSql} AS name,
+      `SELECT u.id, u.role, u.developer_label AS developerLabel, u.director_label AS directorLabel,
+    u.team_lead AS teamLead, u.operations, ${profileDisplayNameSql} AS name,
     ${attendeeCategorySql("u.id")} AS category, ${medicMarkSql("u.id")} AS medicMark
     FROM user u JOIN profile p ON p.user_id = u.id
     JOIN volunteer_status v ON v.user_id = u.id JOIN event e ON e.id = ?
@@ -549,7 +567,8 @@ export async function listEvents(
   const current =
     "(e.starts_at > (SELECT instant FROM clock) OR e.id IN (SELECT value FROM running))";
   const phase = past ? `NOT ${current}` : current;
-  const select = `WITH clock AS (SELECT ? AS instant), running AS (SELECT value FROM json_each(?)) SELECT ${eventColumns},
+  const leadingSql = `(e.team_lead_id IS (SELECT id FROM viewer) AND ${activeLeadSql()})`;
+  const select = `WITH clock AS (SELECT ? AS instant), viewer AS (SELECT ? AS id), running AS (SELECT value FROM json_each(?)) SELECT ${eventColumns},
     ${confirmedSignupsSql} AS confirmed,
     (SELECT count(*) FROM signup s WHERE s.event_id = e.id AND s.status = 'confirmed'
       AND ${signupNewVolunteerSql()}) AS newVolunteerConfirmed,
@@ -559,9 +578,11 @@ export async function listEvents(
     ${organizer ? `(${futureSignups(true)})` : "0"} AS futureConfirmed,
     ${
       organizer
-        ? `e.kits_start AS kitsStart, e.kits_left AS kitsLeft, (SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
+        ? `e.kits_start AS kitsStart, e.kits_left AS kitsLeft, 0 AS leading, (SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
           WHERE a.event_id=e.id AND inbox.organizer_id=?) AS unreadChanges,`
-        : ""
+        : `${leadingSql} AS leading,
+          CASE WHEN ${leadingSql} THEN e.kits_start END AS kitsStart,
+          CASE WHEN ${leadingSql} THEN e.kits_left END AS kitsLeft,`
     }
     ${organizer ? editableSignups : "0"} AS futureEditableConfirmed,
     ${organizer ? `(${futureSignups(false)})` : "0"} AS seriesConfirmed,
@@ -593,6 +614,7 @@ export async function listEvents(
         )
         .bind(
           now,
+          actor?.id ?? "",
           running,
           actor?.id ?? "",
           actor?.id ?? "",
@@ -618,6 +640,7 @@ export async function listEvents(
         )
         .bind(
           now,
+          actor?.id ?? "",
           running,
           actor?.id ?? "",
           actor?.id ?? "",
@@ -674,10 +697,11 @@ export async function recordKits(
   counts: KitCounts,
   previous: KitCounts,
 ) {
-  requireOrganizer(actor);
+  requireVolunteer(actor);
   const error = kitCountError(counts);
   if (error) throw new RequestError(400, error);
   const event = await findEvent(db, id);
+  await requirePatrolLead(db, actor, { ...event, endTime: event.endTime! });
   if (event.cancelledAt !== null)
     throw new RequestError(409, "This patrol was cancelled.");
   if (!kitCountsOpen(event.startsAt))
@@ -695,7 +719,7 @@ export async function recordKits(
     db
       .prepare(
         `UPDATE event SET kits_start=?, kits_left=? WHERE id=? AND kits_start IS ? AND kits_left IS ?
- AND starts_at=? AND cancelled_at IS NULL AND ${writePermission(true)}
+ AND starts_at=? AND end_time=? AND cancelled_at IS NULL AND ${patrolPermission(actor, "event")}
  AND NOT EXISTS(SELECT 1 FROM event_audit WHERE event_id=? AND action='deleted')
  AND NOT EXISTS(SELECT 1 FROM patrol_series_audit WHERE series_id=event.series_id AND action='deleted')`,
       )
@@ -706,7 +730,8 @@ export async function recordKits(
         previous.kitsStart,
         previous.kitsLeft,
         event.startsAt,
-        ...permissionValues(actor),
+        event.endTime,
+        ...patrolPermissionValues(actor),
         id,
       ),
     eventAudit(db, operation, id, actor.id, "kits_recorded", fields),
@@ -1476,7 +1501,9 @@ export async function listPublicRosters(
       `SELECT s.id AS membership, s.user_id AS attendeeIdentity, s.event_id AS eventId,
     ${rosterNameSql} AS name,
     ${signupCategorySql()} AS category,
-    ${signupMedicMarkSql()} AS medicMark
+    ${signupMedicMarkSql()} AS medicMark,
+    coalesce(u.team_lead, 0) AS teamLead,
+    coalesce(s.user_id = e.team_lead_id AND ${activeLeadSql()}, 0) AS leading
     FROM signup s JOIN event e ON e.id = s.event_id
     LEFT JOIN profile p ON p.user_id = s.user_id LEFT JOIN user u ON u.id = s.user_id
      WHERE s.status = 'confirmed' AND e.id IN (SELECT value FROM json_each(?))
@@ -1502,6 +1529,8 @@ export async function listPublicRosters(
     name: row.name,
     category: row.category,
     medicMark: row.medicMark,
+    teamLead: row.teamLead,
+    leading: row.leading,
   }));
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -1541,6 +1570,9 @@ export async function listRosters(
         END AS fullName,
         ${signupCategorySql()} AS category,
         ${signupMedicMarkSql()} AS medicMark,
+        coalesce(u.team_lead, 0) AS teamLead,
+        coalesce(s.user_id = e.team_lead_id AND ${activeLeadSql()}, 0) AS leading,
+        s.attended,
         adder.id AS addedById,
         CASE WHEN adder.id IS NOT NULL THEN ${personDisplayNameSql({
           firstName: "adder_profile.first_name",

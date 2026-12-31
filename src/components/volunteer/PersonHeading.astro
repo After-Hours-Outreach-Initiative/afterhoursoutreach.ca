@@ -3,6 +3,8 @@ import type { HTMLAttributes } from "astro/types";
 import type { VolunteerRow } from "@/server/db/volunteers";
 import AttendeeAvatar from "./AttendeeAvatar.astro";
 import NewVolunteerBadge from "./NewVolunteerBadge.astro";
+import { roleBadges } from "@/data/account-roles";
+import RoleBadges from "./RoleBadges.astro";
 import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
 
 interface Props extends HTMLAttributes<"h1"> {
@@ -31,7 +33,8 @@ const category = !person.patrolApproved
     ? "medic"
     : "outreach-volunteer";
 const medicMark = applications ? medicTeam : approved && medicTeam;
-const organizer = !applications && person.role === "organizer";
+const hasRole = !applications && roleBadges(person).length > 0;
+const teamLead = !applications && Boolean(person.teamLead);
 const newVolunteer = !applications && category === "new-volunteer";
 ---
 
@@ -40,18 +43,15 @@ const newVolunteer = !applications && category === "new-volunteer";
     <AttendeeAvatar
       {category}
       {medicMark}
+      {teamLead}
       applicant={applications && !approved}
       decorative
     />
     <span>{name}</span>
   </Heading>
-  {(organizer || newVolunteer || medicMark) && (
+  {(hasRole || newVolunteer || medicMark) && (
     <div class="person-heading-badges">
-      {organizer && (
-        <VolunteerRoleBadge
-          role={person.developerLabel ? "developer" : "organizer"}
-        />
-      )}
+      {!applications && <RoleBadges {person} />}
       {newVolunteer && <NewVolunteerBadge />}
       {medicMark && <VolunteerRoleBadge role="medic" />}
     </div>

@@ -203,6 +203,7 @@ export function createTableFixture(
           ? profile === "medic-applicant" && options.scenario !== "none-ready"
           : [1, 4, 6].includes(variant),
       ),
+      teamLead: Number(!applications && variant === 1),
       active: Number(variant !== 7),
       applicationApproved: Number(!applications),
       applicationReadyForReview: Number(!applications || ready),

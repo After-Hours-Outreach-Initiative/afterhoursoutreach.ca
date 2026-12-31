@@ -1,4 +1,5 @@
 ---
+import { listLeadRosters } from "@/server/db/patrol-leads";
 import { formatEventDate } from "@/data/event-time";
 import { env } from "cloudflare:workers";
 import {
@@ -19,6 +20,7 @@ import { countReadyApplications, listVolunteers } from "@/server/db/volunteers";
 import { listViewerEvents, type EventViewer } from "@/server/events/view-as";
 import ChevronDownIcon from "@/components/icons/ChevronDownIcon.astro";
 import ViewAsMenu from "./ViewAsMenu.astro";
+import RoleBadges from "./RoleBadges.astro";
 import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
 import RosterPerson from "./RosterPerson.astro";
 import AccountLayout from "./AccountLayout.astro";
@@ -101,14 +103,28 @@ const [
 const viewAsPeople = (directory?.allRows ?? [])
   .filter((person) => person.active && person.applicationApproved)
   .map(
-    ({ id, name, searchName, role, developerLabel, category, medicMark }) => ({
+    ({
+      id,
+      name,
+      searchName,
+      role,
+      developerLabel,
+      directorLabel,
+      operations,
+      category,
+      medicMark,
+      teamLead,
+    }) => ({
       id,
       name,
       searchName,
       developerLabel,
+      directorLabel,
+      operations,
       role,
       category,
       medicMark: Boolean(medicMark),
+      teamLead: Boolean(teamLead),
     }),
   );
 const incompleteApplication =
@@ -133,6 +149,11 @@ const publicRoster =
         upcomingRows.map((event) => event.id),
       )
     : undefined;
+// A volunteer leading a patrol gets its working roster. Previews never do.
+const leadRosters =
+  !manage && !viewer && eventAccess
+    ? await listLeadRosters(env.DB, actor, rows)
+    : [];
 const eventVersion = await eventViewVersion(
   rows,
   subject,
@@ -140,6 +161,7 @@ const eventVersion = await eventViewVersion(
   Date.now(),
   series,
   publicRoster,
+  leadRosters,
 );
 // Keep the polling digest and transfer destinations free of organizer notifications.
 // Attach each card's activity once, before grouping or reordering the history.
@@ -316,16 +338,11 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
                   name={viewer.label}
                   category={viewer.person.category}
                   medicMark={viewer.person.medicMark}
+                  teamLead={viewer.person.teamLead}
                 >
-                  {viewer.actor.role === "organizer" && (
-                    <VolunteerRoleBadge
-                      role={
-                        viewer.person?.developerLabel
-                          ? "developer"
-                          : "organizer"
-                      }
-                    />
-                  )}
+                  <RoleBadges
+                    person={{ ...viewer.person, role: viewer.actor.role }}
+                  />
                   {(viewer.person.category === "medic" ||
                     viewer.person.medicMark) && (
                     <VolunteerRoleBadge role="medic" />
@@ -363,6 +380,9 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
                     (person) => person.eventId === event.id,
                   )}
                   roster={rosters.filter(
+                    (person) => person.eventId === event.id,
+                  )}
+                  leadRoster={leadRosters.filter(
                     (person) => person.eventId === event.id,
                   )}
                   movable={movable}
@@ -417,6 +437,9 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
                     organizer={manage}
                     preview={Boolean(viewer)}
                     roster={rosters.filter(
+                      (person) => person.eventId === event.id,
+                    )}
+                    leadRoster={leadRosters.filter(
                       (person) => person.eventId === event.id,
                     )}
                     movable={movable}

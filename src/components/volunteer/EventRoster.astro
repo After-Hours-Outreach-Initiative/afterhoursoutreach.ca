@@ -2,6 +2,9 @@
 import type { EventRow, RosterRow } from "@/server/db/events";
 import SignupEditor from "./SignupEditor.astro";
 import RosterPerson from "./RosterPerson.astro";
+import AttendanceSelect from "./AttendanceSelect.astro";
+import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
+import { kitCountsOpen } from "@/data/kit-counts";
 import EventRosterSummary from "./EventRosterSummary.astro";
 
 interface Props {
@@ -34,18 +37,21 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
   <EventRosterSummary roster={roster} event={event} />
   <ul class="event-roster-list" role="list" aria-label="Registered volunteers">
     {roster.map((person) => (
-      <li class="event-roster-row">
+      <li class="event-roster-row director-roster-row">
         <div class="event-roster-details">
           <RosterPerson
             name={person.name}
             category={person.category}
             medicMark={Boolean(person.medicMark)}
+            teamLead={Boolean(person.teamLead)}
             href={
               person.userId
                 ? `/volunteers/${encodeURIComponent(person.userId)}`
                 : undefined
             }
-          />
+          >
+            {Boolean(person.leading) && <VolunteerRoleBadge role="team-lead" />}
+          </RosterPerson>
           <span class="event-roster-status">
             <span class="event-roster-registration-label">
               {person.userId && !person.addedById ? (
@@ -75,6 +81,11 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
             </time>
           </span>
         </div>
+        {!event.cancelledAt && kitCountsOpen(event.startsAt) && (
+          <div class="event-roster-attendance">
+            <AttendanceSelect signup={person} />
+          </div>
+        )}
         <div class="event-roster-actions">
           <SignupEditor
             signup={person}
@@ -92,9 +103,23 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
   .event-roster-registration-label {
     display: none;
   }
+  /* On narrow cards, attendance goes below so the name keeps its width. */
+  .director-roster-row {
+    flex-wrap: wrap;
+  }
+  .event-roster-attendance {
+    order: 1;
+    flex-basis: 100%;
+    padding: 0 1rem 0.75rem;
+  }
   @container event-card (min-width: 32rem) {
     .event-roster-registration-label {
       display: inline;
+    }
+    .event-roster-attendance {
+      order: 0;
+      flex-basis: auto;
+      padding: 0;
     }
   }
 </style>

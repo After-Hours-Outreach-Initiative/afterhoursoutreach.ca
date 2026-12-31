@@ -5,6 +5,7 @@ import type { Actor } from "./db/access";
 import {
   setVolunteerStatus,
   setRole,
+  setRoles,
   statusSchema,
   rejectionSchema,
   rejectApplication,
@@ -14,6 +15,12 @@ import { submissionNotificationMode } from "./db/submission-notifications";
 import { RequestError } from "./http";
 
 const id = z.string().min(1).max(200);
+const rolesSchema = z.strictObject({
+  director: z.boolean(),
+  developer: z.boolean(),
+  teamLead: z.boolean(),
+  operations: z.boolean(),
+});
 export const organizerActionSchema = z.discriminatedUnion("action", [
   statusSchema.extend({ action: z.literal("status") }),
   rejectionSchema.extend({ action: z.literal("reject-application") }),
@@ -22,6 +29,13 @@ export const organizerActionSchema = z.discriminatedUnion("action", [
     action: z.literal("role"),
     userId: id,
     role: z.enum(["volunteer", "organizer", "developer"]),
+    notify: z.boolean().default(false),
+  }),
+  z.strictObject({
+    action: z.literal("roles"),
+    userId: id,
+    roles: rolesSchema,
+    previous: rolesSchema,
     notify: z.boolean().default(false),
   }),
   z.strictObject({
@@ -87,6 +101,15 @@ export async function runOrganizerAction(
         reason: input.reason,
       },
       discordRequiredForReview(bindings),
+    );
+  if (input.action === "roles")
+    return setRoles(
+      db,
+      actor,
+      input.userId,
+      input.roles,
+      input.notify,
+      input.previous,
     );
   return setRole(db, actor, input.userId, input.role, input.notify);
 }

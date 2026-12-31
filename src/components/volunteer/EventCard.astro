@@ -7,6 +7,7 @@ import type {
   PublicRosterRow,
   PatrolSeriesRow,
 } from "@/server/db/events";
+import type { LeadRosterRow } from "@/server/db/patrol-leads";
 import { eventSignupBlockReason } from "@/server/db/policy";
 import {
   patrolEnd,
@@ -26,6 +27,8 @@ import RecurringIcon from "@/components/icons/RecurringIcon.astro";
 import { seriesCadence } from "@/data/event-series";
 import EventRoster from "./EventRoster.astro";
 import PublicEventRoster from "./PublicEventRoster.astro";
+import LeadEventRoster from "./LeadEventRoster.astro";
+import PatrolLeadPicker from "./PatrolLeadPicker.astro";
 import AddAttendee from "./AddAttendee.astro";
 
 interface Props {
@@ -38,6 +41,8 @@ interface Props {
   movable?: boolean;
   series?: PatrolSeriesRow;
   publicRoster?: PublicRosterRow[];
+  /** Only for the volunteer leading this patrol, while it is open to them. */
+  leadRoster?: LeadRosterRow[];
   /** An organizer's preview of another viewer: show controls, never submit. */
   preview?: boolean;
 }
@@ -49,6 +54,7 @@ const {
   movable = false,
   series,
   publicRoster = [],
+  leadRoster = [],
   preview = false,
 } = Astro.props;
 const changes = event.changes ?? [];
@@ -56,6 +62,8 @@ const now = Date.now();
 const future = event.startsAt > now;
 const endsAt = patrolEnd(event);
 const ongoing = !future && endsAt > now && !event.cancelledAt;
+// The lead is registered, so their own roster is never empty.
+const leading = !organizer && !preview && leadRoster.length > 0;
 const closesAt = signupDeadline(event, actor?.role === "organizer");
 const signupsShown = closesAt > now;
 const cadence = seriesCadence(event);
@@ -195,10 +203,14 @@ const blocked =
           `${Math.max(0, event.spots - event.confirmed)} of ${event.spots} spots remaining`
         )}
       </p>
-      {organizer &&
+      {((organizer &&
         !preview &&
         !event.cancelledAt &&
-        kitCountsOpen(event.startsAt, now) && <KitCount event={event} />}
+        kitCountsOpen(event.startsAt, now)) ||
+        leading) && <KitCount event={event} />}
+      {organizer && !preview && !event.cancelledAt && (
+        <PatrolLeadPicker event={event} roster={roster} />
+      )}
       {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&
@@ -288,7 +300,8 @@ const blocked =
       ) : null}
     </div>
   </div>
-  {!organizer && endsAt > now && publicRoster.length > 0 && (
+  {leading && <LeadEventRoster event={event} roster={leadRoster} />}
+  {!organizer && !leading && endsAt > now && publicRoster.length > 0 && (
     <PublicEventRoster event={event} roster={publicRoster} />
   )}
   {organizer && roster.length > 0 && (

@@ -4,7 +4,7 @@ import {
   accessRegistrationCancelledTemplate,
   applicationApprovedNoticeEmail,
   applicationRejectedEmail,
-  roleChangedEmail,
+  rolesChangedEmail,
   volunteerAccessEmail,
 } from "../../data/email-templates";
 import { contactEmail } from "../../data/site";
@@ -42,6 +42,12 @@ import type {
   VolunteerSortDirection,
 } from "../../data/volunteer-list";
 import {
+  accountRoleKeys,
+  hasFullAccess,
+  heldRoles,
+  type AccountRoles,
+} from "../../data/account-roles";
+import {
   applicationStatusKeys,
   directoryRoleKeys,
   directoryView,
@@ -61,6 +67,9 @@ export interface VolunteerRow {
   name: string;
   role: "volunteer" | "organizer";
   developerLabel?: number;
+  directorLabel?: number;
+  teamLead?: number;
+  operations?: number;
   active: number;
   applicationApproved: number;
   applicationReadyForReview: number;
@@ -174,7 +183,7 @@ async function listPeople(
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
-         ${applicationStatusSql(requireDiscord)} AS status, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+         ${applicationStatusSql(requireDiscord)} AS status, u.role, u.developer_label AS developerLabel, u.director_label AS directorLabel, u.team_lead AS teamLead, u.operations, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql(requireDiscord)} AS applicationReadyForReview,
         ${applicationCompletedAtSql} AS applicationCompletedAt,
@@ -205,7 +214,7 @@ export function findVolunteer(
   requireOrganizer(actor);
   return db
     .prepare(
-      `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+      `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.director_label AS directorLabel, u.team_lead AS teamLead, u.operations, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
         v.patrol_approved = 1 AND v.approved_by IS NOT v.user_id AND NOT EXISTS (
           SELECT 1 FROM signup s JOIN event e ON e.id = s.event_id
@@ -738,19 +747,21 @@ export async function rejectApplication(
   }
 }
 
-export async function setRole(
+/** Set every role someone holds. `previous` is what the director was shown, so a
+ * stale page cannot undo another director's change. */
+export async function setRoles(
   db: Env["DB"],
   actor: Actor,
   userId: string,
-  label: "volunteer" | "organizer" | "developer",
+  roles: AccountRoles,
   notify = false,
+  previous?: AccountRoles,
 ) {
   requireOrganizer(actor);
-  const developer = Number(label === "developer");
-  const role = label === "developer" ? "organizer" : label;
   const target = await db
     .prepare(
-      `SELECT u.role, u.developer_label AS developerLabel, u.email_verified AS verified, v.active, v.registration_approved AS applicationApproved
+      `SELECT u.role, u.developer_label AS developerLabel, u.director_label AS directorLabel,
+        u.team_lead AS teamLead, u.operations, u.email_verified AS verified, v.active, v.registration_approved AS applicationApproved
       FROM user u
       JOIN profile p ON p.user_id = u.id
       JOIN volunteer_status v ON v.user_id = u.id
@@ -758,16 +769,26 @@ export async function setRole(
     )
     .bind(userId)
     .first<{
-      role: string;
+      role: "volunteer" | "organizer";
       developerLabel: number;
+      directorLabel: number;
+      teamLead: number;
+      operations: number;
       verified: number;
       active: number;
       applicationApproved: number;
     }>();
   if (!target) throw new RequestError(404, "Volunteer applicant not found.");
-  if (target.role === role && target.developerLabel === developer)
+  const held = heldRoles(target);
+  const changed = accountRoleKeys.filter((key) => roles[key] !== held[key]);
+  if (previous && accountRoleKeys.some((key) => previous[key] !== held[key]))
+    throw new RequestError(
+      409,
+      "This account's role changed. Reload the page.",
+    );
+  if (!changed.length)
     return { operation: crypto.randomUUID(), message: "Role is unchanged." };
-  const email = roleChangedEmail(label, target.role === role);
+  const role = hasFullAccess(roles) ? "organizer" : "volunteer";
   if (
     role === "organizer" &&
     target.role !== role &&
@@ -777,6 +798,14 @@ export async function setRole(
       409,
       "New directors and developers need a verified email and an active, approved application first.",
     );
+  if (
+    !target.applicationApproved &&
+    changed.some(
+      (key) => roles[key] && ["teamLead", "operations"].includes(key),
+    )
+  )
+    throw new RequestError(409, "Approve this volunteer's application first.");
+  const email = rolesChangedEmail(held, roles);
   const operation = crypto.randomUUID();
   const now = Date.now();
   try {
@@ -784,9 +813,9 @@ export async function setRole(
       db
         .prepare(
           `UPDATE user
-          SET role = ?, developer_label = ?, updated_at = ?
-          WHERE id = ?
-            AND role = ? AND developer_label = ?
+          SET role = ?, developer_label = ?, director_label = ?, team_lead = ?, operations = ?, updated_at = ?
+          WHERE id = ? AND deleted_at IS NULL
+            AND role = ? AND developer_label = ? AND director_label = ? AND team_lead = ? AND operations = ?
             AND ${writePermission(true)}
             AND (role = ? OR ? = 'volunteer' OR (email_verified = 1 AND EXISTS(
               SELECT 1 FROM volunteer_status WHERE user_id = ? AND active = 1 AND registration_approved = 1
@@ -794,11 +823,17 @@ export async function setRole(
         )
         .bind(
           role,
-          developer,
+          Number(roles.developer),
+          Number(roles.developer && roles.director),
+          Number(roles.teamLead),
+          Number(roles.operations),
           now,
           userId,
           target.role,
           target.developerLabel,
+          target.directorLabel,
+          target.teamLead,
+          target.operations,
           ...permissionValues(actor),
           role,
           role,
@@ -807,10 +842,10 @@ export async function setRole(
       db
         .prepare(
           `INSERT INTO audit_log (id, actor_id, subject_id, action, changed_fields, created_at)
-          SELECT ?, ?, ?, 'role_changed', '["role"]', ?
+          SELECT ?, ?, ?, 'role_changed', ?, ?
           WHERE changes() = 1`,
         )
-        .bind(operation, actor.id, userId, now),
+        .bind(operation, actor.id, userId, JSON.stringify(changed), now),
       db
         .prepare(
           `INSERT INTO event_notification (id, operation_id, user_id, subject, body, action, created_at, delivery_to)
@@ -842,4 +877,32 @@ export async function setRole(
   } catch (error) {
     return databaseWriteError(error);
   }
+}
+
+/** The single choice sent by pages opened before a release, and by changes
+ * already waiting to be undone. Keeps the roles it cannot name. */
+export async function setRole(
+  db: Env["DB"],
+  actor: Actor,
+  userId: string,
+  label: "volunteer" | "organizer" | "developer",
+  notify = false,
+) {
+  requireOrganizer(actor);
+  const current = await db
+    .prepare("SELECT team_lead AS teamLead, operations FROM user WHERE id = ?")
+    .bind(userId)
+    .first<{ teamLead: number; operations: number }>();
+  return setRoles(
+    db,
+    actor,
+    userId,
+    {
+      director: label === "organizer",
+      developer: label === "developer",
+      teamLead: Boolean(current?.teamLead),
+      operations: Boolean(current?.operations),
+    },
+    notify,
+  );
 }

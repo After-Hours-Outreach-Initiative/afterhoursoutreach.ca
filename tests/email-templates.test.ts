@@ -17,7 +17,7 @@ import {
   patrolSeriesStoppedEmail,
   registrationChangedEmail,
   renderEmailText,
-  roleChangedEmail,
+  rolesChangedEmail,
   signInEmailContent,
   volunteerAccessEmail,
   type EmailEvent,
@@ -32,6 +32,12 @@ const event: EmailEvent = {
   meetingPoint: "Sample volunteer's meeting point",
 };
 
+const noRoles = {
+  director: false,
+  developer: false,
+  teamLead: false,
+  operations: false,
+};
 const seriesEvent = { startsAt: event.startsAt };
 
 test("subjects omit the organization name already shown by the sender", () => {
@@ -42,7 +48,7 @@ test("subjects omit the organization name already shown by the sender", () => {
       { active: true, applicationApproved: true, patrolApproved: true },
       ["active"],
     ),
-    roleChangedEmail("organizer"),
+    rolesChangedEmail(noRoles, { ...noRoles, director: true }),
     eventChangedEmail(event),
     eventCancelledEmail(event, ""),
     registrationChangedEmail(event, event, ""),
@@ -299,8 +305,8 @@ test("SQL-composed messages match pure formatting, including escaped HTML", () =
 
 test("role, series and medic notifications include HTML and plain text", () => {
   const messages = [
-    roleChangedEmail("organizer"),
-    roleChangedEmail("volunteer"),
+    rolesChangedEmail(noRoles, { ...noRoles, director: true }),
+    rolesChangedEmail({ ...noRoles, director: true }, noRoles),
     patrolSeriesChangedEmail(),
     patrolSeriesShortenedEmail(),
     medicCertificationEmail("warning", "2026-11-15", origin),
@@ -324,6 +330,29 @@ test("role, series and medic notifications include HTML and plain text", () => {
   assert.match(messages[5].text, /expired on 2026-10-20/);
   for (const content of messages.slice(4))
     assert.ok(content.text.endsWith(`${origin}/volunteer/account`));
+});
+
+test("role emails name every role held and only mention signing in again when access changes", () => {
+  const both = rolesChangedEmail(noRoles, {
+    ...noRoles,
+    director: true,
+    developer: true,
+  });
+  assert.equal(both.subject, "You're now a director and a developer");
+  assert.match(both.text, /sign in again/);
+  const lead = rolesChangedEmail(noRoles, {
+    ...noRoles,
+    teamLead: true,
+    operations: true,
+  });
+  assert.equal(lead.subject, "Your roles changed");
+  assert.match(lead.text, /You are now a team lead and part of operations\./);
+  assert.match(lead.text, /emergency contacts for that patrol/);
+  assert.doesNotMatch(lead.text, /sign in again/);
+  assert.match(
+    rolesChangedEmail({ ...noRoles, teamLead: true }, noRoles).text,
+    /no longer have a role besides volunteering/,
+  );
 });
 
 test("notification HTML escapes names, locations and organizer-provided reasons", () => {

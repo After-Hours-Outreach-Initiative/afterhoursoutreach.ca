@@ -1,6 +1,7 @@
 ---
 import type { EventRow, PublicRosterRow } from "@/server/db/events";
 import RosterPerson from "./RosterPerson.astro";
+import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
 import EventRosterSummary from "./EventRosterSummary.astro";
 interface Props {
   event: EventRow;
@@ -12,18 +13,19 @@ const { event, roster } = Astro.props;
 <details class="public-event-roster event-roster">
   <EventRosterSummary roster={roster} event={event} />
   <ul class="event-roster-list" role="list" aria-label="Registered volunteers">
-    {
-      roster.map((person) => (
-        <li class="event-roster-row">
-          <div class="event-roster-details">
-            <RosterPerson
-              name={person.name}
-              category={person.category}
-              medicMark={Boolean(person.medicMark)}
-            />
-          </div>
-        </li>
-      ))
-    }
+    {roster.map((person) => (
+      <li class="event-roster-row">
+        <div class="event-roster-details">
+          <RosterPerson
+            name={person.name}
+            category={person.category}
+            medicMark={Boolean(person.medicMark)}
+            teamLead={Boolean(person.teamLead)}
+          >
+            {Boolean(person.leading) && <VolunteerRoleBadge role="team-lead" />}
+          </RosterPerson>
+        </div>
+      </li>
+    ))}
   </ul>
 </details>

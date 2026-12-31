@@ -605,6 +605,14 @@ async function describe(
         targets,
         holds,
       };
+    if (organizer.action === "roles")
+      return {
+        summary: `Updating ${name}'s roles`,
+        area: "access",
+        verb: "Update",
+        targets,
+        holds,
+      };
     if (organizer.action === "role")
       return {
         summary: `Making ${name} ${organizer.role === "developer" ? "a developer" : organizer.role === "organizer" ? "a director" : "a volunteer"}`,

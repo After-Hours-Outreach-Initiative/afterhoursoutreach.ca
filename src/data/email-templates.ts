@@ -1,3 +1,9 @@
+import {
+  accountRoleKeys,
+  accountRoles,
+  hasFullAccess,
+  type AccountRoles,
+} from "./account-roles";
 import { formatEventDate, formatEventDay } from "./event-time";
 import { contactEmail } from "./site";
 
@@ -284,20 +290,41 @@ export function applicationApprovedNoticeEmail(values: {
   };
 }
 
-export function roleChangedEmail(
-  role: "volunteer" | "organizer" | "developer",
-  labelOnly = false,
+const roleNames = (roles: AccountRoles) =>
+  new Intl.ListFormat("en-CA").format(
+    accountRoleKeys
+      .filter((key) => roles[key])
+      .map((key) =>
+        key === "operations"
+          ? "part of operations"
+          : `a ${accountRoles[key].toLowerCase()}`,
+      ),
+  );
+
+export function rolesChangedEmail(
+  before: AccountRoles,
+  after: AccountRoles,
 ): EmailContent {
-  const name = role === "developer" ? "a developer" : "a director";
-  if (labelOnly)
+  const names = roleNames(after);
+  const access = hasFullAccess(after);
+  if (access === hasFullAccess(before))
     return emailContent(
-      "Your team label changed",
-      "You are now listed as " + name + ". Your permissions are unchanged.",
+      "Your roles changed",
+      [
+        names
+          ? `You are now ${names}.`
+          : "You no longer have a role besides volunteering.",
+        ...(after.teamLead && !before.teamLead
+          ? [
+              "When a director chooses you to lead a patrol, you can take attendance, record naloxone kits and see emergency contacts for that patrol.",
+            ]
+          : []),
+      ].join(" "),
     );
   return {
-    ...(role !== "volunteer"
+    ...(access
       ? emailContent(
-          "You're now " + name,
+          `You're now ${roleNames({ ...after, teamLead: false, operations: false })}`,
           "You can now review applications, manage volunteers and run events. You were signed out, so sign in again to use your new access.",
         )
       : emailContent(

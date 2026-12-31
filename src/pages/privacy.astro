@@ -175,8 +175,18 @@ const account = await loadAccountNavigation(
         initial) and who is a medic, not contact details, medical or
         emergency-contact answers, or full profiles. Patrol posts in our private
         Discord server’s volunteer channel may show the same names and medic
-        marks. Two-factor authentication is optional for both volunteers and
-        directors; once enabled, it is required at sign-in.
+        marks.
+      </p>
+      <p class="mt-6">
+        A director can choose an approved volunteer to lead a patrol. From 12
+        hours before it starts until a day after it ends, that team lead can
+        record who came and view the emergency contact of anyone registered for
+        that patrol. Each time they view one is recorded. They cannot open full
+        profiles or medical information.
+      </p>
+      <p class="mt-6">
+        Two-factor authentication is optional for both volunteers and directors;
+        once enabled, it is required at sign-in.
       </p>
       <p class="mt-6">
         People administering our hosting, database, and email systems may have
@@ -210,7 +220,7 @@ const account = await loadAccountNavigation(
         which receives the recipient address and message content, including the
         verification code and, for sign-in, a sign-in link. Event, role, and
         access-change emails also use it when a director chooses to send them.
-        Their content can include event details, access status, and an
+        Their content can include event details, access status, and a
         director-entered reason. Production medic-certification reminders
         include the expiry date listed in the profile. Notification content and
         delivery records are also stored in D1. Do not put sensitive answers in

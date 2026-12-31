@@ -1,3 +1,8 @@
+import {
+  accountRoleKeys,
+  heldRoles,
+  type AccountRoles,
+} from "../../data/account-roles";
 import type { ComponentProps } from "astro/types";
 import type VolunteerProfileView from "../../components/volunteer/VolunteerProfileView.astro";
 import {
@@ -201,7 +206,7 @@ export interface ProfileSimulationState {
   approved: boolean;
   patrol: boolean;
   active: boolean;
-  role: "volunteer" | "organizer";
+  roles: AccountRoles;
   rejection: string | null;
 }
 
@@ -262,7 +267,9 @@ export function readProfileState(
     approved: params.get("approved") === "1",
     patrol: params.get("patrol") === "1",
     active: params.get("active") === "1",
-    role: params.get("role") === "organizer" ? "organizer" : "volunteer",
+    roles: Object.fromEntries(
+      accountRoleKeys.map((key) => [key, params.getAll("role").includes(key)]),
+    ) as AccountRoles,
     rejection: (params.get("rejection") ?? "").slice(0, 2000) || null,
   };
 }
@@ -275,7 +282,8 @@ export function profileStateQuery(
   query.set("simulated", "1");
   for (const key of ["approved", "patrol", "active"] as const)
     query.set(key, state[key] ? "1" : "0");
-  query.set("role", state.role);
+  for (const key of accountRoleKeys)
+    if (state.roles[key]) query.append("role", key);
   query.set("rejection", state.rejection ?? "");
   return query;
 }
@@ -287,7 +295,7 @@ export function profileSimulationState(
     approved: Boolean(fixture.person.applicationApproved),
     patrol: Boolean(fixture.person.patrolApproved),
     active: Boolean(fixture.person.active),
-    role: fixture.person.role,
+    roles: heldRoles(fixture.person),
     rejection: fixture.person.applicationRejectionReason,
   };
 }
@@ -297,6 +305,12 @@ export function createProfileFixture(
   state?: ProfileSimulationState,
 ): ProfileFixture {
   const scenario = getProfileScenario(options.scenario);
+  const roles: AccountRoles = state?.roles ?? {
+    director: Boolean(scenario.organizer),
+    developer: false,
+    teamLead: false,
+    operations: false,
+  };
   const answers: ApplicationAnswers = {
     firstName: "Alex",
     middleNames: "Jordan",
@@ -402,7 +416,11 @@ export function createProfileFixture(
     person: {
       id: "ui-fictional-volunteer",
       name: applicationDisplayName(answers),
-      role: state?.role ?? (scenario.organizer ? "organizer" : "volunteer"),
+      role: roles.director || roles.developer ? "organizer" : "volunteer",
+      developerLabel: Number(roles.developer),
+      directorLabel: Number(roles.director),
+      teamLead: Number(roles.teamLead),
+      operations: Number(roles.operations),
       active: Number(state?.active ?? !scenario.inactive),
       applicationApproved: Number(approved),
       applicationReadyForReview: Number(naloxone !== null),

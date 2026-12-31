@@ -128,6 +128,8 @@ export function createEventCardFixture(
         medicMark: Number(
           category === "medic" || (category === "new-volunteer" && index === 0),
         ),
+        teamLead: Number(category === "outreach-volunteer" && index === 0),
+        leading: Number(category === "outreach-volunteer" && index === 0),
       })),
     );
   };
@@ -173,6 +175,7 @@ export function createEventCardFixture(
     edited: 0,
     restorable: 0,
     signedUp: 0,
+    leading: 0,
   };
   const requested = registeredOverride ?? Boolean(scenario.registered);
   const blocked = eventSignupBlockReason(
@@ -191,6 +194,8 @@ export function createEventCardFixture(
       name: "Morgan P.",
       category: scenario.newViewer ? "new-volunteer" : "outreach-volunteer",
       medicMark: 0,
+      teamLead: 0,
+      leading: 0,
     });
     event.signedUp = 1;
     event.confirmed++;
