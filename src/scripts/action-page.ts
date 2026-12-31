@@ -47,6 +47,12 @@ export async function loadActionPage(
       location.assign(signIn.href);
       throw new Error("Sign-in required");
     }
+    // Another tab started or stopped viewing as someone else. Load that view
+    // whole instead of mixing its content into this one.
+    if (page.body.dataset.viewAs !== document.body.dataset.viewAs) {
+      location.reload();
+      throw new Error("The view changed");
+    }
     syncHeaderApplications(page);
     return page;
   } catch {

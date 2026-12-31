@@ -5,15 +5,18 @@ import AccountLayout from "@/components/volunteer/AccountLayout.astro";
 import { documentsFor } from "@/data/documents";
 import { forwardCookies } from "@/server/auth";
 import { accountContext, canViewEvents } from "@/server/db/access";
+import { requestViewer } from "@/server/events/view-as";
 
 export const prerender = false;
 const context = await accountContext(env, Astro.request);
 forwardCookies(context.headers, Astro.response.headers);
 if (!context.actor)
   return Astro.redirect("/volunteer/sign-in?returnTo=%2Fdocuments");
+const viewer = await requestViewer(env.DB, Astro.request, context.actor);
+const subject = viewer?.actor ?? context.actor;
 // Approved volunteers and organizers, as on the events page.
-if (!canViewEvents(context.actor)) return Astro.redirect("/volunteer");
-const sections = documentsFor(context.actor);
+if (!canViewEvents(subject)) return Astro.redirect("/volunteer");
+const sections = documentsFor(subject);
 ---
 
 <AccountLayout

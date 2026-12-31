@@ -1,0 +1,190 @@
+---
+import SearchClearButton from "./SearchClearButton.astro";
+import SearchIcon from "@/components/icons/SearchIcon.astro";
+import RosterPerson from "./RosterPerson.astro";
+import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
+import type { AttendeeCategory } from "@/data/event-roster";
+
+interface Props {
+  people: {
+    id: string;
+    name: string;
+    searchName: string;
+    category: AttendeeCategory;
+    medicMark: boolean;
+  }[];
+}
+const { people } = Astro.props;
+const searchId = `view-as-search-${crypto.randomUUID()}`;
+---
+
+<view-as-search>
+  <label class="volunteer-search-field" for={searchId}>
+    <span class="sr-only">Search volunteers</span>
+    <input
+      id={searchId}
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-controls={`${searchId}-suggestions`}
+      placeholder="Search by name"
+      autocomplete="off"
+      data-view-as-search
+    />
+    <SearchIcon class="volunteer-search-icon" />
+    <SearchClearButton />
+  </label>
+  <ul
+    id={`${searchId}-suggestions`}
+    class="event-roster-list view-as-suggestions"
+    role="listbox"
+    aria-label="Matching volunteers"
+    data-view-as-suggestions
+    hidden
+  >
+    {people.map((person, index) => (
+      <li
+        class="event-roster-row"
+        id={`${searchId}-option-${index}`}
+        role="option"
+        aria-selected="false"
+        data-search={person.searchName.toLocaleLowerCase()}
+        hidden
+      >
+        <button
+          class="event-roster-details"
+          type="submit"
+          name="view"
+          value={`person:${person.id}`}
+          tabindex="-1"
+        >
+          <RosterPerson
+            name={person.name}
+            category={person.category}
+            medicMark={person.medicMark}
+          >
+            {(person.category === "medic" || person.medicMark) && (
+              <VolunteerRoleBadge role="medic" />
+            )}
+          </RosterPerson>
+        </button>
+      </li>
+    ))}
+  </ul>
+  <p class="volunteer-help" data-view-as-empty hidden>
+    No matches.
+  </p>
+</view-as-search>
+
+<script>
+  class ViewAsSearch extends HTMLElement {
+    private selected = -1;
+
+    private get search() {
+      return this.querySelector<HTMLInputElement>("[data-view-as-search]")!;
+    }
+    private get list() {
+      return this.querySelector<HTMLElement>("[data-view-as-suggestions]")!;
+    }
+    private get shown() {
+      return [
+        ...this.list.querySelectorAll<HTMLElement>(
+          "[role=option]:not([hidden])",
+        ),
+      ];
+    }
+
+    connectedCallback() {
+      if (this.dataset.ready) return;
+      this.dataset.ready = "";
+      this.search.addEventListener("input", () => this.filter());
+      this.search.addEventListener("keydown", (event) => {
+        const options = this.shown;
+        if (event.isComposing) return;
+        if (event.key === "Enter") {
+          // Never submit the form without a chosen volunteer.
+          event.preventDefault();
+          options[this.selected]?.querySelector("button")?.click();
+        } else if (this.list.hidden || !options.length) return;
+        else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const step = event.key === "ArrowUp" ? -1 : 1;
+          this.select((this.selected + step + options.length) % options.length);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          this.search.value = "";
+          this.filter();
+        }
+      });
+      // Keep focus in the search while a pointer picks a result.
+      this.list.addEventListener("pointerdown", (event) =>
+        event.preventDefault(),
+      );
+    }
+
+    private filter() {
+      const term = this.search.value.trim().toLocaleLowerCase();
+      let count = 0;
+      for (const option of this.list.querySelectorAll<HTMLElement>(
+        "[role=option]",
+      )) {
+        option.hidden = !term || !option.dataset.search!.includes(term);
+        if (!option.hidden) count++;
+      }
+      this.list.hidden = !count;
+      this.search.setAttribute("aria-expanded", String(count > 0));
+      this.querySelector<HTMLElement>("[data-view-as-empty]")!.hidden =
+        !term || count > 0;
+      this.select(count ? 0 : -1);
+    }
+
+    private select(index: number) {
+      this.selected = index;
+      this.shown.forEach((option, i) =>
+        option.setAttribute("aria-selected", String(i === index)),
+      );
+      const option = this.shown[index];
+      if (option) {
+        this.search.setAttribute("aria-activedescendant", option.id);
+        option.scrollIntoView({ block: "nearest" });
+      } else this.search.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  if (!customElements.get("view-as-search"))
+    customElements.define("view-as-search", ViewAsSearch);
+</script>
+
+<style>
+  view-as-search {
+    display: block;
+  }
+  /* Outrank the portal's general input padding so text clears the icon. */
+  view-as-search .volunteer-search-field input[role="combobox"] {
+    padding-left: 2.75rem;
+  }
+  .view-as-suggestions {
+    margin-top: 0.25rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #3f3f46;
+    border-radius: 0.5rem;
+  }
+  .view-as-suggestions [role="option"][hidden] {
+    display: none;
+  }
+  .view-as-suggestions button {
+    display: block;
+    text-align: left;
+    cursor: pointer;
+  }
+  .view-as-suggestions [role="option"]:hover {
+    background: #27272a;
+  }
+  .view-as-suggestions [aria-selected="true"] {
+    background: #213653;
+    box-shadow: inset 3px 0 var(--color-blue);
+  }
+</style>

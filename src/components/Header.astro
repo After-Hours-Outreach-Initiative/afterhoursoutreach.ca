@@ -22,6 +22,8 @@ interface Props {
   name?: string;
   greetingName?: string;
   email?: string;
+  /** Who an organizer is viewing the website as. */
+  viewAs?: string;
 }
 const {
   signedIn,
@@ -31,6 +33,7 @@ const {
   name,
   greetingName = accountGreeting(undefined, name),
   email,
+  viewAs,
 } = Astro.props;
 const { pathname } = Astro.url;
 const current = pathname.replace(/\/$/, "");
@@ -42,6 +45,9 @@ const applicationCount = signedIn && organizer ? readyApplicationCount : 0;
 const accountPage = current === "/volunteer/account" || current === "/apply";
 const auditLog = signedIn && organizer;
 const auditLogPage = current === "/audit-log";
+// Stays in the menu while viewing as someone else, to change or stop it.
+const viewAsLink = signedIn && (organizer || Boolean(viewAs));
+const viewAsPage = current === "/view-as";
 ---
 
 <header class="site-header relative top-0 z-50 bg-black text-white lg:sticky">
@@ -152,6 +158,8 @@ const auditLogPage = current === "/audit-log";
           {accountPage}
           {auditLog}
           {auditLogPage}
+          {viewAsLink}
+          {viewAsPage}
         />
       </details>
     </nav>
@@ -213,6 +221,8 @@ const auditLogPage = current === "/audit-log";
             {accountPage}
             {auditLog}
             {auditLogPage}
+            {viewAsLink}
+            {viewAsPage}
             showIcon
             showArrows
           />

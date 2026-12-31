@@ -1,0 +1,66 @@
+---
+// Shown on every page while an organizer views the website as someone else.
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+// Return to the organizer page that sent them to View as.
+const from =
+  Astro.url.pathname.replace(/\/$/, "") === "/view-as"
+    ? (Astro.url.searchParams.get("from") ?? "/events")
+    : undefined;
+---
+
+<aside class="view-as-banner" aria-label="View as" data-view-as-banner>
+  <form
+    data-view-as-form
+    data-destination={from}
+    action="/api/v1/account/view-as"
+    method="post"
+  >
+    <p>
+      Viewing as <strong>{label}</strong>
+    </p>
+    <button type="submit">Stop viewing</button>
+    <p data-form-message role="status" hidden></p>
+  </form>
+</aside>
+
+<script>
+  import "@/scripts/view-as";
+</script>
+
+<style>
+  .view-as-banner {
+    border-bottom: 1px solid #4f46e5;
+    background: var(--color-blue-deep);
+    color: #e0e7ff;
+  }
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem 1rem;
+    max-width: var(--container-site);
+    margin: auto;
+    padding: 0.5rem 1.5rem;
+  }
+  button {
+    min-height: 2.25rem;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+    cursor: pointer;
+  }
+  button:hover {
+    color: white;
+  }
+  button:focus-visible {
+    outline: 3px solid #a5b4fc;
+    outline-offset: 2px;
+  }
+  [data-form-message]:not([hidden]) {
+    flex-basis: 100%;
+    text-align: center;
+  }
+</style>

@@ -19,6 +19,7 @@ import { accountGreeting } from "@/data/account-navigation";
 import { contactEmail } from "@/data/site";
 import { forwardCookies } from "@/server/auth";
 import { accountContext } from "@/server/db/access";
+import { requestViewer } from "@/server/events/view-as";
 import { loadProfile, loadSubmittedApplication } from "@/server/db/profiles";
 import { createDatabase } from "@/server/db";
 import { accountDeletionFreshAge } from "@/server/db/account-deletion";
@@ -74,7 +75,10 @@ try {
     Date.now() - current.session.createdAt.getTime() >=
     accountDeletionFreshAge * 1000;
   twoFactorEnabled = Boolean(current.user.twoFactorEnabled);
-  organizer = current.user.role === "organizer";
+  // The account stays their own; only organizer settings follow the view.
+  organizer =
+    current.user.role === "organizer" &&
+    !(await requestViewer(env.DB, Astro.request, context.actor));
   const status = await createDatabase(env.DB).query.volunteerStatus.findFirst({
     where: eq(volunteerStatus.user_id, current.user.id),
   });
