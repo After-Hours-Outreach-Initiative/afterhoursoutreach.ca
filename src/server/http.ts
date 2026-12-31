@@ -3,6 +3,8 @@ export class RequestError extends Error {
     public status: number,
     message: string,
     public details?: Record<string, unknown>,
+    /** Why, for callers in code such as the Discord bot. Never sent to browsers. */
+    public code?: string,
   ) {
     super(message);
   }

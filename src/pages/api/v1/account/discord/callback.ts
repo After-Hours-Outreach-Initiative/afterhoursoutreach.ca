@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { env, waitUntil } from "cloudflare:workers";
 import { forwardCookies } from "@/server/auth";
 import { accountContext } from "@/server/db/access";
+import { loadApplicationProgress } from "@/server/db/application-progress";
 import { RequestError } from "@/server/http";
 import {
   consumeDiscordState,
@@ -15,8 +16,15 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
   const destination = new URL("/volunteer/account", url.origin);
   try {
     const { actor, headers, bindings } = await accountContext(env, request);
+    // Applicants connect as a step of their application, so return them to it.
+    if (
+      actor &&
+      actor.role !== "organizer" &&
+      !(await loadApplicationProgress(env.DB, actor.id)).applicationApproved
+    )
+      destination.pathname = "/volunteer";
     const origin = new URL(bindings.AUTH_BASE_URL).origin;
-    const verifier = await consumeDiscordState(
+    const { verifier, switching } = await consumeDiscordState(
       env,
       actor,
       origin,
@@ -39,7 +47,9 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
         400,
         "Discord authorization expired. Start again.",
       );
-    await finishDiscordLink(env, actor!, origin, code, verifier);
+    await finishDiscordLink(env, actor!, origin, code, verifier, {
+      switching,
+    });
     waitUntil(runDiscordJob(env));
     destination.searchParams.set("discord", "connected");
     const response = Response.redirect(destination, 303);

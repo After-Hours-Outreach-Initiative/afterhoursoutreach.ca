@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AuthBindings } from "./auth";
+import { discordRequiredForReview } from "./discord/config";
 import type { Actor } from "./db/access";
 import {
   setVolunteerStatus,
@@ -68,6 +69,7 @@ export async function runOrganizerAction(
       },
       // Branch previews never email the organization inbox.
       submissionNotificationMode(bindings) !== "preview",
+      discordRequiredForReview(bindings),
     );
   if (input.action === "og-volunteer")
     return setOgVolunteer(db, actor, {
@@ -76,11 +78,16 @@ export async function runOrganizerAction(
       og: input.og,
     });
   if (input.action === "reject-application")
-    return rejectApplication(db, actor, {
-      userId: input.userId,
-      version: input.version,
-      reason: input.reason,
-    });
+    return rejectApplication(
+      db,
+      actor,
+      {
+        userId: input.userId,
+        version: input.version,
+        reason: input.reason,
+      },
+      discordRequiredForReview(bindings),
+    );
   return setRole(db, actor, input.userId, input.role, input.notify);
 }
 

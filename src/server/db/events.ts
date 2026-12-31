@@ -24,7 +24,7 @@ import {
 import { RequestError } from "../http";
 import {
   approvedMedicSql,
-  applicationReadyForReviewSql,
+  applicationStepsCompleteSql,
   attendeeCategorySql,
   medicMarkSql,
   nowMsSql,
@@ -212,7 +212,8 @@ export interface PublicRoster {
   // Opaque membership digest catches swaps even when abbreviated names match.
   version: string;
 }
-const eventColumns = `
+/** Backend-owned columns for an EventRow; expects the event alias `e`. */
+export const eventColumns = `
   e.id, e.starts_at AS startsAt,
   e.series_id AS seriesId, e.occurrence_date AS occurrenceDate,
   ${recurringSignupWindowSql()} AS inSignupWindow,
@@ -224,7 +225,7 @@ const eventColumns = `
   e.cancelled_at AS cancelledAt, e.updated_at AS updatedAt`;
 const confirmedSignupsSql = `(SELECT count(*) FROM signup
   WHERE event_id = e.id AND status = 'confirmed')`;
-const rosterNameSql = `CASE WHEN s.user_id IS NULL THEN ${personDisplayNameSql({ legacyName: "s.manual_name" })}
+export const rosterNameSql = `CASE WHEN s.user_id IS NULL THEN ${personDisplayNameSql({ legacyName: "s.manual_name" })}
   ELSE coalesce(nullif(${profileDisplayNameSql}, ''), 'Outreach Volunteer') END`;
 
 export const manualSignupSchema = z.strictObject({
@@ -262,7 +263,7 @@ export interface SignupCandidate {
 // Existing bookings exclude only the same event, never another event.
 const signupCandidateSql = `u.deleted_at IS NULL AND u.email_verified = 1
   AND v.active = 1 AND (v.registration_approved = 1 OR u.role = 'organizer')
-  AND (u.role = 'organizer' OR v.patrol_approved = 1 OR ${applicationReadyForReviewSql})
+  AND (u.role = 'organizer' OR v.patrol_approved = 1 OR ${applicationStepsCompleteSql})
   AND NOT EXISTS(SELECT 1 FROM signup booked
     WHERE booked.event_id = e.id AND booked.user_id = u.id AND booked.status = 'confirmed')`;
 

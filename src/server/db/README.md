@@ -44,12 +44,15 @@ Volunteer application terminology does not rename deployed storage:
   not rewritten. Event registration records describe event spots, not applications.
 
 An application is complete after form submission, Naloxone 101 confirmation,
-and application approval. Discord linking is temporarily disabled; its recorded
-requirements and milestones are retained. `discord_requirement` is
+and application approval; access never depends on Discord. Connecting Discord is a
+step before review only while linking is required (`discordRequiredForReview`).
+`discord_requirement` is
 inserted atomically only for profiles submitted after migration 0020; existing
 profiles are not backfilled and retain access without linking. `discord_link`
 is both the unique identity mapping and a durable, versioned role-sync outbox.
-Eligibility triggers enqueue changes in the same transaction as website writes.
+Eligibility and display-name triggers enqueue changes in the same transaction as
+website writes. `discord_role_removal` holds a replaced Discord account until its
+roles are removed.
 See the [Discord operations guide](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/docs/src/content/docs/implementation/discord.md).
 A patrol signup is neither an application-completion milestone nor a
 substitute for application approval. A new volunteer becomes an Outreach Volunteer

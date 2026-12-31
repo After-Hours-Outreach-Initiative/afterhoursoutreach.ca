@@ -106,25 +106,36 @@ export async function listApplications(
     roleOrder = directoryRoleKeys("applications"),
     statusOrder = applicationStatusKeys,
   }: DirectoryRoleOptions = {},
+  requireDiscord = false,
 ) {
-  return listPeople(db, actor, true, {
-    search,
-    approval:
-      approval === "all"
-        ? []
-        : typeof approval === "string"
-          ? [approval]
-          : [...approval],
-    roles,
-    roleOrder,
-    statusOrder,
-    sort,
-    direction,
-  });
+  return listPeople(
+    db,
+    actor,
+    true,
+    {
+      search,
+      approval:
+        approval === "all"
+          ? []
+          : typeof approval === "string"
+            ? [approval]
+            : [...approval],
+      roles,
+      roleOrder,
+      statusOrder,
+      sort,
+      direction,
+    },
+    requireDiscord,
+  );
 }
 
 /** Count the full review queue without loading directory rows or private answers. */
-export async function countReadyApplications(db: Env["DB"], actor: Actor) {
+export async function countReadyApplications(
+  db: Env["DB"],
+  actor: Actor,
+  requireDiscord = false,
+) {
   requireOrganizer(actor);
   return (
     (await db
@@ -132,7 +143,7 @@ export async function countReadyApplications(db: Env["DB"], actor: Actor) {
         `SELECT count(*) AS count
          FROM user u JOIN profile p ON p.user_id = u.id
          JOIN volunteer_status v ON v.user_id = u.id
-         WHERE u.deleted_at IS NULL AND (${applicationStatusSql}) = 'awaiting'`,
+         WHERE u.deleted_at IS NULL AND (${applicationStatusSql(requireDiscord)}) = 'awaiting'`,
       )
       .first<number>("count")) ?? 0
   );
@@ -143,6 +154,7 @@ async function listPeople(
   actor: Actor,
   applications: boolean,
   state: DirectoryListState,
+  requireDiscord = false,
 ) {
   requireOrganizer(actor);
   // A profile is created only on submission; private drafts never enter either
@@ -154,15 +166,17 @@ async function listPeople(
     : medicMarkSql("u.id");
   // Completion dates the last applicant prerequisite, not account creation,
   // organizer approval, or patrol signup. SQLite max keeps missing steps null.
-  const applicationCompletedAtSql =
-    "max(p.registered_at, p.naloxone_completed_at)";
+  const applicationCompletedAtSql = requireDiscord
+    ? `CASE WHEN ${applicationReadyForReviewSql(true)} THEN max(p.registered_at, p.naloxone_completed_at,
+        coalesce((SELECT completed_at FROM discord_link WHERE user_id = p.user_id), 0)) END`
+    : "max(p.registered_at, p.naloxone_completed_at)";
   const { results: allRows } = await db
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
-         ${applicationStatusSql} AS status, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
+         ${applicationStatusSql(requireDiscord)} AS status, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
-        ${applicationReadyForReviewSql} AS applicationReadyForReview,
+        ${applicationReadyForReviewSql(requireDiscord)} AS applicationReadyForReview,
         ${applicationCompletedAtSql} AS applicationCompletedAt,
         ${attendeeCategorySql("u.id")} AS category,
         ${directoryMedicMarkSql} AS medicMark
@@ -182,7 +196,12 @@ async function listPeople(
   };
 }
 
-export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
+export function findVolunteer(
+  db: Env["DB"],
+  actor: Actor,
+  userId: string,
+  requireDiscord = false,
+) {
   requireOrganizer(actor);
   return db
     .prepare(
@@ -192,7 +211,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
           SELECT 1 FROM signup s JOIN event e ON e.id = s.event_id
           WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at <= ${nowMsSql}
         ) AS ogUnmarkable,
-        ${applicationReadyForReviewSql} AS applicationReadyForReview
+        ${applicationReadyForReviewSql(requireDiscord)} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
       JOIN volunteer_status v ON v.user_id=u.id WHERE u.id=? AND u.deleted_at IS NULL`,
     )
@@ -380,6 +399,9 @@ export async function setVolunteerStatus(
   input: unknown,
   /** Also tell the organization inbox when an application is approved. */
   staffNotice = false,
+  /** New applicants must have connected Discord. Never applies to people who
+   * are already approved. */
+  requireDiscord = false,
 ) {
   requireOrganizer(actor);
   const parsed = statusSchema.safeParse(input);
@@ -429,20 +451,19 @@ export async function setVolunteerStatus(
   if (applicationApproved && !old.applicationApproved) {
     const blocked = await db
       .prepare(
-        // Keep the Naloxone prerequisite and legacy exemptions while Discord is paused.
+        // Profiles without a requirement predate both steps and stay exempt.
         `SELECT 1 FROM discord_requirement r
       LEFT JOIN profile p ON p.user_id=r.user_id
-      /* LEFT JOIN discord_link d ON d.user_id=r.user_id */
-      WHERE r.user_id=? AND (p.naloxone_completed_at IS NULL
-        /* OR d.completed_at IS NULL OR d.member_verified_at IS NULL */)`,
+      WHERE r.user_id=? AND NOT coalesce(${applicationReadyForReviewSql(requireDiscord)}, 0)`,
       )
       .bind(userId)
       .first();
     if (blocked)
       throw new RequestError(
         409,
-        // "The applicant must complete Naloxone 101 and connect Discord with verified server membership before approval.",
-        "The applicant must complete Naloxone 101 before approval.",
+        requireDiscord
+          ? "The applicant must complete Naloxone 101 and connect Discord before approval."
+          : "The applicant must complete Naloxone 101 before approval.",
       );
   }
   const fields = (
@@ -513,9 +534,8 @@ export async function setVolunteerStatus(
           WHERE user_id = ?
             AND updated_at = ?
             AND (registration_approved=1 OR ?=0 OR NOT EXISTS(SELECT 1 FROM discord_requirement WHERE user_id=volunteer_status.user_id)
-              OR EXISTS(SELECT 1 FROM profile p /* JOIN discord_link d ON d.user_id=p.user_id */
-                WHERE p.user_id=volunteer_status.user_id AND p.naloxone_completed_at IS NOT NULL
-                  /* AND d.completed_at IS NOT NULL AND d.member_verified_at IS NOT NULL */))
+              OR EXISTS(SELECT 1 FROM profile p
+                WHERE p.user_id=volunteer_status.user_id AND ${applicationReadyForReviewSql(requireDiscord)}))
             AND ${writePermission(true)}`,
         )
         .bind(
@@ -660,6 +680,7 @@ export async function rejectApplication(
   db: Env["DB"],
   actor: Actor,
   input: unknown,
+  requireDiscord = false,
 ) {
   requireOrganizer(actor);
   const parsed = rejectionSchema.safeParse(input);
@@ -681,7 +702,7 @@ export async function rejectApplication(
           AND application_rejection_reason IS NULL
           AND EXISTS (SELECT 1 FROM profile p JOIN user u ON u.id=p.user_id
             WHERE p.user_id=volunteer_status.user_id AND u.deleted_at IS NULL AND u.email_verified=1
-              AND ${applicationReadyForReviewSql})
+              AND ${applicationReadyForReviewSql(requireDiscord)})
           AND ${writePermission(true)}`,
         )
         .bind(reason, now, userId, version, ...permissionValues(actor)),

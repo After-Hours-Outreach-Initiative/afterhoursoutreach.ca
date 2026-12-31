@@ -8,7 +8,12 @@ export interface ApplicationProgress {
   discordCompletedAt?: number | null;
 }
 
-/** Only the applicant's steps are prerequisites for organizer review. */
+const stepsComplete = (
+  progress: Pick<ApplicationProgress, "submittedAt" | "naloxoneCompletedAt">,
+) => progress.submittedAt !== null && progress.naloxoneCompletedAt !== null;
+
+/** Only the applicant's steps are prerequisites for organizer review. Discord
+ * is one of them while new applicants must connect it. */
 export function isApplicationReadyForReview(
   progress: Pick<
     ApplicationProgress,
@@ -17,20 +22,26 @@ export function isApplicationReadyForReview(
     | "discordRequired"
     | "discordCompletedAt"
   >,
+  requireDiscord: boolean,
 ): boolean {
   return (
-    progress.submittedAt !== null && progress.naloxoneCompletedAt !== null
-    // Discord connection is temporarily disabled; retain recorded milestones.
-    // && (!progress.discordRequired || progress.discordCompletedAt != null)
+    stepsComplete(progress) &&
+    (!requireDiscord ||
+      !progress.discordRequired ||
+      progress.discordCompletedAt != null)
   );
 }
 
-/** Application completion is separate from patrol booking and attendance. */
+/** Application completion is separate from patrol booking and attendance. It
+ * controls access, so it never depends on Discord: someone approved without a
+ * connection keeps their access. */
 export function isApplicationComplete(
-  progress: Parameters<typeof isApplicationReadyForReview>[0] &
-    Pick<ApplicationProgress, "applicationApproved">,
+  progress: Pick<
+    ApplicationProgress,
+    "submittedAt" | "naloxoneCompletedAt" | "applicationApproved"
+  >,
 ): boolean {
-  return isApplicationReadyForReview(progress) && progress.applicationApproved;
+  return stepsComplete(progress) && progress.applicationApproved;
 }
 
 export async function loadApplicationProgress(

@@ -7,7 +7,11 @@ import { emailHtmlSql, emailTextSql } from "./email-text";
 import type { NaloxoneCompletionOptions } from "./naloxone";
 import { emailPolicy } from "./policy";
 import { emailBudgetKeys, emailBudgetSql } from "./rate-limits";
-import { personDisplayNameSql } from "./sql";
+import { applicationReadyForReviewSql, personDisplayNameSql } from "./sql";
+import {
+  discordRequiredForReview,
+  type DiscordBindings,
+} from "../discord/config";
 import { buildMode, developmentBuild } from "../build-env";
 
 // Rejected sends retry for less than a day after the first attempt. A send that
@@ -24,11 +28,14 @@ export function submissionNotificationMode(
   return bindings.APP_ENV === "production" ? "production" : "preview";
 }
 
-/** Called only inside the winning Naloxone confirmation D1 transaction.
- * Discord is temporarily disabled: form submission + Naloxone enter review.
+type ReviewBindings = DiscordBindings;
+
+/** Called only inside the winning transaction that finishes the last applicant
+ * step: Naloxone 101, or connecting Discord while that is required. Queues
+ * nothing if the application is not ready for review yet.
  */
 export function submissionNotificationStatements(
-  bindings: AuthBindings,
+  bindings: ReviewBindings,
 ): NonNullable<NaloxoneCompletionOptions["reviewStatements"]> {
   const mode = submissionNotificationMode(bindings);
   const values = {
@@ -50,11 +57,11 @@ export function submissionNotificationStatements(
           'subject',${emailTextSql(applicationSubmittedTemplate.subject, values)},
           'text',${emailTextSql(applicationSubmittedTemplate.text, values)},
           'html',${emailHtmlSql(applicationSubmittedTemplate.html, values)}
-        ) END,?,p.naloxone_completed_at,p.naloxone_completed_at
+        ) END,?,?,?
       FROM profile p CROSS JOIN user u
         JOIN volunteer_status organizer_status ON organizer_status.user_id=u.id
       WHERE p.user_id=? AND p.submitted_application IS NOT NULL
-        AND p.naloxone_completed_at IS NOT NULL AND ${writeGuard}
+        AND ${applicationReadyForReviewSql(discordRequiredForReview(bindings))} AND ${writeGuard}
         AND u.role='organizer' AND u.email_verified=1 AND u.deleted_at IS NULL
         AND u.application_review_emails=1 AND organizer_status.active=1
         AND EXISTS (SELECT 1 FROM volunteer_status v WHERE v.user_id=p.user_id
@@ -68,9 +75,37 @@ export function submissionNotificationStatements(
       `https://afterhoursoutreach.ca/applications/${encodeURIComponent(userId)}`,
       `https://afterhoursoutreach.ca/applications/${encodeURIComponent(userId)}`,
       mode === "preview" ? "suppressed" : "pending",
+      Date.now(),
+      Date.now(),
       userId,
       operationId,
     ),
+  ];
+}
+
+/** Record a first verified Discord connection, and tell organizers if it made
+ * the application ready for review. Must directly follow the winning update in
+ * the same batch. An applicant organizers already heard about, such as one who
+ * was ready before Discord became a step, is never announced twice. */
+export function discordReviewStatements(
+  bindings: ReviewBindings,
+  userId: string,
+  now: number,
+): D1PreparedStatement[] {
+  const operationId = crypto.randomUUID();
+  return [
+    bindings.DB.prepare(
+      `INSERT INTO audit_log (id,actor_id,subject_id,action,changed_fields,created_at)
+      SELECT ?,?,?,'profile_updated','["discordConnected"]',? WHERE changes()=1`,
+    ).bind(operationId, userId, userId, now),
+    ...(discordRequiredForReview(bindings)
+      ? submissionNotificationStatements(bindings)({
+          userId,
+          operationId,
+          writeGuard: `EXISTS (SELECT 1 FROM audit_log WHERE id=?)
+            AND NOT EXISTS (SELECT 1 FROM application_submission_notification told WHERE told.user_id=p.user_id)`,
+        })
+      : []),
   ];
 }
 
@@ -94,7 +129,8 @@ const reviewIntentGuard = `EXISTS (SELECT 1 FROM audit_log a
   JOIN profile p ON p.user_id=a.subject_id
   WHERE a.id=application_submission_notification.operation_id
     AND a.subject_id=application_submission_notification.user_id
-    AND a.action='profile_updated' AND a.changed_fields='["naloxoneCompletedAt"]'
+    AND a.action='profile_updated'
+    AND a.changed_fields IN ('["naloxoneCompletedAt"]','["discordConnected"]')
     AND p.naloxone_completed_at IS NOT NULL)`;
 
 export async function pendingSubmissionNotifications(

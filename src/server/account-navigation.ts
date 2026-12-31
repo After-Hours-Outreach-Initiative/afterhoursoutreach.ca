@@ -2,6 +2,7 @@ import type { AccountNavigation } from "../data/account-navigation";
 import { forwardCookies, type AuthBindings } from "./auth";
 import { accountContext, canViewEvents } from "./db/access";
 import { countReadyApplications } from "./db/volunteers";
+import { discordRequiredForReview } from "./discord/config";
 
 /** Resolve the header before rendering; personalized HTML must never enter HTTP caches. */
 export async function loadAccountNavigation(
@@ -37,7 +38,11 @@ export async function loadAccountNavigation(
           eventAccess,
           readyApplicationCount:
             actor.role === "organizer" && eventAccess
-              ? await countReadyApplications(bindings.DB, actor)
+              ? await countReadyApplications(
+                  bindings.DB,
+                  actor,
+                  discordRequiredForReview(bindings),
+                )
               : 0,
         }
       : signedOut;

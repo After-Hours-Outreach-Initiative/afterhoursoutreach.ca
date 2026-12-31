@@ -4,7 +4,7 @@ import { RequestError } from "../http";
 import { challenge, digest, encryptToken, nonce } from "./crypto";
 import {
   discordCallbackPath,
-  requireDiscord,
+  requireDiscordLinking,
   snowflake,
   type DiscordBindings,
 } from "./config";
@@ -13,6 +13,8 @@ export const discordCookie = "aho_discord_link";
 const startSchema = z.strictObject({
   userId: z.string(),
   consent: z.literal(true),
+  // Replace the linked Discord account with whichever one approves next.
+  switching: z.boolean().default(false),
 });
 
 function requireAccount(actor: Actor | null): asserts actor is Actor {
@@ -26,8 +28,8 @@ export async function startDiscordLink(
   origin: string,
   input: unknown,
 ) {
-  requireDiscord(env);
   requireAccount(actor);
+  requireDiscordLinking(env, actor.role === "organizer");
   const parsed = startSchema.safeParse(input);
   if (!parsed.success)
     throw new RequestError(400, "Agree to link Discord and join our server.");
@@ -41,13 +43,13 @@ export async function startDiscordLink(
     verifier = nonce();
   const result = await env.DB.prepare(
     `INSERT INTO discord_oauth
-    (state_hash,user_id,session_id,browser_hash,verifier,origin,expires_at)
-    SELECT ?,?,?,?,?,?,? WHERE ${writePermission()} AND EXISTS
+    (state_hash,user_id,session_id,browser_hash,verifier,origin,expires_at,switching)
+    SELECT ?,?,?,?,?,?,?,? WHERE ${writePermission()} AND EXISTS
       (SELECT 1 FROM profile p WHERE user_id=? AND (naloxone_completed_at IS NOT NULL
         OR NOT EXISTS(SELECT 1 FROM discord_requirement WHERE user_id=p.user_id)))
     ON CONFLICT(user_id) DO UPDATE SET state_hash=excluded.state_hash,
       session_id=excluded.session_id,browser_hash=excluded.browser_hash,verifier=excluded.verifier,
-      origin=excluded.origin,expires_at=excluded.expires_at`,
+      origin=excluded.origin,expires_at=excluded.expires_at,switching=excluded.switching`,
   )
     .bind(
       await digest(state),
@@ -57,6 +59,7 @@ export async function startDiscordLink(
       verifier,
       origin,
       Date.now() + 600_000,
+      Number(parsed.data.switching),
       ...permissionValues(actor),
       actor.id,
     )
@@ -87,8 +90,8 @@ export async function consumeDiscordState(
   state: string,
   browser: string,
 ) {
-  requireDiscord(env);
   requireAccount(actor);
+  requireDiscordLinking(env, actor.role === "organizer");
   if (
     !/^[A-Za-z0-9_-]{43}$/.test(state) ||
     !/^[A-Za-z0-9_-]{43}$/.test(browser)
@@ -100,7 +103,7 @@ export async function consumeDiscordState(
   const row = await env.DB.prepare(
     `DELETE FROM discord_oauth WHERE state_hash=? AND browser_hash=?
     AND user_id=? AND session_id=? AND origin=? AND expires_at>?
-    AND ${writePermission()} RETURNING verifier`,
+    AND ${writePermission()} RETURNING verifier,switching`,
   )
     .bind(
       await digest(state),
@@ -111,13 +114,13 @@ export async function consumeDiscordState(
       Date.now(),
       ...permissionValues(actor),
     )
-    .first<{ verifier: string }>();
+    .first<{ verifier: string; switching: number }>();
   if (!row)
     throw new RequestError(
       403,
       "Discord authorization expired or your account changed. Start again.",
     );
-  return row.verifier;
+  return { verifier: row.verifier, switching: Boolean(row.switching) };
 }
 
 const tokenSchema = z.object({
@@ -139,9 +142,12 @@ export async function finishDiscordLink(
   origin: string,
   code: string,
   verifier: string,
-  send: typeof fetch = fetch,
+  {
+    switching = false,
+    send = fetch,
+  }: { switching?: boolean; send?: typeof fetch } = {},
 ) {
-  requireDiscord(env);
+  requireDiscordLinking(env, actor.role === "organizer");
   const tokenResponse = await send("https://discord.com/api/oauth2/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -193,6 +199,11 @@ export async function finishDiscordLink(
     `${actor.id}:${identity.id}:${env.DISCORD_GUILD_ID}`,
   );
   try {
+    if (
+      switching &&
+      (await replaceDiscordAccount(env, actor, identity, encrypted, token))
+    )
+      return;
     const result = await env.DB.prepare(
       `INSERT INTO discord_link
       (user_id,discord_id,username,guild_id,consented_at,join_token,token_expires_at,next_attempt_at)
@@ -220,7 +231,7 @@ export async function finishDiscordLink(
     if (!result.meta.changes)
       throw new RequestError(
         409,
-        "This account is already linked to a different Discord identity, or your session changed. Contact an organizer for help.",
+        "Your account is linked to a different Discord account, or your sign-in changed. To change it, choose “Use a different Discord account” in your account settings.",
       );
   } catch (error) {
     if (error instanceof RequestError) throw error;
@@ -232,4 +243,81 @@ export async function finishDiscordLink(
     throw error;
   }
   // Refresh tokens are intentionally never stored. Bot access handles role sync.
+}
+
+/** Point an existing link at another Discord account the person just approved.
+ * The old account's roles are queued for removal in the same transaction, and
+ * the database refuses the change without that record. Returns false when there
+ * is nothing to replace, so the normal linking rules apply. */
+async function replaceDiscordAccount(
+  env: DiscordBindings,
+  actor: Actor,
+  identity: { id: string; username: string },
+  encrypted: string,
+  token: { expires_in: number },
+) {
+  const link = await env.DB.prepare(
+    "SELECT discord_id FROM discord_link WHERE user_id=? AND guild_id=?",
+  )
+    .bind(actor.id, env.DISCORD_GUILD_ID)
+    .first<{ discord_id: string }>();
+  if (!link || link.discord_id === identity.id) return false;
+  const now = Date.now();
+  const results = await env.DB.batch([
+    ...switchDiscordStatements(env.DB, actor, link.discord_id, now),
+    env.DB.prepare(
+      `UPDATE discord_link SET discord_id=?,username=?,consented_at=?,join_token=?,token_expires_at=?,
+        completed_at=NULL,member_verified_at=NULL,member_ready=0,observed_roles=NULL,checked_at=NULL,
+        nickname=NULL,nickname_error=NULL,last_error=NULL,attempts=0,next_attempt_at=0,version=version+1
+      WHERE user_id=? AND discord_id=? AND ${writePermission()}`,
+    ).bind(
+      identity.id,
+      identity.username,
+      now,
+      encrypted,
+      now + token.expires_in * 1000,
+      actor.id,
+      link.discord_id,
+      ...permissionValues(actor),
+    ),
+  ]);
+  if (!results.at(-1)!.meta.changes)
+    throw new RequestError(
+      409,
+      "Your Discord connection or sign-in changed. Reload and try again.",
+    );
+  return true;
+}
+
+/** Record a switch and queue removal of the old account's roles. These must run
+ * in the same batch as, and before, the update that replaces the account. */
+export function switchDiscordStatements(
+  db: Env["DB"],
+  actor: Actor,
+  oldDiscordId: string,
+  now: number,
+) {
+  const linked = `EXISTS (SELECT 1 FROM discord_link WHERE user_id=? AND discord_id=?) AND ${writePermission()}`;
+  return [
+    db
+      .prepare(
+        `INSERT INTO discord_role_removal (discord_id,guild_id,created_at,next_attempt_at)
+        SELECT discord_id,guild_id,?,? FROM discord_link WHERE user_id=? AND discord_id=? AND ${writePermission()}`,
+      )
+      .bind(now, now, actor.id, oldDiscordId, ...permissionValues(actor)),
+    db
+      .prepare(
+        `INSERT INTO audit_log (id,actor_id,subject_id,action,changed_fields,created_at)
+        SELECT ?,?,?,'profile_updated','["discordAccount"]',? WHERE ${linked}`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        actor.id,
+        actor.id,
+        now,
+        actor.id,
+        oldDiscordId,
+        ...permissionValues(actor),
+      ),
+  ];
 }

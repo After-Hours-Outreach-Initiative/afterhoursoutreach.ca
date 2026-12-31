@@ -1,3 +1,4 @@
+import type { DiscordBindings } from "../discord/config";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import {
   APIError,
@@ -47,7 +48,8 @@ if ("env" in import.meta) {
 export type AuthBindings = Pick<
   Env,
   "DB" | "APP_ENV" | "AUTH_BASE_URL" | "BETTER_AUTH_SECRET" | "EMAIL"
->;
+> &
+  DiscordBindings;
 
 /** Never trust forwarded hosts or mutate the shared runtime bindings. */
 export function authBindingsForRequest(

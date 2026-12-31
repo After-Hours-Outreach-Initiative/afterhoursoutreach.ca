@@ -5,15 +5,25 @@
 export const nowMsSql =
   "CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)";
 
-// Match isApplicationReadyForReview; Discord linking is temporarily disabled.
-export const applicationReadyForReviewSql =
+// The applicant's own steps on the website. Together with approval, these give
+// access. Discord is never part of that; see applicationReadyForReviewSql.
+export const applicationStepsCompleteSql =
   "(p.registered_at IS NOT NULL AND p.naloxone_completed_at IS NOT NULL)";
 
+// Match isApplicationReadyForReview. Profiles without a requirement predate
+// Discord linking and stay exempt.
+export const applicationReadyForReviewSql = (requireDiscord: boolean) =>
+  requireDiscord
+    ? `(${applicationStepsCompleteSql}
+      AND (NOT EXISTS (SELECT 1 FROM discord_requirement dr WHERE dr.user_id = p.user_id)
+        OR EXISTS (SELECT 1 FROM discord_link dl WHERE dl.user_id = p.user_id AND dl.completed_at IS NOT NULL)))`
+    : applicationStepsCompleteSql;
+
 // Match applicationStatus: decisions take precedence over applicant milestones.
-export const applicationStatusSql = `CASE
+export const applicationStatusSql = (requireDiscord: boolean) => `CASE
   WHEN v.registration_approved = 1 THEN 'approved'
   WHEN coalesce(v.application_rejection_reason, '') <> '' THEN 'rejected'
-  WHEN ${applicationReadyForReviewSql} THEN 'awaiting'
+  WHEN ${applicationReadyForReviewSql(requireDiscord)} THEN 'awaiting'
   ELSE 'in-progress' END`;
 
 // Stored when a first patrol ends or an organizer decides; see new-volunteers.ts.

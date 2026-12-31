@@ -1,8 +1,12 @@
 import { z } from "zod";
+import { profileDisplayNameSql } from "../db/sql";
+import { discordReviewStatements } from "../db/submission-notifications";
 import {
   discordConfigured,
+  discordLaunched,
   managedRoles,
   type DiscordBindings,
+  type ManagedRoles,
 } from "./config";
 import { decryptToken } from "./crypto";
 
@@ -13,16 +17,43 @@ export interface Eligibility {
   medic: number;
   patrol: number;
 }
-export function eligibleRoles(
-  person: Eligibility,
-  roles: ReturnType<typeof managedRoles>,
-) {
+export function eligibleRoles(person: Eligibility, roles: ManagedRoles) {
   if (!person.active || !person.approved) return [];
   return [
-    roles.volunteer,
+    person.patrol ? roles.volunteer : (roles.newVolunteer ?? roles.volunteer),
     ...(person.organizer ? [roles.organizer] : []),
     ...(person.medic && person.patrol ? [roles.medic] : []),
   ];
+}
+
+/** The next single role change, or null once the roles match. Revoked roles go
+ * first, except that someone moving between New Volunteer and Volunteer gets
+ * the new role before losing the old one, so they never lose channel access. */
+export function nextRoleChange(
+  observed: string[],
+  wanted: string[],
+  roles: ManagedRoles,
+): { role: string; remove: boolean } | null {
+  const access = [roles.newVolunteer, roles.volunteer];
+  const extra = [roles.organizer, roles.medic, ...access].find(
+    (id): id is string =>
+      id !== undefined && observed.includes(id) && !wanted.includes(id),
+  );
+  const missing = wanted.find((id) => !observed.includes(id));
+  if (extra && !(access.includes(extra) && access.includes(missing)))
+    return { role: extra, remove: true };
+  return missing ? { role: missing, remove: false } : null;
+}
+
+const nicknameLimit = 32;
+/** Discord allows 32 characters. Never split a character in half. */
+export function discordNickname(name: string) {
+  let nickname = "";
+  for (const character of name.trim()) {
+    if (nickname.length + character.length > nicknameLimit) break;
+    nickname += character;
+  }
+  return nickname.trim();
 }
 
 interface Link extends Eligibility {
@@ -38,6 +69,9 @@ interface Link extends Eligibility {
   token_expires_at: number | null;
   completed_at: number | null;
   attempts: number;
+  name: string;
+  nickname: string | null;
+  nickname_error: string | null;
 }
 class Retry extends Error {
   constructor(
@@ -50,6 +84,7 @@ class Retry extends Error {
 const memberSchema = z.object({
   user: z.object({ id: z.string() }),
   roles: z.array(z.string()),
+  nick: z.string().nullish(),
   pending: z.boolean().optional(),
   joined_at: z.string().nullable(),
 });
@@ -100,6 +135,8 @@ export async function processDiscordSync(
     method = "GET",
     body?: object,
     beforeSend?: () => Promise<boolean>,
+    // A refusal that concerns this one member, not the bot's own access.
+    refusable = false,
   ) {
     const window = Math.floor(Date.now() / 1000);
     const reserved = await db
@@ -178,6 +215,7 @@ export async function processDiscordSync(
         "rate_limited",
         Date.now() + Math.ceil(delay * 1000) + 250,
       );
+    if (refusable && [400, 403].includes(response.status)) return response;
     if ([401, 403].includes(response.status)) {
       await db
         .prepare(
@@ -191,14 +229,89 @@ export async function processDiscordSync(
       throw new Retry("discord_unavailable", Date.now() + 60_000);
     return response;
   }
+  /** Remove every managed role from a Discord account its owner replaced. */
+  async function removeReplacedRoles(discordId: string, guildId: string) {
+    const memberPath = `/guilds/${guildId}/members/${discordId}`;
+    const response = await api(memberPath);
+    if (response.status !== 404) {
+      const member = memberSchema.parse(await response.json());
+      if (member.user.id !== discordId)
+        throw new Retry("discord_unavailable", Date.now() + 60_000);
+      for (const role of Object.values(managedRoles(env)))
+        if (member.roles.includes(role)) {
+          const removed = await api(
+            `${memberPath}/roles/${role}`,
+            "DELETE",
+            undefined,
+            // Someone may have linked this Discord account again meanwhile.
+            async () =>
+              Boolean(
+                await db
+                  .prepare(
+                    "SELECT 1 FROM discord_role_removal WHERE discord_id=? AND guild_id=?",
+                  )
+                  .bind(discordId, guildId)
+                  .first(),
+              ),
+          );
+          if (removed.status === 404)
+            throw new Retry(
+              "membership_or_role_missing",
+              Date.now() + 3_600_000,
+            );
+        }
+    }
+    await checkpoint(
+      "DELETE FROM discord_role_removal WHERE discord_id=? AND guild_id=?",
+      discordId,
+      guildId,
+    );
+  }
   try {
+    // Access that has to end comes before access that has to start.
+    for (let accounts = 0; accounts < 3; accounts++) {
+      const old = await db
+        .prepare(
+          `SELECT discord_id,guild_id,attempts FROM discord_role_removal
+          WHERE guild_id=? AND next_attempt_at<=? ORDER BY next_attempt_at,discord_id LIMIT 1`,
+        )
+        .bind(env.DISCORD_GUILD_ID, Date.now())
+        .first<{ discord_id: string; guild_id: string; attempts: number }>();
+      if (!old) break;
+      try {
+        await removeReplacedRoles(old.discord_id, old.guild_id);
+        processed++;
+      } catch (error) {
+        const retry =
+          error instanceof Retry
+            ? error
+            : new Retry(
+                "discord_unavailable",
+                Date.now() +
+                  Math.min(3_600_000, 30_000 * 2 ** Math.min(old.attempts, 7)),
+              );
+        if (retry.code === "lease_lost") return { processed };
+        if (retry.code === "state_changed") continue;
+        await checkpoint(
+          `UPDATE discord_role_removal SET last_error=?,attempts=attempts+1,next_attempt_at=?
+          WHERE discord_id=? AND guild_id=?`,
+          retry.code,
+          retry.at,
+          old.discord_id,
+          old.guild_id,
+        );
+        if (retry.code === "rate_limited" || retry.code === "bot_permissions")
+          return { processed };
+      }
+    }
     for (let calls = 0; calls < 20 && Date.now() - started < 20_000; calls++) {
       const link = await db
         .prepare(
           `SELECT d.*,u.deleted_at,CASE WHEN u.deleted_at IS NULL THEN coalesce(v.active,0) ELSE 0 END AS active,
         CASE WHEN p.user_id IS NOT NULL THEN coalesce(v.registration_approved,0) ELSE 0 END AS approved,
         u.role='organizer' AS organizer,coalesce(v.patrol_approved,0) AS patrol,
-        EXISTS(SELECT 1 FROM json_each(p.teams) WHERE value='medic') AS medic
+        EXISTS(SELECT 1 FROM json_each(p.teams) WHERE value='medic') AS medic,
+        ${profileDisplayNameSql} AS name
         FROM discord_link d JOIN user u ON u.id=d.user_id
         LEFT JOIN profile p ON p.user_id=d.user_id LEFT JOIN volunteer_status v ON v.user_id=d.user_id
         WHERE d.guild_id=? AND d.next_attempt_at<=? ORDER BY d.next_attempt_at,d.user_id LIMIT 1`,
@@ -271,33 +384,45 @@ export async function processDiscordSync(
           if (member.user.id !== link.discord_id)
             throw new Retry("discord_unavailable", Date.now() + 60_000);
           const ready = !member.pending && member.joined_at !== null;
-          await checkpoint(
-            `UPDATE discord_link SET observed_roles=?,member_ready=?,checked_at=?,
-            member_verified_at=CASE WHEN ? THEN ? ELSE NULL END,
-            completed_at=CASE WHEN ? THEN coalesce(completed_at,?) ELSE completed_at END,
-            join_token=NULL,token_expires_at=NULL WHERE user_id=? AND version=?`,
-            JSON.stringify(member.roles),
-            Number(ready),
-            Date.now(),
-            Number(ready),
-            Date.now(),
-            Number(ready),
-            Date.now(),
-            link.user_id,
-            link.version,
-          );
+          const now = Date.now();
+          const update = db
+            .prepare(
+              `UPDATE discord_link SET observed_roles=?,member_ready=?,checked_at=?,
+              member_verified_at=CASE WHEN ? THEN ? ELSE NULL END,
+              completed_at=CASE WHEN ? THEN coalesce(completed_at,?) ELSE completed_at END,
+              nickname=?,nickname_error=NULL,
+              join_token=NULL,token_expires_at=NULL WHERE user_id=? AND version=?
+              AND EXISTS(SELECT 1 FROM discord_worker WHERE id=1 AND lease_token=? AND lease_until>?)`,
+            )
+            .bind(
+              JSON.stringify(member.roles),
+              Number(ready),
+              now,
+              Number(ready),
+              now,
+              Number(ready),
+              now,
+              member.nick ?? null,
+              link.user_id,
+              link.version,
+              lease,
+              now,
+            );
+          // Finishing this step can make an application ready for review.
+          await db.batch([
+            update,
+            ...(ready && link.completed_at === null
+              ? discordReviewStatements(env, link.user_id, now)
+              : []),
+          ]);
           continue;
         }
         const observed = JSON.parse(link.observed_roles) as string[];
         const roles = managedRoles(env);
         const wanted = link.member_ready ? eligibleRoles(link, roles) : [];
-        // Remove first, especially when access/approval has been revoked.
-        const remove = Object.values(roles).find(
-          (id) => observed.includes(id) && !wanted.includes(id),
-        );
-        const add = wanted.find((id) => !observed.includes(id));
-        const role = remove ?? add;
-        if (role) {
+        const change = nextRoleChange(observed, wanted, roles);
+        if (change) {
+          const { role, remove } = change;
           // Write-ahead uncertainty marker. A crash/timeout after Discord accepts
           // the mutation must force a fresh GET, not trust the pre-write cache.
           const response = await api(
@@ -329,6 +454,38 @@ export async function processDiscordSync(
                 ? observed.filter((id) => id !== role)
                 : [...observed, role],
             ),
+            link.user_id,
+            link.version,
+          );
+          continue;
+        }
+        const nickname = discordNickname(link.name);
+        if (
+          wanted.length &&
+          nickname &&
+          nickname !== link.nickname &&
+          !link.nickname_error &&
+          discordLaunched(env)
+        ) {
+          // Discord refuses to rename the server owner and anyone at or above
+          // the bot. That must never hold up roles for them or anyone else.
+          const response = await api(
+            memberPath,
+            "PATCH",
+            { nick: nickname },
+            undefined,
+            true,
+          );
+          if (response.status === 404)
+            throw new Retry(
+              "membership_or_role_missing",
+              Date.now() + 3_600_000,
+            );
+          await checkpoint(
+            response.ok
+              ? "UPDATE discord_link SET nickname=? WHERE user_id=? AND version=?"
+              : "UPDATE discord_link SET nickname_error=? WHERE user_id=? AND version=?",
+            response.ok ? nickname : "refused",
             link.user_id,
             link.version,
           );

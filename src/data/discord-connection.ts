@@ -97,7 +97,7 @@ export function discordConnectionDescription(
   )
     return required
       ? "Connect Discord to access our volunteer channels once you’re approved."
-      : "Connect Discord to keep your volunteer channel access up to date. This is optional.";
+      : "Connect Discord to get your volunteer roles and channel access in our server.";
   if (status.username) return "";
   return status.configured
     ? "Discord keeps volunteer updates and channel access in one place."

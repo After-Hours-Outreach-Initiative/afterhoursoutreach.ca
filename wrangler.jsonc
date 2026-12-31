@@ -36,12 +36,18 @@
   "vars": {
     "APP_ENV": "production",
     "AUTH_BASE_URL": "https://afterhoursoutreach.ca",
-    // Dedicated application/server and only these three managed roles. See docs.
+    // Dedicated application/server and only these managed roles. See docs.
     "DISCORD_CLIENT_ID": "1564831264081715302",
     "DISCORD_GUILD_ID": "1463852439030595637",
+    // Blank until launch: new volunteers then share the Volunteer role, and
+    // linking and nicknames stay off.
+    "DISCORD_NEW_VOLUNTEER_ROLE_ID": "",
     "DISCORD_VOLUNTEER_ROLE_ID": "1564837301127880887",
     "DISCORD_ORGANIZER_ROLE_ID": "1564837556019789844",
     "DISCORD_MEDIC_ROLE_ID": "1564837599212732446",
+    // Who can connect Discord: "organizers" for the pilot, or "everyone", which
+    // also makes it a step before application review.
+    "DISCORD_LINKING": "organizers",
   },
   // Secret values are configured separately for each deployment target.
   "secrets": {
@@ -67,9 +73,11 @@
       // Never connect previews sharing D1 to a real Discord server.
       "DISCORD_CLIENT_ID": "",
       "DISCORD_GUILD_ID": "",
+      "DISCORD_NEW_VOLUNTEER_ROLE_ID": "",
       "DISCORD_VOLUNTEER_ROLE_ID": "",
       "DISCORD_ORGANIZER_ROLE_ID": "",
       "DISCORD_MEDIC_ROLE_ID": "",
+      "DISCORD_LINKING": "organizers",
     },
     // Branch previews share this non-production database by default.
     "d1_databases": [

@@ -5,6 +5,7 @@ import { accountContext } from "@/server/db/access";
 import { takeRateLimit } from "@/server/db/rate-limits";
 import { errorResponse, readJson, RequestError } from "@/server/http";
 import { discordCookie, startDiscordLink } from "@/server/discord/oauth";
+import { canLinkDiscord } from "@/server/discord/config";
 import { loadDiscordStatus } from "@/server/discord/status";
 
 export const prerender = false;
@@ -36,6 +37,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     );
     if (!actor || (actor.twoFactorEnabled && !actor.twoFactorVerified))
       throw new RequestError(401, "Sign in to connect Discord.");
+    if (!canLinkDiscord(env, actor.role === "organizer"))
+      throw new RequestError(503, "Discord connection is coming soon.");
     const input = await readJson(request, 1024);
     if (import.meta.env.DEV) {
       const { simulateDiscordConnection } =
