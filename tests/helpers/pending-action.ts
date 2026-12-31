@@ -1,4 +1,9 @@
-import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
+import type {
+  APIRequestContext,
+  APIResponse,
+  Locator,
+  Page,
+} from "@playwright/test";
 const actionPaths = new Set([
   "/api/v1/events/action",
   "/api/v1/organizer/action",
@@ -44,9 +49,13 @@ export async function makeWaitingChange<
 }
 
 /** Press a waiting change's "<Verb> now" button on the changed item's
- * banner, which makes it now. Toasts only link to the banner. */
-export async function makeWaitingChangeNow(page: Page, verb: string) {
-  await page
+ * banner, which makes it now. Toasts only link to the banner. Pass the item
+ * itself where other tests may have the same change waiting. */
+export async function makeWaitingChangeNow(
+  scope: Page | Locator,
+  verb: string,
+) {
+  await scope
     .locator("[data-pending-inline]")
     .getByRole("button", { name: `${verb} now`, exact: true })
     .first()

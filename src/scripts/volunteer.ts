@@ -106,8 +106,9 @@ onPageLoad((page) => {
   function initEventDates(root: Document | HTMLElement) {
     initDateInputs(root);
     initRecurrenceControls(root);
+    // A form's dialog is also marked while its cancellation is being sent.
     for (const form of root.querySelectorAll<HTMLFormElement>(
-      "[data-event-save]:not([data-submitting])",
+      "[data-event-save]:not([data-submitting], [data-submitting] *)",
     )) {
       if (form.matches("[data-track-changes]")) trackUnsavedChanges(form);
       else {
@@ -402,7 +403,12 @@ onPageLoad((page) => {
           } else added ??= replacement;
           card = replacement;
         }
-        if (card !== position) list.insertBefore(card, position);
+        if (card !== position) {
+          // Moving an open dialog drops it out of the top layer, so its cards
+          // stay put and the others are placed around it.
+          if (protectedCard) deferredEventRefresh = true;
+          else list.insertBefore(card, position);
+        }
         position = card.nextElementSibling;
       }
       for (const card of previous.values()) {
