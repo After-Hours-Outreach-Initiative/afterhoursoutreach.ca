@@ -17,7 +17,7 @@ known wording/code discrepancies and operational evidence still to confirm.
 
 Explain what information is collected, why, which answers are required, who can
 access it, and how to request correction or deletion. Collection begins during
-application drafting, before submission for director review.
+application drafting, before submission for organizer review.
 
 Required application information includes identity/contact details, birth date
 for the minimum age of 19, emergency contacts, Outreach team selection, training
@@ -34,8 +34,8 @@ answers and account email separately from later profile changes.
 ## Drafts and browser storage
 
 - Explain account and browser autosave before the application form.
-- Keep drafts out of director views. Submitting makes the profile available for
-  authorized director review.
+- Keep drafts out of organizer views. Submitting makes the profile available for
+  authorized organizer review.
 - Successful submission removes the account draft and the current browser's copy.
 - Discard removes unsubmitted account/browser draft answers, with clear failure
   or retry feedback. It does not delete the account or a submitted application.
@@ -49,7 +49,7 @@ answers and account email separately from later profile changes.
 ## Access and disclosure
 
 Volunteers can view their own account and captured original submission. Authorized
-active directors and developers with completed applications can review full profiles, including
+active organizers with completed applications can review full profiles, including
 emergency, medical, and training answers. Full-profile views and profile edits are
 audited; edit logs record changed fields rather than copied answers. Two-factor
 authentication is optional, and required at sign-in once enabled.
