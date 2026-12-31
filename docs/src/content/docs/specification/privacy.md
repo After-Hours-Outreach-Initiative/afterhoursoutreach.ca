@@ -54,10 +54,9 @@ emergency, medical, and training answers. Full-profile views and profile edits a
 audited; edit logs record changed fields rather than copied answers. Two-factor
 authentication is optional, and required at sign-in once enabled.
 
-Roster visibility currently differs from the policy wording: eligible volunteers
-can see limited rosters in the application. Resolve that discrepancy through
-[Privacy planning](/planning/privacy/#policy-and-code-discrepancies) before treating
-organizer-only roster visibility as an enforced requirement.
+Volunteers with event access see limited rosters for upcoming events: display
+names, attendee category, and a medic mark. Contact, medical, emergency, and full
+profile information stays organizer-only.
 
 Provider disclosures cover Cloudflare hosting/storage and email delivery,
 notification content, and consented Discord identity/membership and managed roles.
@@ -86,19 +85,19 @@ separate attention.
 
 ## Retention rules
 
-These periods are documented in the current public policy. They are administered
+The public policy describes these rules without fixed periods. They are administered
 by **manual reviews and deletion**, with no general automated retention cleanup.
 
-| Information                                                        | Documented rule                                                                                                                                                      |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unsubmitted draft answers                                          | Delete after 30 days without an answer edit; offline browser copies need separate handling.                                                                          |
-| Accounts without a submitted application                           | Delete after 90 days without sign-in; the shorter draft-answer period still applies.                                                                                 |
-| Volunteer profiles                                                 | Keep for active participation. Review after 24 months without sign-in or event participation; give 30 days' notice before deleting an inactive profile.              |
-| Event, registration, profile-view, edit, and access-change records | Normally retain identifiable records for 12 months after the event/action. Preserve minimum current orientation/eligibility records while needed for participation.  |
-| Financial records                                                  | Generally keep for six years, or longer if legally required.                                                                                                         |
-| Information used for a decision directly affecting a person        | Retain the information actually used for at least one year after each use, with justified longer retention and legal holds where applicable.                         |
-| Authentication records                                             | Keep while needed for sign-in, security, abuse prevention, or an investigation. Expired verification records and abuse counters have bounded sign-in housekeeping.   |
-| Notification content and delivery history                          | Review for deletion when no longer needed for delivery, safe retries, investigations, or required decision records; minimal duplicate-prevention records may remain. |
+| Information                                                        | Documented rule                                                                                                                                                               |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unsubmitted draft answers                                          | Delete once no longer needed for an application; offline browser copies need separate handling.                                                                               |
+| Accounts without a submitted application                           | Delete once no longer needed for an application.                                                                                                                              |
+| Volunteer profiles                                                 | Keep for active participation. Give notice before deleting an inactive profile.                                                                                               |
+| Event, registration, profile-view, edit, and access-change records | Keep identifiable records while needed for coordination, safety, and accountability. Preserve minimum current orientation/eligibility records while needed for participation. |
+| Financial records                                                  | Keep as long as needed for accounting and legal requirements.                                                                                                                 |
+| Information used for a decision directly affecting a person        | Retain the information actually used for at least the one-year minimum in BC PIPA section 35, with justified longer retention and legal holds where applicable.               |
+| Authentication records                                             | Keep while needed for sign-in, security, abuse prevention, or an investigation. Expired verification records and abuse counters have bounded sign-in housekeeping.            |
+| Notification content and delivery history                          | Review for deletion when no longer needed for delivery, safe retries, investigations, or required decision records; minimal duplicate-prevention records may remain.          |
 
 Provider windows are separate from application retention. A restore must account
 for prior deletions. Account deletion does not promise immediate or universal

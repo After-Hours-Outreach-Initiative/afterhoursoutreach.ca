@@ -86,7 +86,7 @@ authentication is optional and enforced at sign-in for enrolled accounts.
 volunteer viewers and returns display names, attendee category, and a medic mark
 for visible upcoming events. It omits private profile fields and internal account
 IDs. `VolunteerPortal.astro` and `PublicEventRoster.astro` render this limited view.
-The policy's organizer-only roster statement is therefore stale.
+The public policy describes this limited view.
 
 ## Email and Discord data
 

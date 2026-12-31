@@ -127,9 +127,9 @@ const account = await loadAccountNavigation(
       </p>
       <p class="mt-6">
         Inactive drafts are not automatically deleted. Draft answers stay saved
-        until you submit or discard them, we remove them under the retention
-        schedule below, or a separate deletion request is handled. Browser
-        copies on offline devices require separate attention.
+        until you submit or discard them, we remove them once they are no longer
+        needed, or a separate deletion request is handled. Browser copies on
+        offline devices require separate attention.
       </p>
       <p class="mt-6">
         Successful submission removes the account draft and clears the browser
@@ -169,13 +169,14 @@ const account = await loadAccountNavigation(
         copies of the answers.
       </p>
       <p class="mt-6">
-        Event rosters are organizer-only. They show volunteer display names
-        (preferred first name or first name, plus last initial) and patrol
-        approval status, not medical or emergency-contact answers. Other
-        volunteers see available event details and signup counts, not other
-        volunteers’ roster names or full profiles. Two-factor authentication is
-        optional for both volunteers and organizers; once enabled, it is
-        required at sign-in.
+        Volunteers with access to an upcoming event can see who is signed up.
+        They see display names (preferred first name or first name, plus last
+        initial) and whether someone is a medic or new volunteer. They do not
+        see contact details, medical information, emergency contacts, or full
+        profiles. Organizers can see additional roster information, including
+        past events and approval status. Two-factor authentication is optional
+        for both volunteers and organizers; once enabled, it is required at
+        sign-in.
       </p>
       <p class="mt-6">
         People administering our hosting, database, and email systems may have
@@ -262,7 +263,7 @@ const account = await loadAccountNavigation(
         synchronization succeeds (or server membership is absent). Failed role
         removal is retried; the minimal Discord identity remains until it
         succeeds. We retain the link and minimal synchronization state while
-        needed for these purposes, subject to the retention schedule and
+        needed for these purposes, subject to the retention rules and
         decision-record requirements below. Discord-side records require
         separate handling.
       </p>
@@ -300,50 +301,44 @@ const account = await loadAccountNavigation(
         exceptions below.
       </p>
       <p class="mt-6">
-        Our Privacy officer is responsible for administering the following
-        schedule through manual reviews and deletion, as well as handling
+        How long that is depends on the type of record and why we need it. Our
+        Privacy officer reviews and deletes records manually and handles
         individual requests through the contact below. There is no general
-        automated retention cleanup. The periods below are our retention rules,
-        not a claim that deletion happens automatically.
+        automated cleanup. You can ask us how long we expect to keep your
+        information.
       </p>
       <ul class="mt-6 list-disc space-y-4 pl-6">
         <li>
-          <strong>Unsubmitted drafts:</strong> delete draft answers after 30
-          days without an answer edit. Browser copies on offline devices cannot
-          be remotely erased and need separate handling when the site is next
-          used.
-        </li>
-        <li>
-          <strong>Accounts without a submitted application:</strong> delete
-          after 90 days without sign-in. The shorter draft-answer period still
-          applies.
+          <strong>Unsubmitted drafts and unused accounts:</strong> delete once
+          they are no longer needed for an application. Browser copies on
+          offline devices cannot be remotely erased and need separate handling
+          when the site is next used.
         </li>
         <li>
           <strong>Volunteer profiles:</strong> keep while needed for active
-          participation. Review after 24 months without sign-in or event
-          participation and give 30 days’ notice before deleting an inactive
-          profile. Keep only information still required for a documented legal
-          or operational purpose, with a further review date.
+          participation. We give notice before deleting an inactive profile.
+          Keep only information still required for a documented legal or
+          operational purpose, with a further review date.
         </li>
         <li>
-          <strong>Event and audit records:</strong> normally keep identifiable
-          event, attendance, profile-view, edit, and access-change records for
-          12 months after the event or action. Keep the minimum current
+          <strong>Event and audit records:</strong> keep identifiable event,
+          attendance, profile-view, edit, and access-change records while needed
+          for coordination, safety, and accountability. Keep the minimum current
           orientation and eligibility records while needed for active
           participation.
         </li>
         <li>
-          <strong>Financial records:</strong> generally keep for six years, or
-          longer if legally required.
+          <strong>Financial records:</strong> keep as long as needed for
+          accounting and legal requirements.
         </li>
         <li>
           <strong>Decision records and legal holds:</strong> preserve
           information actually used for a decision directly affecting a person
-          for at least one year after each use, as required by BC’s Personal
-          Information Protection Act. This minimum, and any documented legal
-          hold, overrides routine deletion. Review any need for longer
-          retention. An original application snapshot or field-name audit log
-          does not by itself capture every later decision’s supporting records.
+          for at least as long as BC’s Personal Information Protection Act
+          requires. This minimum, and any documented legal hold, overrides
+          routine deletion. Review any need for longer retention. An original
+          application snapshot or field-name audit log does not by itself
+          capture every later decision’s supporting records.
         </li>
         <li>
           <strong>Technical and provider records:</strong> the provider windows
@@ -428,7 +423,7 @@ const account = await loadAccountNavigation(
         Account deletion does not erase submitted applications, retained profile
         details, event and decision history, or delivery records. Deleted
         accounts are removed from the volunteer management list and profile
-        views. Retained records remain subject to the retention schedule,
+        views. Retained records remain subject to the retention rules,
         decision-record minimums, and legal holds above. Our Privacy officer
         handles further removal requests and explains what must be kept and why.
         Browser copies on other devices, inboxes, provider records, and backups

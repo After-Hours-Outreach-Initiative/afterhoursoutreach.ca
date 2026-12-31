@@ -30,8 +30,8 @@ that a manual organizational procedure has been performed.
       notification/Discord cleanup. Retained volunteer records are explained.
 - [x] Published Privacy officer role and `info@afterhoursoutreach.ca` contact, with
       written request, correction, complaint, and consent-withdrawal procedures.
-- [x] Published retention schedule administered by manual reviews and deletion,
-      including a separate 30-day draft-answer period.
+- [x] Published retention rules, without fixed periods, administered by manual
+      reviews and deletion.
 - [x] Role-checked profile access, profile-view/edit auditing, optional two-factor
       authentication, and bounded expired verification/abuse-counter cleanup.
 
@@ -44,11 +44,10 @@ unchecked launch tasks.
 These are concrete reconciliation tasks found during the review. The public
 policy and application code were not changed by this documentation audit.
 
-| Area                          | Policy text in the repository                                                 | Current code                                                                                                                                                               | Remaining work                                                                         |
-| ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Event rosters                 | Says rosters are organizer-only and other volunteers do not see roster names. | Eligible volunteers can see limited upcoming-event rosters with display names, category, and medic mark. Private profile fields and internal account IDs are not returned. | Agree the intended visibility and align the policy with the application.               |
-| Legal-name corrections        | Says legal names cannot be changed through the profile editor.                | Name fields remain editable; the profile read-only field list contains only birth date. The original submission remains unchanged.                                         | Reconcile the wording or change the editing rule through an explicit product decision. |
-| Organizer notification timing | Says first application submissions automatically queue organizer email.       | The current outbox is written when Naloxone confirmation completes the application's entry into review, not on the initial form save.                                      | Describe the actual review-ready trigger and its minimal disclosure accurately.        |
+| Area                          | Policy text in the repository                                           | Current code                                                                                                                          | Remaining work                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Legal-name corrections        | Says legal names cannot be changed through the profile editor.          | Name fields remain editable; the profile read-only field list contains only birth date. The original submission remains unchanged.    | Reconcile the wording or change the editing rule through an explicit product decision. |
+| Organizer notification timing | Says first application submissions automatically queue organizer email. | The current outbox is written when Naloxone confirmation completes the application's entry into review, not on the initial form save. | Describe the actual review-ready trigger and its minimal disclosure accurately.        |
 
 Evidence: [privacy policy source](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/src/pages/privacy.astro),
 [limited roster query](https://github.com/After-Hours-Outreach-Initiative/afterhoursoutreach.ca/blob/main/src/server/db/events.ts),
@@ -58,8 +57,8 @@ Evidence: [privacy policy source](https://github.com/After-Hours-Outreach-Initia
 ## Collection and notice follow-up
 
 The application already explains autosave before its questions, and the full
-policy describes browser copies, account drafts, discard, and the manual retention
-period. The ordinary sign-in panel explains account creation and minimum age but
+policy describes browser copies, account drafts, discard, and manual
+retention. The ordinary sign-in panel explains account creation and minimum age but
 has no inline privacy-policy link or collection-purpose notice of its own; the
 shared footer supplies a policy link. Review whether to put a concise notice
 beside the email form. This is narrower than the old claim that the whole
@@ -75,7 +74,7 @@ and requirements if adopted; do not imply the existing disclosures are absent.
 ## Retention and deletion follow-up
 
 The schedule has moved from an old proposal into the current policy. See
-[Retention rules](/specification/privacy/#retention-rules) for its periods.
+[Retention rules](/specification/privacy/#retention-rules) for the current rules.
 There is **no general automated retention cleanup**; the policy explicitly assigns
 manual reviews and deletion to the Privacy officer. Adding scheduled purge jobs
 would change that operating model and is not an already-agreed requirement.
