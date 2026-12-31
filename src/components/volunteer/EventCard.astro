@@ -21,8 +21,6 @@ import PatrolActivity from "../PatrolActivity.astro";
 import KitCount from "./KitCount.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
-import RecurringIcon from "@/components/icons/RecurringIcon.astro";
-import { seriesCadence } from "@/data/event-series";
 import EventRoster from "./EventRoster.astro";
 import PublicEventRoster from "./PublicEventRoster.astro";
 import AddAttendee from "./AddAttendee.astro";
@@ -57,7 +55,6 @@ const endsAt = patrolEnd(event);
 const ongoing = !future && endsAt > now && !event.cancelledAt;
 const closesAt = signupDeadline(event, actor?.role === "organizer");
 const signupsShown = closesAt > now;
-const cadence = seriesCadence(event);
 const unregisterOpen =
   Boolean(event.signedUp) && !event.cancelledAt && signupsShown;
 // Kept in place but unavailable for the rest of a running patrol.
@@ -144,15 +141,6 @@ const blocked =
       </p>
       {organizer && !preview && changes.length > 0 && (
         <PatrolActivity changes={changes} eventId={event.id} />
-      )}
-      {cadence && (
-        <p class="volunteer-event-cadence">
-          <RecurringIcon class="volunteer-event-cadence-icon" />
-          <span>
-            {cadence}
-            {organizer && event.edited ? " · Edited separately" : ""}
-          </span>
-        </p>
       )}
       <p>
         Meeting at{" "}

@@ -2485,17 +2485,6 @@ body:has(
     outline-offset: 3px;
   }
 }
-.volunteer-event-cadence {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375em;
-}
-.volunteer-event-cadence .volunteer-event-cadence-icon {
-  width: 1em;
-  height: 1em;
-  flex-shrink: 0;
-  align-self: center;
-}
 /* Reads as another line of the card's details, and opens the counts. */
 .volunteer-event-kits {
   display: inline-flex;
