@@ -1,18 +1,16 @@
 ---
 import type { EventRow, PublicRosterRow } from "@/server/db/events";
-import type { EmptySpots } from "@/data/event-spots";
 import RosterPerson from "./RosterPerson.astro";
 import EventRosterSummary from "./EventRosterSummary.astro";
 interface Props {
   event: EventRow;
   roster: PublicRosterRow[];
-  empty?: EmptySpots;
 }
-const { event, roster, empty } = Astro.props;
+const { event, roster } = Astro.props;
 ---
 
 <details class="public-event-roster event-roster">
-  <EventRosterSummary roster={roster} event={event} empty={empty} />
+  <EventRosterSummary roster={roster} event={event} />
   <ul class="event-roster-list" role="list" aria-label="Registered volunteers">
     {
       roster.map((person) => (

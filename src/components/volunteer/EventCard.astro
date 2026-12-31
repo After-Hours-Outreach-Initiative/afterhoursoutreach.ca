@@ -16,7 +16,6 @@ import {
   vancouverInput,
 } from "@/data/event-time";
 import { signupDeadline } from "@/data/event-unregistration";
-import { emptySpots } from "@/data/event-spots";
 import { kitCountsOpen } from "@/data/kit-counts";
 import PatrolActivity from "../PatrolActivity.astro";
 import KitCount from "./KitCount.astro";
@@ -24,7 +23,6 @@ import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
 import EventRoster from "./EventRoster.astro";
 import PublicEventRoster from "./PublicEventRoster.astro";
-import EventAttendance from "./EventAttendance.astro";
 import AddAttendee from "./AddAttendee.astro";
 
 interface Props {
@@ -67,7 +65,6 @@ const registrationOpen =
   !event.hidden &&
   !event.cancelledAt &&
   (!future || Boolean(event.inSignupWindow));
-const empty = registrationOpen ? emptySpots(event) : undefined;
 const canAddAttendee = organizer && !event.cancelledAt;
 const blocked =
   future && event.seriesId && !event.inSignupWindow && !event.cancelledAt
@@ -257,7 +254,7 @@ const blocked =
     </div>
   </div>
   {!organizer && endsAt > now && publicRoster.length > 0 && (
-    <PublicEventRoster event={event} roster={publicRoster} empty={empty} />
+    <PublicEventRoster event={event} roster={publicRoster} />
   )}
   {organizer && roster.length > 0 && (
     <EventRoster
@@ -265,13 +262,7 @@ const blocked =
       roster={roster}
       future={future}
       movable={movable}
-      empty={empty}
     />
-  )}
-  {empty && event.confirmed === 0 && (
-    <div class="volunteer-event-spots">
-      <EventAttendance event={event} roster={[]} empty={empty} />
-    </div>
   )}
   {canAddAttendee && (
     <div class="volunteer-roster-add">

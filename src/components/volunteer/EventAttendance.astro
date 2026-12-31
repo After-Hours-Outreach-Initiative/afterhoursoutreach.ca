@@ -1,55 +1,38 @@
 ---
 import type { EventRow, PublicRosterRow } from "@/server/db/events";
-import type { EmptySpots } from "@/data/event-spots";
 import AttendeeAvatar from "./AttendeeAvatar.astro";
-import EmptySpot from "./EmptySpot.astro";
 interface Props {
   event: EventRow;
   roster: Pick<PublicRosterRow, "category" | "medicMark">[];
-  /** Left out unless registration is open. */
-  empty?: EmptySpots;
 }
-const { event, roster, empty } = Astro.props;
+const { event, roster } = Astro.props;
 const medics = event.medicConfirmed;
 const newVolunteers = event.newVolunteerConfirmed;
 const outreachVolunteers = Math.max(
   0,
   event.confirmed - medics - newVolunteers,
 );
-const spots = (count: number, kind: string) =>
-  `${count} ${count === 1 ? "spot" : "spots"} ${kind}`;
-const label = [
-  `${medics} approved medics, ${outreachVolunteers} outreach volunteer${outreachVolunteers === 1 ? "" : "s"} and ${newVolunteers} new volunteer${newVolunteers === 1 ? "" : "s"} registered`,
-  empty?.open && spots(empty.open, "open"),
-  empty?.medic && spots(empty.medic, "reserved for medics"),
-]
-  .filter(Boolean)
-  .join(", ");
 ---
 
 <span class="event-attendance">
-  {(roster.length > 0 || empty) && (
-    <span class="event-attendance-row">
-      <span class="event-avatar-row" role="group" aria-label={label}>
-        {roster.map((person) => (
-          <AttendeeAvatar
-            category={person.category}
-            medicMark={Boolean(person.medicMark)}
-          />
-        ))}
-        {empty && (
-          <>
-            {Array.from({ length: empty.open }, () => (
-              <EmptySpot />
-            ))}
-            {Array.from({ length: empty.medic }, () => (
-              <EmptySpot reservedFor="medic" />
-            ))}
-          </>
-        )}
+  {
+    roster.length > 0 && (
+      <span class="event-attendance-row">
+        <span
+          class="event-avatar-row"
+          role="group"
+          aria-label={`${medics} approved medics, ${outreachVolunteers} outreach volunteer${outreachVolunteers === 1 ? "" : "s"} and ${newVolunteers} new volunteer${newVolunteers === 1 ? "" : "s"} registered`}
+        >
+          {roster.map((person) => (
+            <AttendeeAvatar
+              category={person.category}
+              medicMark={Boolean(person.medicMark)}
+            />
+          ))}
+        </span>
       </span>
-    </span>
-  )}
+    )
+  }
 </span>
 
 <style>

@@ -373,7 +373,7 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
         await expect(
           emptyCard.locator(".event-attendance .attendee-avatar"),
         ).toHaveCount(0);
-        await expect(emptyCard.locator("[data-empty-spot]")).toHaveCount(8);
+        await expect(emptyCard.locator(".event-attendance")).toHaveCount(0);
         for (const [state, focus] of [
           ["filled", card],
           ["empty", emptyCard],
