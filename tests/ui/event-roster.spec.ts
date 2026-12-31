@@ -33,7 +33,6 @@ test("cards show every spot through first/last signup updates", async ({
     data: {
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(Date.now() + 86_400_000).toISOString(),
         meetingPoint,
         meetingPointUrl: "",
@@ -307,6 +306,8 @@ test("striped roster lists share avatar sizing and organizer-only keyboard actio
   browser,
   baseURL,
 }) => {
+  // Two viewers at two widths, which nears 30 seconds alongside other tests.
+  test.setTimeout(60_000);
   test.skip(
     !baseURL?.startsWith("http://localhost:"),
     "Local D1 development only",
@@ -327,7 +328,6 @@ test("striped roster lists share avatar sizing and organizer-only keyboard actio
     data: {
       action: "save",
       event: {
-        includesOrientation: false,
         startsAt: new Date(startsAt).toISOString(),
         meetingPoint,
         meetingPointUrl: "",
@@ -461,7 +461,7 @@ test("striped roster lists share avatar sizing and organizer-only keyboard actio
           const rows = [...element.querySelectorAll(".event-roster-list > li")];
           const avatar = (selector: string) =>
             element.querySelector(selector)!.getBoundingClientRect().height;
-          const summary = element.querySelector("details > summary")!;
+          const summary = element.querySelector(".event-roster > summary")!;
           const title = summary.querySelector(":scope > span")!;
           const avatars = summary.querySelector(".event-avatar-row")!;
           const chevron = summary.querySelector(".event-roster-chevron")!;
@@ -637,7 +637,6 @@ test("move calendar and destination select stay synchronized across months and s
       data: {
         action: "save",
         event: {
-          includesOrientation: false,
           startsAt,
           meetingPoint: `${prefix} ${name}`,
           meetingPointUrl: "",

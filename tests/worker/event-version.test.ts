@@ -197,19 +197,20 @@ test("built Worker returns scoped versions for signups, cancellations and revoke
       `INSERT INTO event
       (id,type,starts_at,meeting_point,spots,hidden,created_by,created_at,updated_at)
       VALUES ('hidden','orientation',?,'Private meeting point',4,1,?,?,?),
-             ('past','patrol',?,'Past meeting point',3,0,?,?,?),
-             ('past-orientation','orientation',?,'Past orientation point',4,0,?,?,?)`,
+             ('past','patrol',?,'Past meeting point',4,0,?,?,?),
+             ('older-past','orientation',?,'Older past point',4,0,?,?,?)`,
     )
       .bind(
         now - 500,
         organizer.id,
         now,
         now,
-        now - 1000,
+        // Patrols stay in the list until their end time, so end these days ago.
+        now - 2 * 86_400_000,
         organizer.id,
         now,
         now,
-        now - 2000,
+        now - 2 * 86_400_000 - 1000,
         organizer.id,
         now,
         now,
@@ -248,7 +249,7 @@ test("built Worker returns scoped versions for signups, cancellations and revoke
         [...history!.matchAll(/data-live-event="([^"]+)"/g)].map(
           (match) => match[1],
         ),
-      ).toEqual(["past-orientation"]);
+      ).toEqual(["past", "older-past"]);
       expect(history).toContain("Past event");
       expect(history).not.toMatch(
         /data-live-signup|spots remaining|public-event-roster|event-attendance/,
@@ -257,14 +258,14 @@ test("built Worker returns scoped versions for signups, cancellations and revoke
     }
     const pastSignup = await send(
       "/api/v1/events/action",
-      { action: "join", id: "past-orientation" },
+      { action: "join", id: "older-past" },
       attendee.cookie,
     );
     expect(pastSignup.status, await pastSignup.text()).toBe(409);
     const managementHtml = await (
       await send("/events", undefined, organizerCookie)
     ).text();
-    for (const id of ["past", "past-orientation", "hidden"])
+    for (const id of ["past", "older-past", "hidden"])
       expect(managementHtml).toContain(`id="add-attendee-${id}-form"`);
     expect(managementHtml).toContain('data-live-event="hidden"');
     expect(managementHtml).toContain('data-live-event="past"');
@@ -283,7 +284,7 @@ test("built Worker returns scoped versions for signups, cancellations and revoke
     ).text();
     expect(legacyFilterHistory).toContain('id="past-events-heading"');
     expect(legacyFilterHistory).not.toContain("data-event-filter");
-    for (const id of ["past", "past-orientation", "hidden"])
+    for (const id of ["past", "older-past", "hidden"])
       expect(legacyFilterHistory).toContain(`data-live-event="${id}"`);
     expect(legacyFilterHistory).not.toContain(
       "No past events match this filter.",

@@ -4,8 +4,8 @@ import { contactEmail } from "../src/data/site";
 import {
   canViewVolunteerProfile,
   availableSignupSpots,
-  orientationFullMessage,
-  orientationReservedMessage,
+  newVolunteerPlacesFullMessage,
+  placesReservedMessage,
   signupBlockReason,
   type SignupEvent,
   type SignupVolunteer,
@@ -13,7 +13,6 @@ import {
 
 const now = new Date("2026-10-01T19:00:00Z");
 const event: SignupEvent = {
-  type: "patrol",
   startsAt: new Date("2026-10-02T03:30:00Z"),
   open: true,
   spots: 8,
@@ -28,7 +27,6 @@ const volunteer: SignupVolunteer = {
 test("saved limits govern reservations and newcomer caps", () => {
   const custom = {
     ...event,
-    includesOrientation: true,
     minMedicSpots: 3,
     minNewVolunteerSpots: 1,
     maxNewVolunteers: 2,
@@ -45,29 +43,17 @@ test("saved limits govern reservations and newcomer caps", () => {
       2,
       now,
     ),
-    orientationFullMessage,
+    newVolunteerPlacesFullMessage,
   );
 });
 
-test("approval allows patrol signup without an orientation", () => {
+test("approval allows patrol signup", () => {
   assert.equal(signupBlockReason(volunteer, event, 0, now), null);
 });
 
-test("patrols require explicit approval", () => {
+test("application-approved volunteers need no patrol approval", () => {
   assert.equal(
-    signupBlockReason({ ...volunteer, patrolApproved: false }, event, 0, now)!,
-    "Organizer approval is required to register for patrols.",
-  );
-});
-
-test("application-approved volunteers need no patrol approval for orientations", () => {
-  assert.equal(
-    signupBlockReason(
-      { ...volunteer, patrolApproved: false },
-      { ...event, type: "orientation" },
-      0,
-      now,
-    ),
+    signupBlockReason({ ...volunteer, patrolApproved: false }, event, 0, now),
     null,
   );
 });
@@ -75,7 +61,6 @@ test("application-approved volunteers need no patrol approval for orientations",
 test("availability and block reasons use manual approval, total capacity and category limits", () => {
   const patrol = {
     ...event,
-    includesOrientation: true,
     newVolunteerConfirmed: 0,
     medicConfirmed: 2,
   };
@@ -83,7 +68,7 @@ test("availability and block reasons use manual approval, total capacity and cat
   assert.equal(availableSignupSpots(patrol, 6, volunteer), 0);
   assert.equal(
     signupBlockReason(volunteer, patrol, 6, now),
-    orientationReservedMessage,
+    placesReservedMessage,
   );
   assert.equal(availableSignupSpots(patrol, 6, newVolunteer), 2);
   const newFull = {
@@ -93,7 +78,7 @@ test("availability and block reasons use manual approval, total capacity and cat
   };
   assert.equal(
     signupBlockReason(newVolunteer, newFull, 4, now),
-    orientationFullMessage,
+    newVolunteerPlacesFullMessage,
   );
   assert.equal(availableSignupSpots(newFull, 4, volunteer), 2);
   assert.equal(
@@ -105,7 +90,6 @@ test("availability and block reasons use manual approval, total capacity and cat
 test("dynamic reservations use approval even for medics with no attendance", () => {
   const base = {
     ...event,
-    includesOrientation: true,
     newVolunteerConfirmed: 0,
     medicConfirmed: 0,
     medicEligible: false,
@@ -134,16 +118,10 @@ test("dynamic reservations use approval even for medics with no attendance", () 
     availableSignupSpots({ ...base, newVolunteerConfirmed: 4 }, 6, volunteer),
     0,
   );
+  const unreserved = { ...base, minNewVolunteerSpots: 0 };
+  assert.equal(availableSignupSpots(unreserved, 6, volunteer), 0);
   assert.equal(
-    availableSignupSpots({ ...base, includesOrientation: false }, 6, volunteer),
-    0,
-  );
-  assert.equal(
-    availableSignupSpots(
-      { ...base, includesOrientation: false, medicEligible: true },
-      6,
-      volunteer,
-    ),
+    availableSignupSpots({ ...unreserved, medicEligible: true }, 6, volunteer),
     2,
   );
 });
@@ -151,7 +129,6 @@ test("dynamic reservations use approval even for medics with no attendance", () 
 test("full new volunteer places block unapproved volunteers without changing general availability", () => {
   const historicalEvent = {
     ...event,
-    includesOrientation: true,
     newVolunteerConfirmed: 4,
     medicConfirmed: 0,
   };
@@ -162,28 +139,21 @@ test("full new volunteer places block unapproved volunteers without changing gen
       4,
       now,
     ),
-    orientationFullMessage,
+    newVolunteerPlacesFullMessage,
   );
   assert.equal(availableSignupSpots(historicalEvent, 4, volunteer), 2);
 });
 
 test("pending applications cannot sign up for any event; organizers retain access", () => {
-  for (const type of ["patrol", "orientation"] as const) {
-    const pending = { ...volunteer, applicationApproved: false };
-    assert.match(
-      signupBlockReason(pending, { ...event, type }, 0, now)!,
-      /awaiting organizer approval/,
-    );
-    assert.equal(
-      signupBlockReason(
-        { ...pending, role: "organizer" },
-        { ...event, type },
-        0,
-        now,
-      ),
-      null,
-    );
-  }
+  const pending = { ...volunteer, applicationApproved: false };
+  assert.match(
+    signupBlockReason(pending, event, 0, now)!,
+    /awaiting organizer approval/,
+  );
+  assert.equal(
+    signupBlockReason({ ...pending, role: "organizer" }, event, 0, now),
+    null,
+  );
 });
 
 test("sign-in, application and active status are required", () => {

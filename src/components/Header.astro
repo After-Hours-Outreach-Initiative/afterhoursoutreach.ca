@@ -45,7 +45,7 @@ const auditLogPage = current === "/audit-log";
 ---
 
 <header class="site-header relative top-0 z-50 bg-black text-white lg:sticky">
-  <div class="relative mx-auto flex w-full max-w-site items-center gap-6 px-6 py-3 max-lg:gap-3 max-sm:gap-2 max-sm:px-4">
+  <div class="relative mx-auto flex w-full max-w-site items-center gap-6 px-6 py-3 lg:max-xl:gap-4 max-lg:gap-3 max-sm:gap-2 max-sm:px-4">
     {import.meta.env.DEV ? (
       // In development the crescent turns yellow and opens the DEV panel.
       <div class="flex min-w-0 items-center gap-3.5">
@@ -74,8 +74,9 @@ const auditLogPage = current === "/audit-log";
     )}
 
     <nav
-      class="ml-auto hidden items-center gap-6 lg:flex"
+      class="ml-auto hidden items-center gap-6 lg:flex lg:max-xl:gap-4"
       aria-label="Primary navigation"
+      data-site-links
     >
       {links.map((link) => (
         <a
@@ -172,7 +173,7 @@ const auditLogPage = current === "/audit-log";
         class="header-mobile-panel absolute inset-x-0 top-full w-full bg-black px-6 max-sm:px-4"
         aria-label="Mobile navigation"
       >
-        <ul class="header-mobile-links" aria-label="Site pages">
+        <ul class="header-mobile-links" aria-label="Site pages" data-site-links>
           {links.map((link) => (
             <li>
               <a

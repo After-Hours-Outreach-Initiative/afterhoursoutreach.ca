@@ -30,7 +30,6 @@ test("staged volunteer additions support keyboard search, manual roles, errors a
     data: {
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(startsAt).toISOString(),
         meetingPoint,
         meetingPointUrl: "",

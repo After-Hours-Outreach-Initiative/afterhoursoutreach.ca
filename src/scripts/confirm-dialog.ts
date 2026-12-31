@@ -88,9 +88,13 @@ export const confirmEventUnregistration = (form: HTMLFormElement) =>
     variant: "btn-red",
   });
 
-export const confirmEventRestore = (form: HTMLFormElement) =>
+export const confirmOverLimits = (
+  form: HTMLFormElement,
+  description: string,
+  action: "Add" | "Move",
+) =>
   confirmAction(form, {
-    title: "Restore this event?",
-    description: `${eventLabel(form)} comes back with the series' current details. Earlier registrations stay cancelled, so volunteers need to register again.`,
-    confirmLabel: "Restore",
+    title: `${action} anyway?`,
+    description,
+    confirmLabel: `${action} anyway`,
   });

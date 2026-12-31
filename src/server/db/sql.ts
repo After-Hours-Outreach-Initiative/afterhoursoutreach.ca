@@ -16,17 +16,12 @@ export const applicationStatusSql = `CASE
   WHEN ${applicationReadyForReviewSql} THEN 'awaiting'
   ELSE 'in-progress' END`;
 
-// Backend-owned aliases only. Null preserves deployed orientation events while
-// allowing an explicit override on both standalone and recurring patrols.
-export const includesOrientationSql = (alias = "e") =>
-  `coalesce(${alias}.includes_orientation, ${alias}.type = 'orientation')`;
-
-// Manual patrol approval determines progression; attendance is historical only.
+// Stored when a first patrol ends or an organizer decides; see new-volunteers.ts.
 export const newVolunteerSql = (userId: string) => `NOT EXISTS (
   SELECT 1 FROM volunteer_status nv WHERE nv.user_id = ${userId} AND nv.patrol_approved = 1
 )`;
 
-// Use the authoritative approvals and medic team, never orientation attendance.
+// Medics count once their application is approved and they are no longer new.
 export const approvedMedicSql = (userId: string) => `EXISTS (
   SELECT 1 FROM profile mp JOIN volunteer_status mv ON mv.user_id = mp.user_id
   WHERE mp.user_id = ${userId} AND mv.registration_approved = 1 AND mv.patrol_approved = 1
@@ -45,11 +40,12 @@ export const attendeeCategorySql = (userId: string) =>
   `CASE WHEN ${newVolunteerSql(userId)} THEN 'new-volunteer'
     WHEN ${approvedMedicSql(userId)} THEN 'medic' ELSE 'outreach-volunteer' END`;
 
-// Manual attendees have event-local roles, not accounts or account approvals.
+// Manual attendees have event-local roles, not accounts. An account's first
+// patrol keeps showing it as new after the patrol ends.
 export const signupNewVolunteerSql = (alias = "s") =>
-  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_new ELSE ${newVolunteerSql(`${alias}.user_id`)} END)`;
+  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_new ELSE ${alias}.patrol_approved_at IS NOT NULL OR ${newVolunteerSql(`${alias}.user_id`)} END)`;
 export const signupMedicSql = (alias = "s") =>
-  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_medic = 1 AND ${alias}.manual_new = 0 ELSE ${approvedMedicSql(`${alias}.user_id`)} END)`;
+  `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_medic = 1 AND ${alias}.manual_new = 0 ELSE ${alias}.patrol_approved_at IS NULL AND ${approvedMedicSql(`${alias}.user_id`)} END)`;
 export const signupMedicMarkSql = (alias = "s") =>
   `(CASE WHEN ${alias}.user_id IS NULL THEN ${alias}.manual_medic ELSE ${medicMarkSql(`${alias}.user_id`)} END)`;
 export const signupCategorySql = (alias = "s") =>

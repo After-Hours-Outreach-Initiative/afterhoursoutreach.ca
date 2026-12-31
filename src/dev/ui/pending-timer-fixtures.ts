@@ -53,10 +53,10 @@ const patrol: TimerItem = {
   title: "Tue, Nov 17, 2026, 6:00 p.m.",
   detail: "Patrol · Strathcona Community Centre",
 };
-const orientation: TimerItem = {
-  here: "event:orientation",
+const secondPatrol: TimerItem = {
+  here: "event:second-patrol",
   title: "Thu, Nov 19, 2026, 6:00 p.m.",
-  detail: "Orientation + Patrol · Strathcona Community Centre",
+  detail: "Patrol · Strathcona Community Centre",
 };
 const occurrence: TimerItem = {
   here: "event:occurrence",
@@ -161,7 +161,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         id: "b",
         left: 90_000,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
       {
         id: "c",
@@ -182,7 +182,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         id: "b",
         left: 90_000,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
     ],
   },
@@ -390,7 +390,6 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
             from: "Tue, Nov 17, 6:00 PM",
             to: "Wed, Nov 18, 7:00 PM",
           },
-          { label: "Event type", from: "Patrol", to: "Orientation + Patrol" },
           {
             label: "Meeting point",
             from: "Strathcona Community Centre",
@@ -423,17 +422,17 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
   {
     section: "events",
     id: "event-delete",
-    title: "Deleting an orientation",
-    description: "Patrols and orientations both read as events.",
+    title: "Deleting an event",
+    description: "A standalone patrol reads as an event.",
     view: "both",
-    item: orientation,
+    item: secondPatrol,
     changes: [
       {
         left: 4 * minute,
         summary: "Deleting the event on Thu, Nov 19",
         inlineSummary: "Deleting this event",
         verb: "Delete",
-        targets: [{ target: "event:orientation", locked: true }],
+        targets: [{ target: "event:second-patrol", locked: true }],
       },
     ],
   },
@@ -601,20 +600,6 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
   },
   {
     section: "people",
-    id: "approve-patrols",
-    title: "Approving for patrols",
-    description: "After orientation.",
-    view: "both",
-    item: profile,
-    changes: [
-      {
-        left: 4 * minute,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
-      },
-    ],
-  },
-  {
-    section: "people",
     id: "revoke-application",
     title: "Revoking application approval",
     description: "From the volunteer's access settings.",
@@ -624,20 +609,6 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         left: 4 * minute,
         ...person(`Revoking ${casey}'s application approval`, "Revoke"),
-      },
-    ],
-  },
-  {
-    section: "people",
-    id: "revoke-patrols",
-    title: "Revoking patrol approval",
-    description: "From the volunteer's access settings.",
-    view: "both",
-    item: profile,
-    changes: [
-      {
-        left: 4 * minute,
-        ...person(`Revoking ${casey}'s patrol approval`, "Revoke"),
       },
     ],
   },
@@ -695,9 +666,9 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
     section: "difficult",
     id: "long-summary",
     title: "Long summary",
-    description: "Three named fields on an orientation.",
+    description: "Three named fields on an event.",
     view: "both",
-    item: orientation,
+    item: secondPatrol,
     compare: true,
     changes: [
       {
@@ -707,7 +678,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
         inlineSummary:
           "Changing the start time, new volunteer spots and registration deadline",
         verb: "Change",
-        targets: [{ target: "event:orientation", locked: true }],
+        targets: [{ target: "event:second-patrol", locked: true }],
       },
     ],
   },
@@ -775,7 +746,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
       {
         id: "b",
         left: 3 * minute,
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
       {
         id: "c",
@@ -813,7 +784,7 @@ export const timerScenarios: (TimerScenario & { section: Section })[] = [
         mine: false,
         blocked: true,
         actorName: "Robin A.",
-        ...person(`Approving ${casey} for patrols`, "Approve"),
+        ...person(`Approving ${casey}'s application`, "Approve"),
       },
     ],
   },

@@ -22,7 +22,7 @@ const values = (extra: Record<string, string> = {}) => {
     result.set(key, value);
   return result;
 };
-test("creation keeps Vancouver wall time and inclusive end date with optional orientation on recurring patrols", () => {
+test("creation keeps Vancouver wall time and inclusive end date on recurring patrols", () => {
   expect(recurringSaveAction(values())).toBeNull();
   expect(
     recurringSaveAction(
@@ -42,18 +42,9 @@ test("creation keeps Vancouver wall time and inclusive end date with optional or
       minNewVolunteerSpots: 2,
       maxNewVolunteers: 4,
       unregisterMinutes: 45,
-      includesOrientation: false,
       open: true,
       hidden: false,
     },
-  });
-  expect(
-    recurringSaveAction(
-      values({ includesOrientation: "true", recurring: "on" }),
-    ),
-  ).toMatchObject({
-    action: "save-series",
-    series: { includesOrientation: true },
   });
 });
 test("this-and-future edits use nominal identities and series versions, not occurrence IDs or UTC offsets", () => {
@@ -65,7 +56,6 @@ test("this-and-future edits use nominal identities and series versions, not occu
     occurrenceDate: "2026-11-01",
     scope: "future",
     publicVisibility: "false",
-    includesOrientation: "true",
     minMedicSpots: "3",
     minNewVolunteerSpots: "1",
     maxNewVolunteers: "2",
@@ -81,7 +71,6 @@ test("this-and-future edits use nominal identities and series versions, not occu
       localTime: "20:30",
       open: false,
       hidden: true,
-      includesOrientation: true,
       minMedicSpots: 3,
       minNewVolunteerSpots: 1,
       maxNewVolunteers: 2,

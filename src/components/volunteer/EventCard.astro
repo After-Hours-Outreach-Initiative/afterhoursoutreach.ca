@@ -22,9 +22,6 @@ import PatrolActivity from "../PatrolActivity.astro";
 import KitCount from "./KitCount.astro";
 import EventEditor from "./EventEditor.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
-import RestoreIcon from "@/components/icons/RestoreIcon.astro";
-import RecurringIcon from "@/components/icons/RecurringIcon.astro";
-import { seriesCadence } from "@/data/event-series";
 import EventRoster from "./EventRoster.astro";
 import PublicEventRoster from "./PublicEventRoster.astro";
 import EventAttendance from "./EventAttendance.astro";
@@ -60,7 +57,6 @@ const endsAt = patrolEnd(event);
 const ongoing = !future && endsAt > now && !event.cancelledAt;
 const closesAt = signupDeadline(event, actor?.role === "organizer");
 const signupsShown = closesAt > now;
-const cadence = seriesCadence(event);
 const unregisterOpen =
   Boolean(event.signedUp) && !event.cancelledAt && signupsShown;
 // Kept in place but unavailable for the rest of a running patrol.
@@ -72,8 +68,7 @@ const registrationOpen =
   !event.cancelledAt &&
   (!future || Boolean(event.inSignupWindow));
 const empty = registrationOpen ? emptySpots(event) : undefined;
-const canAddAttendee =
-  organizer && !event.cancelledAt && event.confirmed < event.spots;
+const canAddAttendee = organizer && !event.cancelledAt;
 const blocked =
   future && event.seriesId && !event.inSignupWindow && !event.cancelledAt
     ? "Registration opens two months before each patrol in this series."
@@ -98,19 +93,12 @@ const blocked =
   data-pending-target={`event:${event.id}`}
   data-event-series={event.seriesId ?? undefined}
   data-event-start={event.startsAt}
-  data-event-label={
-    event.title ||
-    `${event.includesOrientation ? "Orientation + Patrol" : "Patrol"} at ${event.meetingPoint}`
-  }
+  data-event-label={event.title || `Patrol at ${event.meetingPoint}`}
   data-event-type="patrol"
-  data-event-cancelled={event.cancelledAt && event.seriesId ? "" : undefined}
-  data-includes-orientation={String(Boolean(event.includesOrientation))}
 >
   <div class="volunteer-event-layout">
     <div class="volunteer-event-info">
-      {event.cancelledAt ? (
-        <p class="volunteer-hidden volunteer-cancelled">Cancelled</p>
-      ) : event.hidden ? (
+      {event.hidden ? (
         <p class="volunteer-hidden">Public visibility off</p>
       ) : !event.open ? (
         <p class="volunteer-hidden">Registration closed</p>
@@ -135,7 +123,6 @@ const blocked =
                 minNewVolunteerSpots: String(event.minNewVolunteerSpots),
                 maxNewVolunteers: String(event.maxNewVolunteers),
                 unregisterMinutes: String(event.unregisterMinutes),
-                includesOrientation: String(Boolean(event.includesOrientation)),
                 publicVisibility: String(Boolean(event.open && !event.hidden)),
               })}
             />
@@ -153,20 +140,10 @@ const blocked =
             {formatEventDate(event.startsAt)} ·{" "}
           </time>
         )}
-        {!future && !ongoing && "Past event · "}
-        {event.includesOrientation ? "Orientation + Patrol" : "Patrol"}
+        {!future && !ongoing && "Past event · "}Patrol
       </p>
       {organizer && !preview && changes.length > 0 && (
         <PatrolActivity changes={changes} eventId={event.id} />
-      )}
-      {cadence && (
-        <p class="volunteer-event-cadence">
-          <RecurringIcon class="volunteer-event-cadence-icon" />
-          <span>
-            {cadence}
-            {organizer && event.edited ? " · Edited separately" : ""}
-          </span>
-        </p>
       )}
       <p>
         Meeting at{" "}
@@ -266,25 +243,7 @@ const blocked =
           <p data-form-message role="status" hidden />
         </form>
       ) : null}
-      {organizer && future && event.cancelledAt ? (
-        event.restorable ? (
-          // Earlier registrations stay cancelled; restoring reopens the date.
-          <form data-event-restore action="/api/v1/events/action" method="post">
-            <input type="hidden" name="id" value={event.id} />
-            <input type="hidden" name="version" value={event.updatedAt} />
-            <button
-              class="btn btn-quiet"
-              type="submit"
-              disabled={preview}
-              data-loading-label="Restoring…"
-            >
-              <RestoreIcon class="btn-icon" />
-              Restore
-            </button>
-            <p data-form-message role="status" hidden />
-          </form>
-        ) : null
-      ) : organizer && (future || ongoing) ? (
+      {organizer && !event.cancelledAt && (
         <button
           class="btn btn-quiet"
           type="button"
@@ -295,7 +254,7 @@ const blocked =
           <PencilIcon class="btn-icon" />
           Edit
         </button>
-      ) : null}
+      )}
     </div>
   </div>
   {!organizer && endsAt > now && publicRoster.length > 0 && (
@@ -320,7 +279,7 @@ const blocked =
       <AddAttendee event={event} />
     </div>
   )}
-  {organizer && (future || ongoing) && !event.cancelledAt && (
-    <EventEditor event={event} series={ongoing ? undefined : series} />
+  {organizer && !event.cancelledAt && (
+    <EventEditor event={event} series={future ? series : undefined} />
   )}
 </li>

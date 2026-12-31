@@ -6,10 +6,9 @@ import "@/styles/event-calendar.css";
 import "@/styles/signup-move-calendar.css";
 
 interface Props {
-  id: string;
   event: EventRow;
 }
-const { id, event } = Astro.props;
+const { event } = Astro.props;
 // The days are filled in when the dialog opens, from the page's shared list.
 const weekdays = [
   "Sunday",
@@ -46,12 +45,8 @@ const weekdays = [
       <ArrowRightIcon class="size-5" />
     </button>
   </div>
-  <p id={`${id}-help`} class="volunteer-help signup-move-help">
-    Grey circle: current event (not selectable). Choose a circled date or a dot
-    for another event that day.
-  </p>
   <TableScrollFrame label="Move destination calendar">
-    <table aria-describedby={`${id}-help`}>
+    <table>
       <caption class="sr-only">Move destination calendar</caption>
       <thead>
         <tr>

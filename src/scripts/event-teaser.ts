@@ -1,6 +1,5 @@
 interface EventSummary {
   id: string;
-  includesOrientation: number;
   title?: string;
   startsAt: number;
   meetingPoint: string;
@@ -42,7 +41,7 @@ async function renderEvents(root: HTMLElement) {
       heading.className = "text-xl";
       heading.textContent =
         (event.title ? event.title + " · " : "") +
-        `Patrol${event.includesOrientation ? " (includes orientation)" : ""} · ${format.format(new Date(event.startsAt))}`;
+        `Patrol · ${format.format(new Date(event.startsAt))}`;
       const location = document.createElement("p");
       location.className = "mt-2 text-base text-zinc-400";
       location.textContent = event.meetingPoint;

@@ -3,10 +3,8 @@ import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
 import {
   findVolunteer,
-  findVolunteerOrientation,
   viewVolunteerProfile,
   type VolunteerRow,
-  type VolunteerOrientation,
 } from "@/server/db/volunteers";
 import { forwardCookies } from "@/server/auth";
 import { RequestError } from "@/server/http";
@@ -21,7 +19,6 @@ import "@/styles/volunteer.css";
 export const prerender = false;
 let profile;
 let person: VolunteerRow | null = null;
-let orientation: VolunteerOrientation | null = null;
 let applicationProgress: Awaited<ReturnType<typeof loadApplicationProgress>>;
 let accountName = "";
 let accountGreeting = "";
@@ -44,11 +41,6 @@ try {
   person = await findVolunteer(env.DB, actor, Astro.params.id ?? "");
   applicationProgress = await loadApplicationProgress(
     env.DB,
-    Astro.params.id ?? "",
-  );
-  orientation = await findVolunteerOrientation(
-    env.DB,
-    actor,
     Astro.params.id ?? "",
   );
 } catch (error) {
@@ -88,12 +80,7 @@ const returnUrl = volunteerListReturnUrl(
     </span>
   </a>
   <section class="volunteer-panel">
-    <VolunteerProfileView
-      {profile}
-      {person}
-      {orientation}
-      progress={applicationProgress}
-    />
+    <VolunteerProfileView {profile} {person} progress={applicationProgress} />
   </section>
 </AccountLayout>
 <script>

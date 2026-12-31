@@ -6,8 +6,6 @@ import { eventViewVersion } from "../src/server/events/version";
 test("view versions detect capacity, signups, visibility and access changes without sending details", async () => {
   const event: EventRow = {
     id: "event",
-    type: "orientation",
-    includesOrientation: 1,
     seriesId: null,
     occurrenceDate: null,
     inSignupWindow: 1,
@@ -33,7 +31,6 @@ test("view versions detect capacity, signups, visibility and access changes with
     seriesConfirmed: 0,
     intervalWeeks: null,
     edited: 0,
-    restorable: 0,
     signedUp: 0,
   };
   const actor: Actor = {
@@ -99,7 +96,6 @@ test("view versions detect capacity, signups, visibility and access changes with
   expect(await eventViewVersion([event], actor)).toBe(original);
   for (const update of [
     { confirmed: 1 },
-    { includesOrientation: 0 },
     { newVolunteerConfirmed: 1 },
     { availableSpots: 0 },
     { futureConfirmed: 1 },
@@ -159,10 +155,8 @@ test("view versions detect capacity, signups, visibility and access changes with
       addedByName: null,
       completed: 0,
       patrolApproved: 0,
-      patrolApprovedById: null,
-      patrolApprovedByName: null,
-      patrolApprovedAt: null,
       statusVersion: 0,
+      ogAction: null,
       category: "new-volunteer" as const,
       medicMark: 0,
     },
@@ -178,9 +172,6 @@ test("view versions detect capacity, signups, visibility and access changes with
     { addedByName: "Updated organizer name" },
     { completed: 1 },
     { patrolApproved: 1 },
-    { patrolApprovedById: "organizer" },
-    { patrolApprovedByName: "Robin V." },
-    { patrolApprovedAt: 1 },
     { statusVersion: 1 },
     { category: "medic" as const },
     { medicMark: 1 },

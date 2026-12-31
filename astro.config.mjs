@@ -33,6 +33,8 @@ if (
 
 // https://astro.build/config
 export default defineConfig({
+  // The toolbar covers controls near the bottom of the page in browser tests.
+  devToolbar: { enabled: process.env.AHO_UI_TEST_SERVER !== "1" },
   // Canonical links and the sitemap always name the production site, so
   // previews never compete with it in search results.
   site: "https://afterhoursoutreach.ca",

@@ -80,30 +80,7 @@ import { maxUnregisterMinutes } from "@/data/event-unregistration";
       <input type="hidden" name="selection" />
       <input type="hidden" name="initial" />
       <div class="volunteer-fields">
-        <FieldGroup id="bulk-type-time-group" heading="Type and time">
-          <fieldset class="volunteer-radio-field volunteer-wide">
-            <legend>Event type</legend>
-            <div class="volunteer-radio-group">
-              {(
-                [
-                  ["true", "Orientation + Patrol"],
-                  ["false", "Patrol"],
-                ] as const
-              ).map(([value, text]) => (
-                <label class="volunteer-check">
-                  <input
-                    type="radio"
-                    name="includesOrientation"
-                    value={value}
-                  />
-                  <span>{text}</span>
-                </label>
-              ))}
-            </div>
-            <p class="volunteer-help volunteer-bulk-mixed">
-              Varies across the selected events.
-            </p>
-          </fieldset>
+        <FieldGroup id="bulk-time-group" heading="Time">
           <div class="volunteer-field">
             <label for="bulk-startTime">Start time</label>
             <input
@@ -164,7 +141,6 @@ import { maxUnregisterMinutes } from "@/data/event-unregistration";
             id="bulk-spots"
             name="spots"
             label="Volunteer spots"
-            help="Total places, including the reserved ones below."
             describedBy="bulk-capacity-help"
             min="1"
             max="100"
@@ -182,28 +158,15 @@ import { maxUnregisterMinutes } from "@/data/event-unregistration";
             </p>
             {(
               [
-                [
-                  "minMedicSpots",
-                  "Minimum medic spots",
-                  "Held for approved medics.",
-                ],
-                [
-                  "minNewVolunteerSpots",
-                  "Minimum new volunteer spots",
-                  "Held for new volunteers when orientation is included.",
-                ],
-                [
-                  "maxNewVolunteers",
-                  "Maximum new volunteers",
-                  "Cap on new volunteers when orientation is included.",
-                ],
+                ["minMedicSpots", "Minimum medic spots"],
+                ["minNewVolunteerSpots", "Minimum new volunteer spots"],
+                ["maxNewVolunteers", "Maximum new volunteers"],
               ] as const
-            ).map(([name, label, help]) => (
+            ).map(([name, label]) => (
               <StepperField
                 id={`bulk-${name}`}
                 name={name}
                 label={label}
-                help={help}
                 describedBy="bulk-capacity-help"
                 min="0"
                 max="100"

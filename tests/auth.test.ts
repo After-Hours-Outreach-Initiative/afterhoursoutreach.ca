@@ -2636,6 +2636,11 @@ test("passwordless two-factor enrollment and login cannot bypass the authenticat
 });
 
 test("authenticator removal requires recent verified sign-in, current TOTP and confirmation before re-enrollment", async () => {
+  // Attempts are counted per clock minute, so keep them all in one.
+  vi.useFakeTimers({
+    toFake: ["Date"],
+    now: Math.floor(Date.now() / 60_000) * 60_000,
+  });
   const signedIn = await signIn();
   const sibling = cookies(
     await request(
@@ -2965,6 +2970,7 @@ test("origins and redirect targets are checked; JSON bodies are bounded even wit
       "/applications?approval=awaiting&q=Alex",
       "/applications?approval=awaiting&q=Alex",
     ],
+    ["/documents", "/documents"],
     ["/apply?step=review", "/apply?step=review"],
     ["/volunteer/account?tab=sessions", "/volunteer/account?tab=sessions"],
     ["/applications?q=Alex", "/applications?q=Alex"],

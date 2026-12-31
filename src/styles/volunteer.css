@@ -818,7 +818,6 @@ body:has(
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "label stepper"
-    "help help"
     "error error";
   align-items: center;
   gap: 0.25rem 1rem;
@@ -830,27 +829,8 @@ body:has(
 .volunteer-stepper-field > .volunteer-stepper {
   grid-area: stepper;
 }
-.volunteer-stepper-field > .volunteer-help {
-  grid-area: help;
-  margin: 0;
-}
 .volunteer-stepper-field > [data-error] {
   grid-area: error;
-}
-@container (min-width: 32rem) {
-  .volunteer-stepper-field {
-    grid-template-areas:
-      "label stepper"
-      "help stepper"
-      "error error";
-    row-gap: 0.125rem;
-  }
-  .volunteer-stepper-field:has(> .volunteer-help) > label {
-    align-self: end;
-  }
-  .volunteer-stepper-field > .volunteer-help {
-    align-self: start;
-  }
 }
 .volunteer-stepper {
   display: grid;
@@ -914,18 +894,11 @@ body:has(
 .volunteer-spot-limits > .volunteer-stepper-field + .volunteer-stepper-field {
   border-top: var(--volunteer-border);
 }
-.volunteer-form:not(:has([name="includesOrientation"][value="true"]:checked))
-  .volunteer-stepper-field:has(
-    input:is([name="minNewVolunteerSpots"], [name="maxNewVolunteers"])
-  ) {
-  display: none;
-}
 @container (width < 24rem) {
   .volunteer-stepper-field-primary {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "label"
-      "help"
       "stepper"
       "error";
   }
@@ -939,7 +912,6 @@ body:has(
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "label"
-      "help"
       "stepper"
       "error";
   }
@@ -1873,28 +1845,6 @@ body:has(
   padding-top: 0;
   border-top: 0;
 }
-.patrol-approval {
-  min-width: 0;
-  margin-bottom: 2.5rem;
-  padding: 1rem;
-  border: 1px solid #27272a;
-  border-radius: 0.625rem;
-  background: #111318;
-}
-.patrol-approval > h2 {
-  @apply text-lg;
-}
-.patrol-approval > p {
-  margin-top: 0.5rem;
-  color: #a1a1aa;
-  font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: break-word;
-}
-.patrol-approval .account-profile-summary dl {
-  grid-template-columns: minmax(0, 1fr);
-}
-.patrol-approval-actions,
 .organizer-application-review-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1902,7 +1852,6 @@ body:has(
   gap: 0.75rem;
   margin-top: 1rem;
 }
-.patrol-approval-actions > .volunteer-form,
 .organizer-application-review-actions > .volunteer-form {
   min-width: 0;
   max-width: 100%;
@@ -1910,7 +1859,6 @@ body:has(
   padding: 0;
   border: 0;
 }
-.patrol-approval .btn,
 .organizer-application-review-details .btn {
   max-width: 100%;
   white-space: normal;
@@ -2191,10 +2139,6 @@ body:has(
   color: #fcd34d;
   margin: 0 0 0.75rem;
 }
-/* Matches cancelled dates in the event calendar. */
-.volunteer-event-card .volunteer-cancelled {
-  color: #f87171;
-}
 .volunteer-roster {
   margin-top: 0.5rem;
   border-top: 1px solid #27272a;
@@ -2276,13 +2220,6 @@ body:has(
   white-space: normal;
   @apply text-sm/[inherit];
   color: #a1a1aa;
-}
-.event-roster-orientation {
-  margin-top: 0.75rem;
-}
-.event-roster-orientation .btn {
-  max-width: 100%;
-  white-space: normal;
 }
 .event-roster-actions {
   flex-shrink: 0;
@@ -2598,17 +2535,6 @@ body:has(
     outline: 3px solid #a5b4fc;
     outline-offset: 3px;
   }
-}
-.volunteer-event-cadence {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375em;
-}
-.volunteer-event-cadence .volunteer-event-cadence-icon {
-  width: 1em;
-  height: 1em;
-  flex-shrink: 0;
-  align-self: center;
 }
 /* Reads as another line of the card's details, and opens the counts. */
 .volunteer-event-kits {

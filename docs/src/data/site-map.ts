@@ -26,6 +26,7 @@ export const siteMap: SiteMapNode[] = [
       { path: "/apply" },
       { path: "/volunteer/account" },
       { path: "/events" },
+      { path: "/documents" },
     ],
   },
   {

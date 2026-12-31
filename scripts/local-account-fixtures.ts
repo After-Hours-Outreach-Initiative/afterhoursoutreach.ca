@@ -27,7 +27,7 @@ export function localAccountFixtures(now = Date.now()) {
   const submittedAt = now - 14 * 86_400_000;
   const naloxoneAt = now - 13 * 86_400_000;
   const approvedAt = now - 12 * 86_400_000;
-  // Create every identity first: patrol approvals must reference a real organizer.
+  // Create every identity first: approvals must reference a real organizer.
   for (const preset of manualAccountPresets) {
     const person = manualProfileFixture(preset, now);
     statements.push(`INSERT INTO user (id, name, email, email_verified, role, created_at, updated_at)
@@ -139,20 +139,20 @@ export function localAccountFixtures(now = Date.now()) {
         `${vancouverInput(now + days * 86_400_000).slice(0, 10)}T${time}`,
       ),
     );
-  // Every event uses the current patrol + includesOrientation model. A private
+  // Every event is a patrol. A private
   // historical fixture supplies real attendance records for experienced presets.
-  for (const [key, days, time, orientation] of [
-    ["orientation", 3, "18:00", true],
-    ["patrol", 5, "20:30", false],
-    ["past-orientation", 1, "18:00", true],
+  for (const [key, days, time, point] of [
+    ["orientation", 3, "18:00", "Strathcona Community Centre"],
+    ["patrol", 5, "20:30", "Lord Strathcona Elementary School"],
+    ["past-orientation", 1, "18:00", "Strathcona Community Centre"],
   ] as const) {
     statements.push(`INSERT INTO event (id, type, includes_orientation, starts_at, meeting_point, spots, open, hidden, created_by, created_at, updated_at)
-      SELECT ${quote(eventId(key))}, 'patrol', ${Number(orientation)}, ${date(days, time)},
-      ${quote(orientation ? "Strathcona Community Centre" : "Lord Strathcona Elementary School")}, 12, 1, 0, ${organizer}, ${now}, ${now}
+      SELECT ${quote(eventId(key))}, 'patrol', 1, ${date(days, time)},
+      ${quote(point)}, 12, 1, 0, ${organizer}, ${now}, ${now}
       WHERE NOT EXISTS (SELECT 1 FROM event WHERE id=${quote(eventId(key))})
       AND EXISTS (SELECT 1 FROM user WHERE id=${organizer} AND email='organizer.v2.local@example.org' AND role='organizer')`);
   }
-  // A recurring Orientation + Patrol every two weeks on Tuesday, from the next
+  // A recurring patrol every two weeks on Tuesday, from the next
   // Tuesday. Its dates are generated when events are read.
   const today = vancouverInput(now).slice(0, 10);
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
@@ -166,18 +166,18 @@ export function localAccountFixtures(now = Date.now()) {
   // Historical attendance is inserted only with its newly-created hidden event;
   // reseeding never restores a developer-deleted signup.
   for (const preset of manualAccountPresets.filter(
-    ({ orientation }) => orientation !== "none",
+    ({ registration }) => registration !== "none",
   )) {
     const id = quote(preset.id);
     const email = quote(manualProfileFixture(preset, now).email);
     const signup = quote(`local-account-v2-signup-${preset.key}`);
-    const attended = preset.orientation === "attended";
+    const attended = preset.registration === "attended";
     const target = attended ? past : quote(eventId("orientation"));
     statements.push(`INSERT INTO signup (id, user_id, event_id, created_at, updated_at)
         SELECT ${signup}, ${id}, ${target}, ${attended ? date(-8, "18:00") : now}, ${attended ? date(-8, "18:00") : now}
         FROM event e JOIN volunteer_status v ON v.user_id=${id} JOIN profile p ON p.user_id=v.user_id
         WHERE e.id=${target} AND e.open=1 AND e.hidden=0 AND e.cancelled_at IS NULL
-        AND coalesce(e.includes_orientation, e.type='orientation') AND e.starts_at>${now}
+        AND e.starts_at>${now}
         AND ${
           attended
             ? `e.created_at=${now} AND e.updated_at=${now}`
@@ -194,7 +194,7 @@ export function localAccountFixtures(now = Date.now()) {
             AND ${newVolunteerSql("s.user_id")})-CASE WHEN ${newVolunteerSql(id)} THEN 1 ELSE 0 END)<=e.spots
         AND (v.patrol_approved=1 OR NOT EXISTS (SELECT 1 FROM signup s JOIN event booked ON booked.id=s.event_id
           WHERE s.user_id=${id} AND s.status='confirmed' AND booked.cancelled_at IS NULL
-          AND booked.starts_at>${now} AND coalesce(booked.includes_orientation, booked.type='orientation')))
+          AND booked.starts_at>${now}))
         AND NOT EXISTS (SELECT 1 FROM signup WHERE id=${signup})
         AND NOT EXISTS (SELECT 1 FROM signup WHERE user_id=${id} AND event_id=${target} AND status='confirmed')`);
   }

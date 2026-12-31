@@ -282,6 +282,7 @@ export const volunteerStatus = sqliteTable(
       .notNull()
       .default(false),
     application_rejection_reason: text(),
+    // Legacy SQL name for "no longer new"; see new-volunteers.ts.
     patrol_approved: integer({ mode: "boolean" }).notNull().default(false),
     approved_by: text().references(() => user.id),
     approved_at: timestamp(),
@@ -415,8 +416,8 @@ export const event = sqliteTable(
   "event",
   {
     id: text().primaryKey(),
-    // Legacy storage only: every event is a patrol. Null overrides below inherit
-    // this historical orientation flag without rewriting events or their history.
+    // Every event is a patrol. This and the includes_orientation columns are no
+    // longer read; a later migration removes them.
     type: text({ enum: ["patrol", "orientation"] }).notNull(),
     includes_orientation: integer({ mode: "boolean" }),
     series_id: text().references(() => patrolSeries.id),
@@ -472,12 +473,14 @@ export const signup = sqliteTable(
     user_id: text().references(() => user.id),
     // The organizer who added this event-local registration; NULL for legacy rows.
     added_by: text().references(() => user.id),
-    // Attribution only for approval performed from this roster entry.
+    // Set on the patrol that ended this volunteer's time as new.
     patrol_approved_by: text().references(() => user.id),
     patrol_approved_at: timestamp(),
     manual_name: text(),
     manual_medic: integer({ mode: "boolean" }).notNull().default(false),
     manual_new: integer({ mode: "boolean" }).notNull().default(false),
+    // An organizer confirmed adding this person past the event's places.
+    over_limits: integer({ mode: "boolean" }).notNull().default(false),
     status: text({ enum: ["confirmed", "cancelled"] })
       .notNull()
       .default("confirmed"),

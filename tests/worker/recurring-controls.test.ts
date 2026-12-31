@@ -96,6 +96,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       meetingPoint: "Recurring meeting point",
       meetingPointUrl: "",
       spots: 3,
+      minNewVolunteerSpots: 0,
       open: true,
       hidden: false,
     };
@@ -109,12 +110,13 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       action: "save-series",
       series: {
         ...seriesInput,
-        includesOrientation: true,
         spots: 1,
       },
     });
     expect(tooSmall.status).toBe(400);
-    expect(await tooSmall.text()).toContain("reserved medic places");
+    expect(await tooSmall.text()).toContain(
+      "reserved medic and new volunteer places",
+    );
     await ok(
       await action(
         { action: "save-series", series: seriesInput },
@@ -160,11 +162,11 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
         id: initial[1].id,
         version: initial[1].version,
         event: {
-          type: "patrol",
           startsAt: new Date(Date.now() + 60 * 86_400_000).toISOString(),
           meetingPoint: "Individual exception",
           meetingPointUrl: "",
           spots: 3,
+          minNewVolunteerSpots: 0,
           open: true,
           hidden: false,
         },
@@ -183,6 +185,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
           meetingPoint: "Changed recurring meeting point",
           meetingPointUrl: "",
           spots: 3,
+          minNewVolunteerSpots: 0,
           open: true,
           hidden: false,
         },
@@ -211,6 +214,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
           meetingPoint: "Stale",
           meetingPointUrl: "",
           spots: 3,
+          minNewVolunteerSpots: 0,
           open: true,
           hidden: false,
         },
@@ -222,7 +226,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     const far = { id: `patrol:${series.id}:${farDate}` };
     await DB.prepare(
       `INSERT INTO event (id,type,series_id,occurrence_date,starts_at,meeting_point,spots,created_by,created_at,updated_at)
-      VALUES (?,'patrol',?,?,?,'Changed recurring meeting point',3,?,0,0)`,
+      VALUES (?,'patrol',?,?,?,'Changed recurring meeting point',5,?,0,0)`,
     )
       .bind(
         far.id,
@@ -300,11 +304,11 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       await action({
         action: "save",
         event: {
-          includesOrientation: false,
           startsAt: new Date(Date.now() + 86_400_000).toISOString(),
           meetingPoint: "One-off management event",
           meetingPointUrl: "",
           spots: 3,
+          minNewVolunteerSpots: 0,
           open: true,
           hidden: false,
         },
@@ -359,7 +363,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       await action({ action: "join", id: initial[0].id }, volunteer.cookie),
     );
 
-    // A cancelled series date stays listed for organizers, who can restore it.
+    // A cancelled series date leaves the organizer list.
     const occurrenceCount = await occurrences.count();
     const lastId = `patrol:${series.id}:${addCalendarDays(firstDate, 56)}`;
     const lastCard = organizerPage.locator(`[data-live-event="${lastId}"]`);
@@ -373,36 +377,13 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
         reason: "",
       }),
     );
-    await expect(lastCard.locator(".volunteer-hidden")).toHaveText(
-      "Cancelled",
-      { timeout: 15_000 },
-    );
-    await expect(occurrences).toHaveCount(occurrenceCount);
-    await lastCard
-      .getByRole("button", { name: "Restore", exact: true })
-      .click();
-    await organizerPage
-      .getByRole("dialog", { name: "Restore this event?", exact: true })
-      .getByRole("button", { name: "Restore", exact: true })
-      .click();
-    await expect(lastCard.locator(".volunteer-hidden")).toHaveCount(0);
-    await expect(
-      lastCard.getByRole("button", { name: "Edit", exact: true }),
-    ).toBeFocused();
-    expect(
-      await DB.prepare("SELECT cancelled_at FROM event WHERE id=?")
-        .bind(lastId)
-        .first("cancelled_at"),
-    ).toBeNull();
+    await expect(lastCard).toHaveCount(0, { timeout: 15_000 });
+    await expect(occurrences).toHaveCount(occurrenceCount - 1);
 
     await organizerPage
       .getByRole("button", { name: "Create", exact: true })
       .click();
     const creator = organizerPage.locator("#event-editor-new");
-    await creator
-      .getByRole("group", { name: "Event type" })
-      .getByText("Orientation + Patrol", { exact: true })
-      .click();
     await expect(creator.locator("[data-recurrence-controls]")).toBeVisible();
     await creator.locator('[name="recurring"]').check();
     await expect(creator.locator('[name="intervalWeeks"]')).toBeEnabled();
@@ -426,11 +407,11 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     expect(uiSeries).toBeTruthy();
     expect(
       await DB.prepare(
-        "SELECT includes_orientation FROM patrol_series WHERE id=?",
+        "SELECT min_new_volunteer_spots FROM patrol_series WHERE id=?",
       )
         .bind(uiSeries)
-        .first("includes_orientation"),
-    ).toBe(1);
+        .first("min_new_volunteer_spots"),
+    ).toBe(2);
     const uiDate = addCalendarDays(firstDate, 42);
     const uiId = `patrol:${uiSeries}:${uiDate}`;
     const uiCard = organizerPage.locator(`[data-live-event="${uiId}"]`);
@@ -438,10 +419,8 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     const editor = uiCard.locator("dialog");
     await expect(editor).toBeVisible();
     await expect(
-      editor
-        .getByRole("group", { name: "Event type" })
-        .getByRole("radio", { name: "Orientation + Patrol", exact: true }),
-    ).toBeChecked();
+      editor.getByLabel("Minimum new volunteer spots", { exact: true }),
+    ).toHaveValue("2");
     await expect(editor.getByLabel("Repeat every (weeks)")).toHaveValue("2");
     // Like Google Calendar, Save asks which events to change.
     const prompt = organizerPage.locator("dialog").filter({
@@ -469,9 +448,8 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     await expect(editor).toBeVisible();
     await editor.getByLabel("Repeat every (weeks)").fill("2");
     await editor
-      .getByRole("group", { name: "Event type" })
-      .getByText("Patrol", { exact: true })
-      .click();
+      .getByLabel("Minimum new volunteer spots", { exact: true })
+      .fill("1");
     await editor
       .getByLabel("Meeting point", { exact: true })
       .fill("UI future meeting point");
@@ -487,25 +465,24 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     await expect(uiCard).toContainText("UI future meeting point");
     expect(
       await DB.prepare(
-        "SELECT includes_orientation FROM patrol_series_template WHERE series_id=?",
+        "SELECT min_new_volunteer_spots FROM patrol_series_template WHERE series_id=?",
       )
         .bind(uiSeries)
-        .first("includes_orientation"),
-    ).toBe(0);
-    // The same orientation setting can then be overridden on just this patrol.
+        .first("min_new_volunteer_spots"),
+    ).toBe(1);
+    // The same setting can then be overridden on just this patrol.
     await uiCard.getByRole("button", { name: "Edit", exact: true }).click();
     await uiCard
       .locator("dialog")
-      .getByRole("group", { name: "Event type" })
-      .getByText("Orientation + Patrol", { exact: true })
-      .click();
+      .getByLabel("Minimum new volunteer spots", { exact: true })
+      .fill("2");
     await saveTo(uiCard.locator("dialog"));
     await expect(uiCard.locator("dialog")).not.toBeVisible();
     expect(
-      await DB.prepare("SELECT includes_orientation FROM event WHERE id=?")
+      await DB.prepare("SELECT min_new_volunteer_spots FROM event WHERE id=?")
         .bind(uiId)
-        .first("includes_orientation"),
-    ).toBe(1);
+        .first("min_new_volunteer_spots"),
+    ).toBe(2);
 
     // All events: a new time and a weekly cadence from the next upcoming date.
     const uiFirstCard = organizerPage.locator(
@@ -621,29 +598,29 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     await expect(
       page.locator(`[data-live-event="${initial[0].id}"]`),
     ).toBeVisible();
-    // Every date in the next two months is listed; the started one moves to history.
-    for (const days of [28, 42, 56])
+    // Every date in the next two months is listed; the started one stays until it ends.
+    for (const days of [28, 42])
       await expect(
         page.locator(
           `[data-live-event="patrol:${series.id}:${addCalendarDays(firstDate, days)}"]`,
         ),
       ).toBeVisible();
-    await expect(
-      page.locator(`[data-event-list] [data-live-event="${initial[0].id}"]`),
-    ).toHaveCount(0, { timeout: 15_000 });
-    const pastCard = page.locator(
-      `[data-past-event-list] [data-live-event="${initial[0].id}"]`,
+    await expect(page.locator(`[data-live-event="${lastId}"]`)).toHaveCount(0);
+    const startedCard = page.locator(
+      `[data-event-list] [data-live-event="${initial[0].id}"]`,
     );
-    await expect(pastCard).toBeVisible();
-    await expect(pastCard).toContainText("You registered");
+    await expect(startedCard.locator(".patrol-ongoing")).toHaveText("Ongoing", {
+      timeout: 15_000,
+    });
+    await expect(startedCard).toContainText("Registered");
     // The default unregister window stays open after the start.
-    await expect(pastCard.locator("[data-live-signup] button")).toHaveText(
+    await expect(startedCard.locator("[data-live-signup] button")).toHaveText(
       "Unregister",
     );
     await expect(
       page.getByRole("group", { name: "Filter events" }),
     ).toHaveCount(0);
-    await expect(pastCard).toBeVisible();
+    await expect(startedCard).toBeVisible();
     expect(
       await DB.prepare(
         "SELECT count(*) n FROM signup WHERE event_id=? AND status='confirmed'",

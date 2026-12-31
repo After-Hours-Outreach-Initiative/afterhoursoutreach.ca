@@ -61,7 +61,7 @@ export function safeReturnTo(value: string | undefined): string {
     const url = new URL(value, "https://local.invalid");
     if (
       url.origin !== "https://local.invalid" ||
-      !/^\/(?:volunteer(?:\/account)?|(?:volunteers|applications)(?:\/[^/]+)?|events|apply)\/?$/.test(
+      !/^\/(?:volunteer(?:\/account)?|(?:volunteers|applications)(?:\/[^/]+)?|events|documents|apply)\/?$/.test(
         url.pathname,
       )
     )

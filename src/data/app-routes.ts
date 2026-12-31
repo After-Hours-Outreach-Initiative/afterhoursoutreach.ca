@@ -4,6 +4,7 @@ export const appRoutes: ReadonlySet<string> = new Set([
   "/volunteer",
   "/applications",
   "/volunteers",
+  "/documents",
   "/volunteer/account",
 ]);
 

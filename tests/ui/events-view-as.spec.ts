@@ -22,11 +22,12 @@ test("organizers preview events as a volunteer type or a volunteer, read-only @s
   await expect(page.locator("[data-view-as-notice]")).toContainText(
     "Viewing events as New volunteer",
   );
-  // New volunteers only see orientation events, and nothing can be submitted.
+  // New volunteers see every patrol, and nothing can be submitted.
   const cards = page.locator("[data-event-list] [data-live-event]");
-  expect(await cards.count()).toBeGreaterThan(0);
-  for (const card of await cards.all())
-    await expect(card).toHaveAttribute("data-includes-orientation", "true");
+  for (const id of ["orientation", "patrol"])
+    await expect(
+      cards.and(page.locator(`[data-live-event="local-fixture-event-${id}"]`)),
+    ).toHaveCount(1);
   await expect(page.locator("[data-live-signup]")).toHaveCount(0);
   await expect(
     page.locator("[data-show-dialog^='event-editor'], [data-bulk-select-mode]"),

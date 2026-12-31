@@ -2,14 +2,12 @@
 import type {
   viewVolunteerProfile,
   VolunteerRow,
-  VolunteerOrientation,
 } from "@/server/db/volunteers";
 import { profileFormSections } from "@/data/application";
 import { personFullName } from "@/data/person-name";
 import ApplicationProgressMini from "@/components/volunteer/ApplicationProgressMini.astro";
 import AccountProfileAnswers from "@/components/volunteer/AccountProfileAnswers.astro";
 import VolunteerControls from "@/components/volunteer/VolunteerControls.astro";
-import PatrolApproval from "@/components/volunteer/PatrolApproval.astro";
 import PageContents from "@/components/volunteer/PageContents.astro";
 import PersonHeading from "@/components/volunteer/PersonHeading.astro";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon.astro";
@@ -17,13 +15,11 @@ import type { ApplicationProgress } from "@/server/db/application-progress";
 interface Props {
   profile: NonNullable<Awaited<ReturnType<typeof viewVolunteerProfile>>>;
   person: VolunteerRow;
-  orientation: VolunteerOrientation | null;
   progress: ApplicationProgress;
 }
-const { profile, person, orientation, progress } = Astro.props;
+const { profile, person, progress } = Astro.props;
 const profileSections = profileFormSections();
 const contents = [
-  { id: "patrol-approval-heading", heading: "Patrol Approval" },
   ...(person.applicationApproved
     ? [
         { id: "volunteer-profile-panel", heading: "Profile" },
@@ -58,11 +54,6 @@ const contents = [
   </div>
   <PageContents entries={contents} heading="Sections" idleHeading="Sections" />
   <div data-volunteer-profile-body>
-    <PatrolApproval
-      {person}
-      {orientation}
-      accessChangedBy={profile.patrolAccessChangedBy}
-    />
     {Boolean(person.applicationApproved) && (
       <section
         id="volunteer-profile-panel"

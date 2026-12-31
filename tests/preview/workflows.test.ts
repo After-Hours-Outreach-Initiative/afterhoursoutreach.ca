@@ -328,6 +328,7 @@ test("built Preview walkthrough: submission suppression, conflicts, approval que
             meetingPoint: "Sample recurring point",
             meetingPointUrl: "",
             spots: 3,
+            minNewVolunteerSpots: 0,
             open: true,
             hidden: false,
           },
@@ -354,19 +355,11 @@ test("built Preview walkthrough: submission suppression, conflicts, approval que
         reason: "",
       }),
     );
-    await ok(
-      await action({
-        action: "restore-occurrence",
-        id: secondId,
-        version: await eventVersion(secondId),
-      }),
-    );
     await page.goto(`${origin}/events`);
-    const secondCard = page.locator(`[data-live-event="${secondId}"]`);
-    await expect(secondCard).toBeVisible();
-    await expect(
-      secondCard.getByRole("button", { name: "Edit", exact: true }),
-    ).toBeEnabled();
+    await expect(page.locator(`[data-live-event="${eventId}"]`)).toBeVisible();
+    await expect(page.locator(`[data-live-event="${secondId}"]`)).toHaveCount(
+      0,
+    );
     const version = () =>
       DB.prepare("SELECT updated_at FROM patrol_series WHERE id=?")
         .bind(created.id)
@@ -383,6 +376,7 @@ test("built Preview walkthrough: submission suppression, conflicts, approval que
           meetingPoint: "Sample changed point",
           meetingPointUrl: "",
           spots: 3,
+          minNewVolunteerSpots: 0,
           open: true,
           hidden: false,
         },
@@ -405,12 +399,14 @@ test("built Preview walkthrough: submission suppression, conflicts, approval que
     const visible = (await (
       await ok(await send("/api/v1/events", undefined, applicant.cookie))
     ).json()) as { events: { id: string }[] };
-    assert.equal(
-      visible.events.filter((event) =>
-        event.id.startsWith(`patrol:${created.id}:`),
-      ).length,
-      5,
-    );
+    const visibleIds = visible.events.map((event) => event.id);
+    for (const days of [0, 28, 42])
+      assert.ok(
+        visibleIds.includes(
+          `patrol:${created.id}:${addCalendarDays(firstDate, days)}`,
+        ),
+      );
+    assert.ok(!visibleIds.includes(secondId));
     await ok(
       await action({
         action: "stop-series",

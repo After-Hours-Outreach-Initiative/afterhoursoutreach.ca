@@ -1,2 +1,3 @@
-# Keep line endings the same on every computer. Migration checks compare exact file contents.
+# Keep line endings the same on every computer. Migrations and their rules are
+# checked byte for byte, so Windows must keep their line endings.
 * text=auto eol=lf

@@ -8,7 +8,6 @@ export function emptySpots(
     | "confirmed"
     | "medicConfirmed"
     | "newVolunteerConfirmed"
-    | "includesOrientation"
     | "minMedicSpots"
     | "minNewVolunteerSpots"
   >,
@@ -19,12 +18,10 @@ export function emptySpots(
     empty,
     Math.max(0, event.minMedicSpots - event.medicConfirmed),
   );
-  const newVolunteer = event.includesOrientation
-    ? Math.min(
-        empty - medic,
-        Math.max(0, event.minNewVolunteerSpots - event.newVolunteerConfirmed),
-      )
-    : 0;
+  const newVolunteer = Math.min(
+    empty - medic,
+    Math.max(0, event.minNewVolunteerSpots - event.newVolunteerConfirmed),
+  );
   return { open: empty - medic - newVolunteer, medic, newVolunteer };
 }
 

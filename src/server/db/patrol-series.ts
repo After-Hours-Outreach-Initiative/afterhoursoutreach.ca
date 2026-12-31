@@ -1,4 +1,3 @@
-import { assertOrientationKept } from "./orientation-check";
 import { z } from "zod";
 import {
   patrolSeriesChangedEmail,
@@ -24,8 +23,8 @@ import {
   type Actor,
 } from "./access";
 import { databaseWriteError } from "./errors";
-import { includesOrientationSql, nowMsSql } from "./sql";
-import { orientationCapacityMessage, validOrientationCapacity } from "./policy";
+import { nowMsSql } from "./sql";
+import { eventCapacityMessage, validEventCapacity } from "./policy";
 import {
   eventSettingFields,
   eventSettingInputFields,
@@ -56,11 +55,10 @@ export const patrolSeriesSchema = z
     ...eventSettingFields,
     open: z.boolean(),
     hidden: z.boolean(),
-    includesOrientation: z.boolean().default(false),
   })
   .refine((value) => !value.endDate || value.endDate >= value.firstDate)
-  .refine(validOrientationCapacity, {
-    message: orientationCapacityMessage,
+  .refine(validEventCapacity, {
+    message: eventCapacityMessage,
     path: ["spots"],
   });
 
@@ -84,7 +82,6 @@ export interface PatrolSeriesRow extends EventLimits {
   unregisterMinutes: number;
   open: number;
   hidden: number;
-  includesOrientation: number;
   generationUntil: number;
   createdBy: string;
   createdAt: number;
@@ -95,7 +92,7 @@ const seriesColumns = `id, first_date AS firstDate, local_time AS localTime,
   title AS title, end_time AS endTime, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl,
    spots, min_medic_spots AS minMedicSpots, min_new_volunteer_spots AS minNewVolunteerSpots,
    max_new_volunteers AS maxNewVolunteers, unregister_minutes AS unregisterMinutes,
-   open, hidden, includes_orientation AS includesOrientation, generation_until AS generationUntil,
+   open, hidden, generation_until AS generationUntil,
   created_by AS createdBy, created_at AS createdAt, updated_at AS updatedAt`;
 
 export const patrolTemplateSchema = z
@@ -113,11 +110,10 @@ export const patrolTemplateSchema = z
     unregisterMinutes: true,
     open: true,
     hidden: true,
-    includesOrientation: true,
   })
   .extend({ dayOffset: z.number().int().min(-366).max(366).default(0) })
-  .refine(validOrientationCapacity, {
-    message: orientationCapacityMessage,
+  .refine(validEventCapacity, {
+    message: eventCapacityMessage,
     path: ["spots"],
   });
 export type PatrolTemplateInput = z.infer<typeof patrolTemplateSchema>;
@@ -133,14 +129,13 @@ export const patrolTemplateRequestSchema = z
   .partial();
 export interface PatrolTemplate extends Omit<
   PatrolTemplateInput,
-  "open" | "hidden" | "meetingPointUrl" | "includesOrientation"
+  "open" | "hidden" | "meetingPointUrl"
 > {
   effectiveDate: string;
   /** Null keeps the earlier cadence; a value restarts it from effectiveDate. */
   intervalWeeks?: number | null;
   open: number;
   hidden: number;
-  includesOrientation: number;
   meetingPointUrl: string | null;
 }
 export async function listPatrolTemplates(
@@ -159,7 +154,7 @@ async function readTemplates(db: Env["DB"], seriesId: string) {
     day_offset AS dayOffset, interval_weeks AS intervalWeeks, title AS title, end_time AS endTime, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl,
      spots, min_medic_spots AS minMedicSpots, min_new_volunteer_spots AS minNewVolunteerSpots,
      max_new_volunteers AS maxNewVolunteers, unregister_minutes AS unregisterMinutes,
-     open, hidden, includes_orientation AS includesOrientation FROM patrol_series_template WHERE series_id = ? ORDER BY effective_date`,
+     open, hidden FROM patrol_series_template WHERE series_id = ? ORDER BY effective_date`,
       )
       .bind(seriesId)
       .all<PatrolTemplate>()
@@ -222,16 +217,6 @@ function onCadence(
   const cadence = seriesCadenceAt(series, templates, date);
   const days = dayNumber(date) - dayNumber(cadence.from);
   return days >= 0 && days % (7 * cadence.intervalWeeks) === 0;
-}
-/** SQL twin of onCadence for a series row alias and a date expression. */
-export function onCadenceSql(series: string, date: string) {
-  const latest = (
-    column: string,
-  ) => `(SELECT t.${column} FROM patrol_series_template t
-    WHERE t.series_id = ${series}.id AND t.effective_date <= ${date} AND t.interval_weeks IS NOT NULL
-    ORDER BY t.effective_date DESC LIMIT 1)`;
-  return `(CAST(julianday(${date}) - julianday(coalesce(${latest("effective_date")}, ${series}.first_date)) AS INTEGER)
-    % (7 * coalesce(${latest("interval_weeks")}, ${series}.interval_weeks)) = 0)`;
 }
 function templateStart(
   date: string,
@@ -373,7 +358,7 @@ function insertOccurrences(
        coalesce(json_extract(j.value, '$.title'), ''), coalesce(json_extract(j.value, '$.endTime'), '${defaultEndTime}'), json_extract(j.value, '$.meetingPoint'), json_extract(j.value, '$.meetingPointUrl'),
         json_extract(j.value, '$.spots'), json_extract(j.value, '$.minMedicSpots'),
         json_extract(j.value, '$.minNewVolunteerSpots'), json_extract(j.value, '$.maxNewVolunteers'), json_extract(j.value, '$.unregisterMinutes'),
-        json_extract(j.value, '$.open'), json_extract(j.value, '$.hidden'), json_extract(j.value, '$.includesOrientation'), ps.created_by, ?, ?
+        json_extract(j.value, '$.open'), json_extract(j.value, '$.hidden'), 1, ps.created_by, ?, ?
     FROM patrol_series ps, json_each(?) j
     WHERE ps.id = ? AND ps.updated_at = ?
     ON CONFLICT(series_id, occurrence_date) DO NOTHING`,
@@ -418,9 +403,7 @@ export async function ensurePatrolOccurrences(
     if (
       plan.occurrences.some(
         (event) =>
-          !validOrientationCapacity(
-            patrolTemplateFor(series, templates, event.date),
-          ),
+          !validEventCapacity(patrolTemplateFor(series, templates, event.date)),
       )
     )
       continue;
@@ -473,7 +456,7 @@ export async function savePatrolSeries(
     throw new RequestError(
       400,
       parsed.error.issues.find(
-        (issue) => issue.message === orientationCapacityMessage,
+        (issue) => issue.message === eventCapacityMessage,
       )?.message ??
         "Check the first local date/time, weekly interval (1–8), end date, meeting point, capacity and HTTPS map link.",
     );
@@ -518,7 +501,6 @@ export async function savePatrolSeries(
     data.unregisterMinutes,
     Number(data.open),
     Number(data.hidden),
-    Number(data.includesOrientation),
   ];
   try {
     const write = old
@@ -526,7 +508,7 @@ export async function savePatrolSeries(
           .prepare(
             `UPDATE patrol_series SET title = ?, end_time = ?, meeting_point = ?, meeting_point_url = ?, spots = ?,
            min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?,
-           open = ?, hidden = ?, includes_orientation = ?,
+           open = ?, hidden = ?,
           local_time = ?, interval_weeks = ?, end_date = ?,
           generation_until = CASE WHEN local_time IS ? AND interval_weeks IS ? AND end_date IS ? THEN generation_until ELSE 0 END, updated_at = ?
         WHERE id = ? AND updated_at = ? AND ${writePermission(true)}`,
@@ -549,7 +531,7 @@ export async function savePatrolSeries(
             `INSERT INTO patrol_series (id, first_date, local_time, interval_weeks, end_date,
           title, end_time, meeting_point, meeting_point_url, spots, min_medic_spots, min_new_volunteer_spots, max_new_volunteers, unregister_minutes,
           open, hidden, includes_orientation, created_by, created_at, updated_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${writePermission(true)}`,
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ? WHERE ${writePermission(true)}`,
           )
           .bind(
             id,
@@ -785,14 +767,13 @@ export async function updatePatrolSeriesFrom(
     unregisterMinutes: base.unregisterMinutes,
     open: Boolean(base.open),
     hidden: Boolean(base.hidden),
-    includesOrientation: Boolean(base.includesOrientation),
     ...templateInput,
   });
   if (!parsed.success)
     throw new RequestError(
       400,
       parsed.error.issues.find(
-        (issue) => issue.message === orientationCapacityMessage,
+        (issue) => issue.message === eventCapacityMessage,
       )?.message ??
         "Check the recurring time, date offset, capacity, meeting point and HTTPS map link.",
     );
@@ -831,7 +812,6 @@ export async function updatePatrolSeriesFrom(
       .prepare(
         `SELECT id, occurrence_date AS date, starts_at AS startsAt,
         meeting_point AS meetingPoint,
-        ${includesOrientationSql()} AS includesOrientation,
         ${separateEditSql()} AS edited FROM event e
     WHERE series_id = ? AND occurrence_date >= ? AND cancelled_at IS NULL AND starts_at > ${nowMsSql}`,
       )
@@ -841,7 +821,6 @@ export async function updatePatrolSeriesFrom(
         date: string;
         startsAt: number;
         meetingPoint: string;
-        includesOrientation: number;
         edited: number;
       }>()
   ).results;
@@ -875,32 +854,17 @@ export async function updatePatrolSeriesFrom(
       onCadence(series, nextTemplates, row.date) &&
       templateStart(row.date, data) > now,
   );
-  // Dropping the orientation from dates that keep it and have new
-  // volunteers booked. "This and following" leaves separately edited dates.
-  if (!data.includesOrientation)
-    await assertOrientationKept(
-      db,
-      rows
-        .filter(
-          (row) =>
-            row.includesOrientation &&
-            !dropped.some((drop) => drop.id === row.id) &&
-            (scope === "all" || !row.edited),
-        )
-        .map((row) => row.id),
-    );
   const updates = [
     ...rows.filter((row) => !dropped.some((drop) => drop.id === row.id)),
     ...returning,
   ].map((row) => ({ id: row.id, startsAt: templateStart(row.date, data) }));
-  // Booked volunteers hear only about a new time, meeting point or event type.
+  // Booked volunteers hear only about a new time or meeting point.
   const quietIds = rows
     .filter(
       (row) =>
         !dropped.some((drop) => drop.id === row.id) &&
         row.startsAt === templateStart(row.date, data) &&
-        row.meetingPoint === data.meetingPoint &&
-        Boolean(row.includesOrientation) === data.includesOrientation,
+        row.meetingPoint === data.meetingPoint,
     )
     .map((row) => row.id);
   const returningIds = JSON.stringify(returning.map((row) => row.id));
@@ -918,7 +882,6 @@ export async function updatePatrolSeriesFrom(
     data.unregisterMinutes,
     Number(data.open),
     Number(data.hidden),
-    Number(data.includesOrientation),
   ];
   const droppedIds = JSON.stringify(dropped.map((drop) => drop.id));
   try {
@@ -969,7 +932,7 @@ export async function updatePatrolSeriesFrom(
         .prepare(
           `INSERT INTO patrol_series_template (id,series_id,effective_date,interval_weeks,local_time,day_offset,
          title,end_time,meeting_point,meeting_point_url,spots,min_medic_spots,min_new_volunteer_spots,max_new_volunteers,unregister_minutes,open,hidden,includes_orientation)
-         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM patrol_series_audit WHERE id = ?)`,
+         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1 WHERE EXISTS(SELECT 1 FROM patrol_series_audit WHERE id = ?)`,
         )
         .bind(
           operation,
@@ -1001,7 +964,7 @@ export async function updatePatrolSeriesFrom(
           -- Following events skip separate edits; all events replace them.
           AND (${scope === "all" ? `${separateEditSql()} OR` : `NOT ${separateEditSql()} AND (`} e.starts_at != json_extract(j.value,'$.startsAt') OR e.title != ? OR e.end_time != ? OR e.meeting_point != ? OR e.meeting_point_url IS NOT ? OR e.spots != ?
              OR e.min_medic_spots != ? OR e.min_new_volunteer_spots != ? OR e.max_new_volunteers != ? OR e.unregister_minutes != ?
-             OR e.open != ? OR e.hidden != ? OR coalesce(e.includes_orientation, e.type = 'orientation') != ?)${scope === "all" ? "" : ")"}
+             OR e.open != ? OR e.hidden != ?)${scope === "all" ? "" : ")"}
           AND EXISTS(SELECT 1 FROM patrol_series_audit WHERE id = ?)`,
         )
         .bind(
@@ -1017,7 +980,7 @@ export async function updatePatrolSeriesFrom(
         .prepare(
           `UPDATE event SET starts_at = (SELECT json_extract(j.value,'$.startsAt') FROM json_each(?) j WHERE json_extract(j.value,'$.id') = event.id),
          title = ?, end_time = ?, meeting_point = ?, meeting_point_url = ?, spots = ?, min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?,
-         open = ?, hidden = ?, includes_orientation = ?, updated_at = max(updated_at + 1, ?)
+         open = ?, hidden = ?, updated_at = max(updated_at + 1, ?)
         WHERE EXISTS(SELECT 1 FROM event_audit a WHERE a.id = ? || ':' || event.id)
           AND id NOT IN (SELECT value FROM json_each(?))`,
         )
@@ -1047,16 +1010,12 @@ export async function updatePatrolSeriesFrom(
             update.id,
             patrolSeriesChangedEmail({
               startsAt: update.startsAt,
-              includesOrientation: data.includesOrientation,
               meetingPoint: data.meetingPoint,
             }),
           ]),
           ...dropped.map((drop) => [
             drop.id,
-            drop.email({
-              startsAt: drop.startsAt,
-              includesOrientation: Boolean(drop.includesOrientation),
-            }),
+            drop.email({ startsAt: drop.startsAt }),
           ]),
         ]),
         quietIds,
@@ -1145,25 +1104,19 @@ async function datedSeriesEmails(
   seriesId: string,
   date: string,
   inclusive: boolean,
-  email: (event: {
-    startsAt: number;
-    includesOrientation: boolean;
-  }) => EmailContent,
+  email: (event: { startsAt: number }) => EmailContent,
 ) {
   const events = await db
     .prepare(
-      `SELECT e.id, e.starts_at AS startsAt, ${includesOrientationSql()} AS includesOrientation FROM event e
+      `SELECT e.id, e.starts_at AS startsAt FROM event e
       WHERE e.series_id = ? AND e.occurrence_date ${inclusive ? ">=" : ">"} ? AND e.cancelled_at IS NULL AND e.starts_at > ${nowMsSql}`,
     )
     .bind(seriesId, date)
-    .all<{ id: string; startsAt: number; includesOrientation: number }>();
+    .all<{ id: string; startsAt: number }>();
   return Object.fromEntries(
     events.results.map((event) => [
       event.id,
-      email({
-        startsAt: event.startsAt,
-        includesOrientation: Boolean(event.includesOrientation),
-      }),
+      email({ startsAt: event.startsAt }),
     ]),
   );
 }
@@ -1338,128 +1291,4 @@ export function recurringSignupWindowSql(alias = "e") {
     AND EXISTS(SELECT 1 FROM patrol_series ps WHERE ps.id = ${alias}.series_id
       AND ${alias}.starts_at < ps.generation_until)
   ))`;
-}
-
-// Stopped, shortened and off-cadence dates are not part of the schedule anymore.
-const restorableSql = `(ps.stopped_from IS NULL OR e.occurrence_date < ps.stopped_from)
-  AND (ps.end_date IS NULL OR e.occurrence_date <= ps.end_date)
-  AND ${onCadenceSql("ps", "e.occurrence_date")}`;
-
-/** A cancelled upcoming series date an organizer can still restore. */
-export const restorableEventSql = (
-  alias = "e",
-) => `(${alias}.series_id IS NOT NULL
-  AND ${alias}.cancelled_at IS NOT NULL AND ${alias}.starts_at > ${nowMsSql}
-  AND NOT EXISTS(SELECT 1 FROM event_audit a WHERE a.event_id = ${alias}.id AND a.action = 'deleted')
-  AND EXISTS(SELECT 1 FROM patrol_series ps WHERE ps.id = ${alias}.series_id
-    AND NOT EXISTS(SELECT 1 FROM patrol_series_audit a WHERE a.series_id = ps.id AND a.action = 'deleted')
-    AND ${restorableSql.replaceAll("e.occurrence_date", `${alias}.occurrence_date`)}))`;
-
-/** Reopen a cancelled future date with its series' visibility. Bookings stay cancelled. */
-export async function restorePatrolOccurrence(
-  db: Env["DB"],
-  actor: Actor,
-  id: string,
-  version: number,
-) {
-  requireOrganizer(actor);
-  const event = await db
-    .prepare(
-      `SELECT e.series_id AS seriesId, e.occurrence_date AS occurrenceDate,
-        e.cancelled_at AS cancelledAt, e.starts_at AS startsAt, ${restorableSql} AS restorable,
-        ${separateEditSql()} AS edited
-      FROM event e JOIN patrol_series ps ON ps.id = e.series_id
-      WHERE e.id = ?
-        AND NOT EXISTS(SELECT 1 FROM event_audit a WHERE a.event_id = e.id AND a.action = 'deleted')`,
-    )
-    .bind(id)
-    .first<{
-      seriesId: string;
-      occurrenceDate: string;
-      cancelledAt: number | null;
-      startsAt: number;
-      restorable: number;
-      edited: number;
-    }>();
-  if (!event) throw new RequestError(404, "Event not found.");
-  const series = await findPatrolSeries(db, actor, event.seriesId);
-  if (event.cancelledAt === null)
-    throw new RequestError(409, "This date is not cancelled. Reload the page.");
-  if (event.startsAt <= Date.now())
-    throw new RequestError(409, "Past dates cannot be restored.");
-  if (!event.restorable)
-    throw new RequestError(409, "This date is no longer part of the series.");
-  const template = patrolTemplateFor(
-    series,
-    await readTemplates(db, series.id),
-    event.occurrenceDate,
-  );
-  const now = Date.now();
-  // Series changes made while it was cancelled apply now, unless it was edited on its own.
-  const startsAt = event.edited
-    ? event.startsAt
-    : templateStart(event.occurrenceDate, template);
-  if (startsAt <= now)
-    throw new RequestError(409, "Past dates cannot be restored.");
-  const details = event.edited
-    ? []
-    : [
-        template.title ?? "",
-        template.endTime ?? defaultEndTime,
-        template.meetingPoint,
-        template.meetingPointUrl,
-        template.spots,
-        template.minMedicSpots,
-        template.minNewVolunteerSpots,
-        template.maxNewVolunteers,
-        template.unregisterMinutes,
-        template.includesOrientation,
-      ];
-  const operation = crypto.randomUUID();
-  const results = await db.batch([
-    db
-      .prepare(
-        `UPDATE event SET cancelled_at = NULL, open = ?, hidden = ?, starts_at = ?,
-        ${event.edited ? "" : "title = ?, end_time = ?, meeting_point = ?, meeting_point_url = ?, spots = ?, min_medic_spots = ?, min_new_volunteer_spots = ?, max_new_volunteers = ?, unregister_minutes = ?, includes_orientation = ?,"}
-        updated_at = max(updated_at + 1, ?)
-      WHERE id = ? AND updated_at = ? AND cancelled_at IS NOT NULL AND starts_at > ${nowMsSql}
-        AND ${writePermission(true)}`,
-      )
-      .bind(
-        template.open,
-        template.hidden,
-        startsAt,
-        ...details,
-        now,
-        id,
-        version,
-        ...permissionValues(actor),
-      ),
-    db
-      .prepare(
-        `INSERT INTO event_audit (id,event_id,actor_id,action,changed_fields,created_at)
-      SELECT ?,?,?,'restored',?,? WHERE changes() = 1`,
-      )
-      .bind(
-        operation,
-        id,
-        actor.id,
-        JSON.stringify([
-          "cancelledAt",
-          "open",
-          "hidden",
-          ...(event.edited ? [] : ["startsAt", "seriesTemplate"]),
-        ]),
-        now,
-      ),
-  ]);
-  if (!results[0].meta.changes)
-    throw new RequestError(
-      409,
-      "This date or your organizer authorization changed. Reload the page.",
-    );
-  return {
-    operation,
-    message: "Date restored. Earlier registrations stay cancelled.",
-  };
 }

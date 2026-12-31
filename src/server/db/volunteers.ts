@@ -8,7 +8,6 @@ import {
   volunteerAccessEmail,
 } from "../../data/email-templates";
 import { contactEmail } from "../../data/site";
-import { emailTextSql } from "./email-text";
 import { emailButtonValue } from "./notifications";
 import {
   requireOrganizer,
@@ -28,7 +27,6 @@ import {
   applicationReadyForReviewSql,
   applicationStatusSql,
   attendeeCategorySql,
-  includesOrientationSql,
   medicMarkSql,
   nowMsSql,
   personDisplayNameSql,
@@ -68,6 +66,8 @@ export interface VolunteerRow {
   applicationReadyForReview: number;
   applicationRejectionReason: string | null;
   patrolApproved: number;
+  /** Marked as an OG, with no patrol yet. Only loaded for a profile. */
+  ogUnmarkable?: number;
   updatedAt: number;
   twoFactorEnabled: number;
 }
@@ -188,47 +188,16 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.two_factor_enabled AS twoFactorEnabled,
         v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
+        v.patrol_approved = 1 AND v.approved_by IS NOT v.user_id AND NOT EXISTS (
+          SELECT 1 FROM signup s JOIN event e ON e.id = s.event_id
+          WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at <= ${nowMsSql}
+        ) AS ogUnmarkable,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
       JOIN volunteer_status v ON v.user_id=u.id WHERE u.id=? AND u.deleted_at IS NULL`,
     )
     .bind(userId)
     .first<VolunteerRow>();
-}
-
-export interface VolunteerOrientation {
-  eventId: string;
-  startsAt: number;
-  meetingPoint: string;
-}
-
-export interface VolunteerPatrolAccessChange {
-  id: string;
-  /** Historical attribution can outlive the organizer's viewable profile. */
-  profileId: string | null;
-  name: string;
-  changedAt: number;
-}
-
-/** Prefer the next booked orientation, otherwise the latest started orientation. */
-export function findVolunteerOrientation(
-  db: Env["DB"],
-  actor: Actor,
-  userId: string,
-) {
-  requireOrganizer(actor);
-  return db
-    .prepare(
-      `SELECT e.id AS eventId, e.starts_at AS startsAt, e.meeting_point AS meetingPoint
-       FROM event e JOIN signup s ON s.event_id=e.id
-       WHERE s.user_id=? AND s.status='confirmed' AND e.cancelled_at IS NULL
-         AND ${includesOrientationSql()}
-       ORDER BY e.starts_at > ${nowMsSql} DESC,
-         CASE WHEN e.starts_at > ${nowMsSql} THEN e.starts_at ELSE -e.starts_at END, e.id
-       LIMIT 1`,
-    )
-    .bind(userId)
-    .first<VolunteerOrientation>();
 }
 
 /** Log before reading sensitive answers; failed logging means no disclosure. */
@@ -284,7 +253,7 @@ export async function viewVolunteerProfile(
         WHERE p.user_id = ? AND u.deleted_at IS NULL AND EXISTS(SELECT 1 FROM audit_log WHERE id = ?)`,
       )
       .bind(userId, accessId),
-    // approved_by belongs to patrol approval. The latest application-status
+    // approved_by belongs to the new volunteer status. The latest application-status
     // audit identifies the current approver only while the application is approved.
     // Historical approvals without such an audit deliberately stay unattributed.
     // Link only to profiles the organizer-only detail route can still resolve.
@@ -311,35 +280,6 @@ export async function viewVolunteerProfile(
         ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1`,
       )
       .bind(userId, accessId),
-    // Revocation clears approved_by/approved_at, so use the latest patrol-specific
-    // audit. Retain attribution for older approvals recorded only on the status.
-    db
-      .prepare(
-        `SELECT organizer.id, ${personDisplayNameSql({
-          firstName: "organizer_profile.first_name",
-          lastName: "organizer_profile.last_name",
-          preferredName: "organizer_profile.preferred_name",
-          legacyName: "organizer.name",
-        })} AS name,
-           CASE WHEN organizer.deleted_at IS NULL AND EXISTS (
-             SELECT 1 FROM volunteer_status WHERE user_id=organizer.id
-           ) THEN organizer_profile.user_id END AS profileId,
-           change.changedAt
-        FROM (
-          SELECT actor_id, created_at AS changedAt, rowid AS sequence FROM audit_log
-          WHERE subject_id=? AND action='approval_changed'
-            AND EXISTS (SELECT 1 FROM json_each(changed_fields) WHERE value='patrolApproved')
-          UNION ALL
-          SELECT approved_by, approved_at, 0 FROM volunteer_status
-          WHERE user_id=? AND patrol_approved=1
-            AND approved_by IS NOT NULL AND approved_at IS NOT NULL
-        ) change
-        JOIN user organizer ON organizer.id=change.actor_id
-        LEFT JOIN profile organizer_profile ON organizer_profile.user_id=organizer.id
-        WHERE EXISTS (SELECT 1 FROM audit_log WHERE id=?)
-        ORDER BY change.changedAt DESC, change.sequence DESC LIMIT 1`,
-      )
-      .bind(userId, userId, accessId),
   ]);
   if (!results[0].meta.changes)
     throw new RequestError(
@@ -381,8 +321,6 @@ export async function viewVolunteerProfile(
   const applicationApprovedBy = results[2].results[0] as
     | { id: string; profileId: string | null; name: string; approvedAt: number }
     | undefined;
-  const patrolAccessChangedBy = results[3].results[0] as
-    VolunteerPatrolAccessChange | undefined;
   const sources = row.heardAboutUsSources
     ? (JSON.parse(row.heardAboutUsSources) as string[])
     : [];
@@ -412,7 +350,6 @@ export async function viewVolunteerProfile(
     } satisfies ApplicationAnswers,
     email,
     applicationApprovedBy: applicationApprovedBy ?? null,
-    patrolAccessChangedBy: patrolAccessChangedBy ?? null,
     submittedAt: new Date(submittedAt).toISOString(),
     naloxoneCompletedAt,
     codeOfConductVersion,
@@ -431,7 +368,8 @@ export const statusSchema = z.strictObject({
   approvalMessage: z.string().trim().max(2000).optional(),
   // Accept older open organizer forms; new clients use applicationApproved.
   registrationApproved: z.boolean().optional(),
-  patrolApproved: z.boolean(),
+  // Older open pages still send this retired approval. It is ignored.
+  patrolApproved: z.boolean().optional(),
   notify: z.boolean().default(false),
   /** Sent to the volunteer when an organizer revokes an approval. */
   reason: z.string().trim().min(1).max(2000).optional(),
@@ -447,8 +385,7 @@ export async function setVolunteerStatus(
   const parsed = statusSchema.safeParse(input);
   if (!parsed.success)
     throw new RequestError(400, "Choose a volunteer and their access status.");
-  const { userId, version, active, patrolApproved, notify, reason } =
-    parsed.data;
+  const { userId, version, active, notify, reason } = parsed.data;
   const old = await db
     .prepare(
       `SELECT v.active, v.registration_approved AS applicationApproved, v.patrol_approved AS patrolApproved,
@@ -513,13 +450,11 @@ export async function setVolunteerStatus(
       old.active !== Number(active) && "active",
       old.applicationApproved !== Number(applicationApproved) &&
         "applicationApproved",
-      old.patrolApproved !== Number(patrolApproved) && "patrolApproved",
     ] as const
   ).filter((field) => field !== false);
   if (
     reason !== undefined &&
-    !(old.applicationApproved && !applicationApproved) &&
-    !(old.patrolApproved && !patrolApproved)
+    !(old.applicationApproved && !applicationApproved)
   )
     throw new RequestError(
       400,
@@ -528,7 +463,11 @@ export async function setVolunteerStatus(
   if (!fields.length)
     return { operation: crypto.randomUUID(), message: "No access changes." };
   const email = volunteerAccessEmail(
-    { active, applicationApproved, patrolApproved },
+    {
+      active,
+      applicationApproved,
+      patrolApproved: Boolean(old.patrolApproved),
+    },
     fields,
     actor.name,
     reason,
@@ -548,20 +487,17 @@ export async function setVolunteerStatus(
   // read fall back to the undated template inside the atomic write.
   const upcoming = await db
     .prepare(
-      `SELECT e.id, e.starts_at AS startsAt, ${includesOrientationSql()} AS includesOrientation
+      `SELECT e.id, e.starts_at AS startsAt
       FROM signup s JOIN event e ON e.id = s.event_id
       WHERE s.user_id = ? AND s.status = 'confirmed' AND e.starts_at > ?`,
     )
     .bind(userId, now)
-    .all<{ id: string; startsAt: number; includesOrientation: number }>();
+    .all<{ id: string; startsAt: number }>();
   const cancellations = JSON.stringify(
     Object.fromEntries(
       upcoming.results.map((event) => [
         event.id,
-        accessRegistrationCancelledEmail(
-          event.startsAt,
-          Boolean(event.includesOrientation),
-        ),
+        accessRegistrationCancelledEmail(event.startsAt),
       ]),
     ),
   );
@@ -573,9 +509,6 @@ export async function setVolunteerStatus(
           SET active = ?,
               registration_approved = ?,
               application_rejection_reason = CASE WHEN ? = 1 THEN NULL ELSE application_rejection_reason END,
-              patrol_approved = ?,
-              approved_by = CASE WHEN patrol_approved = ? THEN approved_by ELSE ? END,
-              approved_at = CASE WHEN patrol_approved = ? THEN approved_at ELSE ? END,
               updated_at = ?
           WHERE user_id = ?
             AND updated_at = ?
@@ -589,11 +522,6 @@ export async function setVolunteerStatus(
           Number(active),
           Number(applicationApproved),
           Number(applicationApproved),
-          Number(patrolApproved),
-          Number(patrolApproved),
-          patrolApproved ? actor.id : null,
-          Number(patrolApproved),
-          patrolApproved ? now : null,
           now,
           userId,
           version,
@@ -610,8 +538,7 @@ export async function setVolunteerStatus(
           operation,
           actor.id,
           userId,
-          fields.includes("patrolApproved") ||
-            fields.includes("applicationApproved")
+          fields.includes("applicationApproved")
             ? "approval_changed"
             : "active_changed",
           JSON.stringify(fields),
@@ -623,12 +550,7 @@ export async function setVolunteerStatus(
           `INSERT INTO event_notification (id, operation_id, user_id, subject, body, created_at, delivery_to)
           SELECT lower(hex(randomblob(16))), ?, s.user_id,
             coalesce(json_extract(dated.value, '$.subject'), ?),
-            coalesce(json_extract(dated.value, '$.text'), ${emailTextSql(
-              accessRegistrationCancelledTemplate.text,
-              {
-                eventType: `CASE WHEN ${includesOrientationSql()} THEN 'Orientation + Patrol' ELSE 'Patrol' END`,
-              },
-            )}), ?, u.email
+            coalesce(json_extract(dated.value, '$.text'), ?), ?, u.email
           FROM signup s
           JOIN event e ON e.id = s.event_id
           JOIN user u ON u.id=s.user_id AND u.email_verified=1
@@ -636,20 +558,20 @@ export async function setVolunteerStatus(
           WHERE s.user_id = ?
             AND s.status = 'confirmed'
             AND e.starts_at > ?
-            AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = s.user_id AND role != 'organizer')) OR (? = 0 AND NOT ${includesOrientationSql()}))
+            AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = s.user_id AND role != 'organizer')))
             AND EXISTS(SELECT 1 FROM audit_log WHERE id = ?)
             AND ? = 1`,
         )
         .bind(
           operation,
           accessRegistrationCancelledTemplate.subject,
+          accessRegistrationCancelledTemplate.text,
           now,
           cancellations,
           userId,
           now,
           Number(active),
           Number(applicationApproved),
-          Number(patrolApproved),
           operation,
           Number(notify),
         ),
@@ -661,7 +583,7 @@ export async function setVolunteerStatus(
             AND status = 'confirmed'
             AND event_id IN(
               SELECT e.id FROM event e
-              WHERE e.starts_at > ? AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = signup.user_id AND role != 'organizer')) OR (? = 0 AND NOT ${includesOrientationSql()}))
+              WHERE e.starts_at > ? AND (? = 0 OR (? = 0 AND EXISTS(SELECT 1 FROM user WHERE id = signup.user_id AND role != 'organizer')))
             )
             AND EXISTS(SELECT 1 FROM audit_log WHERE id = ?)`,
         )
@@ -671,7 +593,6 @@ export async function setVolunteerStatus(
           now,
           Number(active),
           Number(applicationApproved),
-          Number(patrolApproved),
           operation,
         ),
       db
@@ -900,117 +821,6 @@ export async function setRole(
       operation,
       message: "Role saved.",
     };
-  } catch (error) {
-    return databaseWriteError(error);
-  }
-}
-
-export const patrolApprovalSchema = z.strictObject({
-  userId: z.string().min(1).max(200),
-  version: z.number().int().nonnegative(),
-  eventId: z.string().min(1).max(200).optional(),
-  notify: z.boolean().default(false),
-});
-
-/** Grant patrol access independently of orientation attendance. */
-export async function approveForPatrols(
-  db: Env["DB"],
-  actor: Actor,
-  input: unknown,
-) {
-  requireOrganizer(actor);
-  const parsed = patrolApprovalSchema.safeParse(input);
-  if (!parsed.success)
-    throw new RequestError(
-      400,
-      "Check the volunteer and patrol approval details.",
-    );
-  const { userId, version, eventId, notify } = parsed.data;
-  const operation = crypto.randomUUID();
-  const now = Math.max(Date.now(), version + 1);
-  const volunteer = await db
-    .prepare("SELECT active FROM volunteer_status WHERE user_id=?")
-    .bind(userId)
-    .first<{ active: number }>();
-  if (!volunteer) throw new RequestError(404, "Volunteer not found.");
-  const email = volunteerAccessEmail(
-    {
-      active: Boolean(volunteer.active),
-      applicationApproved: true,
-      patrolApproved: true,
-    },
-    ["patrolApproved"],
-  );
-  try {
-    const results = await db.batch([
-      db
-        .prepare(
-          `UPDATE volunteer_status SET patrol_approved=1,
-           approved_by=CASE WHEN patrol_approved=1 THEN approved_by ELSE ? END,
-           approved_at=CASE WHEN patrol_approved=1 THEN approved_at ELSE ? END,
-           updated_at=?
-         WHERE user_id=? AND updated_at=? AND registration_approved=1
-           AND EXISTS(SELECT 1 FROM user WHERE id=? AND deleted_at IS NULL)
-           AND ${writePermission(true)}`,
-        )
-        .bind(
-          actor.id,
-          now,
-          now,
-          userId,
-          version,
-          userId,
-          ...permissionValues(actor),
-        ),
-      db
-        .prepare(
-          `INSERT INTO audit_log (id, actor_id, subject_id, action, changed_fields, created_at)
-         SELECT ?, ?, ?, 'approval_changed', '["patrolApproved"]', ? WHERE changes()=1`,
-        )
-        .bind(operation, actor.id, userId, now),
-      db
-        .prepare(
-          `INSERT INTO event_notification (id, operation_id, user_id, subject, body, action, created_at, delivery_to)
-         SELECT ?, ?, id, ?, ?, ?, ?, email FROM user
-         WHERE id=? AND email_verified=1 AND ?=1
-           AND EXISTS(SELECT 1 FROM audit_log WHERE id=?)`,
-        )
-        .bind(
-          crypto.randomUUID(),
-          operation,
-          email.subject,
-          email.text,
-          emailButtonValue(email.action),
-          now,
-          userId,
-          Number(notify),
-          operation,
-        ),
-      db
-        .prepare(
-          `UPDATE signup SET patrol_approved_by=?, patrol_approved_at=?
-          WHERE user_id=? AND event_id=? AND status='confirmed'
-            AND EXISTS(SELECT 1 FROM event e WHERE e.id=signup.event_id
-              AND ${includesOrientationSql()} AND e.cancelled_at IS NULL
-              AND e.starts_at <= ${nowMsSql})
-            AND EXISTS(SELECT 1 FROM audit_log WHERE id=?)
-            AND ${writePermission(true)}`,
-        )
-        .bind(
-          actor.id,
-          now,
-          userId,
-          eventId ?? null,
-          operation,
-          ...permissionValues(actor),
-        ),
-    ]);
-    if (!results[0].meta.changes)
-      throw new RequestError(
-        409,
-        "The application, volunteer status, or organizer access changed. Reload before approving patrols.",
-      );
-    return { operation, message: "Volunteer access saved." };
   } catch (error) {
     return databaseWriteError(error);
   }

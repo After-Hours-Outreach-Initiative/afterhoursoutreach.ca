@@ -13,8 +13,8 @@ import { actionFragment, loadActionPage } from "./action-page";
 import { syncApplicationProgress } from "./application-progress";
 import { focusAfterUpdate } from "./focus";
 import {
-  confirmEventRestore,
   confirmEventUnregistration,
+  confirmOverLimits,
 } from "./confirm-dialog";
 import { initDateInputs, readDateInputs } from "./date-input";
 import {
@@ -61,6 +61,12 @@ import { emailsEventChange } from "../data/event-change-emails";
 function eventChangeEmails(form: HTMLFormElement, values: FormData) {
   if (form.matches("[data-bulk-event-save]"))
     return emailsEventChange(Object.keys(bulkEventAction(values).changes));
+  // A past event emails nobody unless it moves to an upcoming date.
+  if (
+    form.matches("[data-past-event]") &&
+    Date.parse(vancouverInstant(String(values.get("startsAt")))) <= Date.now()
+  )
+    return false;
   const saved = form.matches("[data-event-save]")
     ? savedFormValues(form)
     : undefined;
@@ -105,8 +111,9 @@ onPageLoad((page) => {
   function initEventDates(root: Document | HTMLElement) {
     initDateInputs(root);
     initRecurrenceControls(root);
+    // A form's dialog is also marked while its cancellation is being sent.
     for (const form of root.querySelectorAll<HTMLFormElement>(
-      "[data-event-save]:not([data-submitting])",
+      "[data-event-save]:not([data-submitting], [data-submitting] *)",
     )) {
       if (form.matches("[data-track-changes]")) trackUnsavedChanges(form);
       else {
@@ -174,6 +181,29 @@ onPageLoad((page) => {
       page.onWindow("app:local-history", () => syncEventCalendar(root));
     });
 
+  /** Documents comes and goes with event access in the header, dock and footer. */
+  function syncDocumentsLinks(page: Document) {
+    const nextLists = page.querySelectorAll("[data-site-links]");
+    document.querySelectorAll("[data-site-links]").forEach((list, index) => {
+      const documentsItem = (items: Element[]) =>
+        items.findIndex(
+          (item) =>
+            item.matches('[href="/documents"]') ||
+            item.querySelector('[href="/documents"]'),
+        );
+      const items = [...list.children];
+      const nextItems = [...(nextLists[index]?.children ?? [])];
+      const position = documentsItem(items);
+      const nextPosition = documentsItem(nextItems);
+      if (position >= 0 && nextPosition < 0) items[position].remove();
+      else if (position < 0 && nextPosition >= 0)
+        list.insertBefore(
+          document.importNode(nextItems[nextPosition], true),
+          items[nextPosition] ?? null,
+        );
+    });
+  }
+
   function syncEvents(page: Document, element?: HTMLFormElement) {
     if (!isCurrent()) return;
     const root = document.querySelector<HTMLElement>("[data-event-browser]");
@@ -199,6 +229,7 @@ onPageLoad((page) => {
           else link.removeAttribute("aria-current");
         }
       }
+      syncDocumentsLinks(page);
       const heading = document.querySelector("[data-portal-heading]");
       if (heading && page.querySelector("[data-portal-heading]"))
         heading.replaceWith(actionFragment(page, "[data-portal-heading]"));
@@ -377,7 +408,12 @@ onPageLoad((page) => {
           } else added ??= replacement;
           card = replacement;
         }
-        if (card !== position) list.insertBefore(card, position);
+        if (card !== position) {
+          // Moving an open dialog drops it out of the top layer, so its cards
+          // stay put and the others are placed around it.
+          if (protectedCard) deferredEventRefresh = true;
+          else list.insertBefore(card, position);
+        }
         position = card.nextElementSibling;
       }
       for (const card of previous.values()) {
@@ -457,9 +493,7 @@ onPageLoad((page) => {
           : element?.matches("[data-live-signup]") ||
               (!element && focused?.closest("[data-live-signup]"))
             ? '[data-live-signup] button[type="submit"]'
-            : element?.matches(
-                  "[data-event-save], [data-event-cancel], [data-event-restore]",
-                )
+            : element?.matches("[data-event-save], [data-event-cancel]")
               ? "[data-show-dialog]"
               : element?.matches("[data-add-attendee]") ||
                   (!element && focused?.matches("[data-attendee-open]"))
@@ -516,8 +550,8 @@ onPageLoad((page) => {
         ? "[data-decision-open]"
         : element.hasAttribute("data-submit-on-change")
           ? '[data-organizer-status][data-submit-on-change] input[name="active"]'
-          : element.dataset.accessKind === "patrol"
-            ? "[data-patrol-approval] [data-decision-open]"
+          : element.matches("[data-og-volunteer]")
+            ? '[data-og-volunteer] button[type="submit"]'
             : `[data-organizer-status][data-access-kind="${element.dataset.accessKind}"] button[type="submit"]`;
     if (profile.isConnected) {
       disposeVolunteerProfileContents(profile);
@@ -780,21 +814,19 @@ onPageLoad((page) => {
       const loadingLabel = loading?.textContent;
       const resultTitle = element.matches("[data-bulk-event-save]")
         ? "Selected events saved"
-        : element.matches("[data-event-restore]")
-          ? "Event restored"
-          : element.matches("[data-event-save]")
-            ? "Event saved"
-            : element.matches("[data-event-cancel]")
-              ? "Event cancelled"
-              : element.matches("[data-manage-signup], [data-edit-manual]")
-                ? "Registration changed"
-                : element.matches("[data-add-attendee]")
-                  ? "Volunteers added"
-                  : element.matches("[data-organizer-role]")
-                    ? "Account role saved"
-                    : element.matches("[data-organizer-rejection]")
-                      ? "Application rejected"
-                      : "Volunteer access saved";
+        : element.matches("[data-event-save]")
+          ? "Event saved"
+          : element.matches("[data-event-cancel]")
+            ? "Event cancelled"
+            : element.matches("[data-manage-signup], [data-edit-manual]")
+              ? "Registration changed"
+              : element.matches("[data-add-attendee]")
+                ? "Volunteers added"
+                : element.matches("[data-organizer-role]")
+                  ? "Account role saved"
+                  : element.matches("[data-organizer-rejection]")
+                    ? "Application rejected"
+                    : "Volunteer access saved";
       const message = element.querySelector<HTMLElement>("[data-form-message]");
       if (message) {
         message.hidden = true;
@@ -806,11 +838,6 @@ onPageLoad((page) => {
           element.matches("[data-live-signup]") &&
           values.get("action") === "cancel" &&
           !(await confirmEventUnregistration(element))
-        )
-          return;
-        if (
-          element.matches("[data-event-restore]") &&
-          !(await confirmEventRestore(element))
         )
           return;
         const notify =
@@ -846,20 +873,40 @@ onPageLoad((page) => {
           message.setAttribute("role", "status");
           message.textContent = "Sending…";
         }
-        const response = await fetch(endpoint, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...body(values, element),
-            ...(notify === undefined ||
-            element.matches("[data-organizer-rejection]")
-              ? {}
-              : { notify }),
-          }),
-        });
-        const result: EmailActionResult & { pendingActionId?: string } =
-          await response.json();
+        const send = (confirmed?: { overLimits: true }) =>
+          fetch(endpoint, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...body(values, element),
+              ...(notify === undefined ||
+              element.matches("[data-organizer-rejection]")
+                ? {}
+                : { notify }),
+              ...confirmed,
+            }),
+          });
+        let response = await send();
+        let result: EmailActionResult & {
+          pendingActionId?: string;
+          overLimits?: boolean;
+        } = await response.json();
+        // Only organizers get this: they can go over an event's places.
+        if (!response.ok && result.overLimits) {
+          if (
+            !(await confirmOverLimits(
+              element,
+              result.message ?? "",
+              element.matches("[data-manage-signup]") ? "Move" : "Add",
+            ))
+          ) {
+            if (message) message.hidden = true;
+            return;
+          }
+          response = await send({ overLimits: true });
+          result = await response.json();
+        }
         // Blocked by a waiting change: offer that change's buttons.
         if (result.pendingActionId)
           document.dispatchEvent(
@@ -1069,12 +1116,6 @@ onPageLoad((page) => {
       },
   );
 
-  form("[data-event-restore]", "/api/v1/events/action", (v) => ({
-    action: "restore-occurrence",
-    id: str(v, "id"),
-    version: Number(v.get("version")),
-  }));
-
   form("[data-edit-manual]", "/api/v1/events/action", (v) => ({
     action: "edit-attendee",
     id: str(v, "id"),
@@ -1094,25 +1135,17 @@ onPageLoad((page) => {
   form(
     "[data-organizer-status]",
     "/api/v1/organizer/action",
-    (v) =>
-      v.has("approvePatrols")
-        ? {
-            action: "approve-patrols",
-            userId: str(v, "userId"),
-            version: Number(v.get("version")),
-          }
-        : {
-            action: "status",
-            userId: str(v, "userId"),
-            version: Number(v.get("version")),
-            active: v.has("active"),
-            applicationApproved: v.has("applicationApproved"),
-            patrolApproved: v.has("patrolApproved"),
-            ...(v.has("approvalMessage")
-              ? { approvalMessage: str(v, "approvalMessage") }
-              : {}),
-            ...(v.has("reason") ? { reason: str(v, "reason") } : {}),
-          },
+    (v) => ({
+      action: "status",
+      userId: str(v, "userId"),
+      version: Number(v.get("version")),
+      active: v.has("active"),
+      applicationApproved: v.has("applicationApproved"),
+      ...(v.has("approvalMessage")
+        ? { approvalMessage: str(v, "approvalMessage") }
+        : {}),
+      ...(v.has("reason") ? { reason: str(v, "reason") } : {}),
+    }),
     refreshVolunteer,
   );
 
@@ -1139,12 +1172,20 @@ onPageLoad((page) => {
     refreshVolunteer,
   );
 
-  form("[data-organizer-patrol-approval]", "/api/v1/organizer/action", (v) => ({
-    action: "approve-patrols",
-    userId: str(v, "userId"),
-    eventId: str(v, "eventId"),
-    version: Number(v.get("version")),
-  }));
+  form(
+    "[data-og-volunteer]",
+    "/api/v1/organizer/action",
+    (v) => ({
+      action: "og-volunteer",
+      userId: str(v, "userId"),
+      version: Number(v.get("version")),
+      og: v.get("og") === "true",
+    }),
+    (element) =>
+      element.closest("[data-volunteer-profile]")
+        ? refreshVolunteer(element)
+        : refreshEvents(element),
+  );
 
   page.onDocument("change", (event) => {
     if (!(event.target instanceof Element)) return;

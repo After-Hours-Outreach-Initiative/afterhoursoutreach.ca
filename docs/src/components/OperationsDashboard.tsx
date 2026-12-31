@@ -369,8 +369,8 @@ function Users({
                         </span>
                         <span>
                           {user.patrolApproved
-                            ? "Patrol approved"
-                            : "Patrol not approved"}
+                            ? "Outreach volunteer"
+                            : "New volunteer"}
                         </span>
                       </div>
                     </td>
@@ -408,8 +408,8 @@ function Users({
                             onClick={() => access(user, "patrolApproved")}
                           >
                             {user.patrolApproved
-                              ? "Revoke patrol approval"
-                              : "Approve for patrols"}
+                              ? "Unmark as OG volunteer"
+                              : "Mark as OG volunteer"}
                           </button>
                           <button
                             disabled={!canWrite}
@@ -509,17 +509,13 @@ function EventItem({
   return (
     <article className="ops-panel">
       <h3>{date(event.startsAt)}</h3>
-      <p>
-        {event.includesOrientation ? "Orientation + Patrol" : "Patrol"} ·{" "}
-        {String(event.meetingPoint)}
-      </p>
+      <p>Patrol · {String(event.meetingPoint)}</p>
       <p>
         <strong>
           {number(event.confirmed)} / {number(event.spots)}
         </strong>{" "}
         registered · {number(event.medics)} medics
-        {Boolean(event.includesOrientation) &&
-          ` · ${number(event.newVolunteers)} new volunteer${Number(event.newVolunteers) === 1 ? "" : "s"}`}
+        {` · ${number(event.newVolunteers)} new volunteer${Number(event.newVolunteers) === 1 ? "" : "s"}`}
       </p>
       <p className="ops-muted">
         {event.cancelledAt
@@ -579,7 +575,7 @@ function EventItem({
           Capacity
           <input
             type="number"
-            min={event.includesOrientation ? 4 : 2}
+            min={4}
             max="100"
             step="1"
             value={capacity}
@@ -1288,9 +1284,8 @@ export default function OperationsDashboard() {
                       organizer interface.
                     </p>
                     <p>
-                      Email usage is account-wide. Delivery ledgers show
-                      queued jobs, not proof that the scheduled Worker is
-                      running.
+                      Email usage is account-wide. Delivery ledgers show queued
+                      jobs, not proof that the scheduled Worker is running.
                     </p>
                   </div>
                 </section>

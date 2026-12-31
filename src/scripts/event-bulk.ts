@@ -14,7 +14,7 @@ const numberFields = [
   "maxNewVolunteers",
   "unregisterMinutes",
 ];
-const booleanFields = ["includesOrientation", "publicVisibility"];
+const booleanFields = ["publicVisibility"];
 const fields = [
   "startTime",
   "meetingPoint",

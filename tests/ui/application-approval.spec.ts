@@ -121,7 +121,6 @@ test("application table opens a focused review with guarded decisions and list c
     await expect(
       review.getByRole("heading", { name: "Application Steps", exact: true }),
     ).toBeVisible();
-    await expect(review.locator("[data-patrol-approval]")).toHaveCount(0);
     const approve = review.getByRole("button", {
       name: "Approve application",
       exact: true,
@@ -293,6 +292,10 @@ test("pending applications poll every minute, then approval restores five-second
       "Volunteer",
       "Volunteer",
     ]);
+    const documentsLinks = volunteer.locator('a[href="/documents"]');
+    await expect(documentsLinks).toHaveCount(0);
+    const blocked = await volunteer.request.get(`${baseURL}/documents`);
+    expect(new URL(blocked.url()).pathname).toBe("/volunteer");
     await expect(
       volunteer.locator('[data-application-progress-step="form"] > summary'),
     ).toBeVisible();
@@ -488,6 +491,15 @@ test("pending applications poll every minute, then approval restores five-second
     await expect(volunteer.locator("[data-portal-heading]")).toHaveText(
       "Events",
     );
+    // Header, mobile menu, dock and footer, in their server-rendered places.
+    await expect(documentsLinks).toHaveCount(4);
+    await expect(volunteer.locator(".app-dock .app-dock-item")).toHaveText([
+      "Events",
+      "Documents",
+      "Account",
+    ]);
+    const opened = await volunteer.request.get(`${baseURL}/documents`);
+    expect(new URL(opened.url()).pathname).toBe("/documents");
     await expect(volunteer.locator("[data-event-list]")).toBeVisible({
       timeout: 15_000,
     });
@@ -501,26 +513,21 @@ test("pending applications poll every minute, then approval restores five-second
         '.application-progress, #events-application-heading, [href="#events-application-heading"]',
       ),
     ).toHaveCount(0);
-    await expect(
-      volunteer.locator('[data-live-event][data-includes-orientation="false"]'),
-    ).toHaveCount(0);
     await expect(discord).toHaveCount(0);
     await volunteer.clock.runFor(4_999);
     expect(checks).toBe(2);
     await volunteer.clock.runFor(1);
     await expect.poll(() => checks).toBe(3);
     await expect(volunteer).toHaveURL(/\?type=orientation$/);
-    const orientation = volunteer
-      .locator('[data-live-event][data-includes-orientation="true"]')
+    const patrol = volunteer
+      .locator("[data-live-event]")
       .filter({ hasText: "Strathcona Community Centre" });
-    await orientation
-      .getByRole("button", { name: "Register", exact: true })
-      .click();
+    await patrol.getByRole("button", { name: "Register", exact: true }).click();
     await expect(
-      orientation.getByRole("button", { name: "Unregister", exact: true }),
+      patrol.getByRole("button", { name: "Unregister", exact: true }),
     ).toBeVisible();
     await expect(tracker).toHaveCount(0);
-    await orientation
+    await patrol
       .getByRole("button", { name: "Unregister", exact: true })
       .click();
     await volunteer
@@ -564,6 +571,7 @@ test("pending applications poll every minute, then approval restores five-second
     await expect(
       volunteer.getByRole("heading", { name: "Welcome", exact: true }),
     ).toBeVisible();
+    await expect(documentsLinks).toHaveCount(0);
     expect(documents).toEqual([]);
     await expect(
       volunteer.locator("[data-live-event], [data-event-list]"),

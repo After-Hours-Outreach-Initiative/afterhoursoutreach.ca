@@ -77,9 +77,7 @@ export async function listAuditLog(
       WHERE a.action <> 'orientation_completed'
       UNION ALL
       SELECT a.id, 'event', a.created_at, a.action, a.actor_id, a.event_id,
-        CASE WHEN coalesce(e.includes_orientation, e.type = 'orientation')
-          THEN 'Patrol with orientation' ELSE 'Patrol' END
-          || CASE WHEN trim(e.meeting_point) <> '' THEN ' · ' || e.meeting_point ELSE '' END,
+        'Patrol' || CASE WHEN trim(e.meeting_point) <> '' THEN ' · ' || e.meeting_point ELSE '' END,
         NULL, e.starts_at, NULL, NULL, NULL, a.changed_fields
       FROM event_audit a JOIN event e ON e.id = a.event_id
       UNION ALL

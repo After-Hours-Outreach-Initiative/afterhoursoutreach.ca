@@ -6,6 +6,7 @@ import DialogHeader from "@/components/DialogHeader.astro";
 import EllipsisIcon from "@/components/icons/EllipsisIcon.astro";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon.astro";
 import PencilIcon from "@/components/icons/PencilIcon.astro";
+import UserCheckIcon from "@/components/icons/UserCheckIcon.astro";
 import TrashIcon from "@/components/icons/TrashIcon.astro";
 import SignupMoveCalendar from "./SignupMoveCalendar.astro";
 
@@ -68,6 +69,21 @@ const actions = ["move", "remove"] as const;
       </button>
     )
   }
+  {
+    signup.ogAction && (
+      <button
+        type="submit"
+        role="menuitem"
+        tabindex="-1"
+        form={`signup-og-${signup.id}`}
+      >
+        <UserCheckIcon class="size-5" />
+        {signup.ogAction === "mark"
+          ? "Mark as OG volunteer"
+          : "Unmark as OG volunteer"}
+      </button>
+    )
+  }
   <button
     type="button"
     role="menuitem"
@@ -91,6 +107,21 @@ const actions = ["move", "remove"] as const;
   </button>
 </div>
 {
+  signup.ogAction && (
+    <form
+      id={`signup-og-${signup.id}`}
+      data-og-volunteer
+      action="/api/v1/organizer/action"
+      method="post"
+    >
+      <input type="hidden" name="userId" value={signup.userId ?? ""} />
+      <input type="hidden" name="version" value={signup.statusVersion} />
+      <input type="hidden" name="og" value={String(signup.ogAction === "mark")} />
+      <p data-form-message role="status" hidden />
+    </form>
+  )
+}
+{
   signup.userId === null && (
     <dialog
       class="dialog-pop dialog-frame volunteer-dialog"
@@ -113,7 +144,7 @@ const actions = ["move", "remove"] as const;
             <input type="text" name="name" required maxlength="200" value={signup.fullName} />
           </label>
           <label class="volunteer-check">
-            <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} disabled={!event.includesOrientation} />
+            <input type="checkbox" name="newVolunteer" checked={signup.category === "new-volunteer"} />
             New volunteer
           </label>
           <label class="volunteer-check">
@@ -159,10 +190,7 @@ const actions = ["move", "remove"] as const;
           <input type="hidden" name="id" value={signup.id} />
           {action === "move" && (
             <>
-              <SignupMoveCalendar
-                id={`signup-calendar-${signup.id}`}
-                event={event}
-              />
+              <SignupMoveCalendar event={event} />
               <div class="volunteer-field">
                 <label for={`signup-destination-${signup.id}`}>
                   Destination

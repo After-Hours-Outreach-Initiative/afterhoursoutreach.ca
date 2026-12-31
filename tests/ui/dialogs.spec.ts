@@ -70,7 +70,8 @@ async function expectStableExit(dialog: Locator) {
     const before = layout();
     dialog.querySelector<HTMLButtonElement>(".dialog-close")!.click();
     const frames: ReturnType<typeof layout>[] = [];
-    while (getComputedStyle(dialog).display !== "none") {
+    // A live refresh can replace the closed dialog's card before its exit ends.
+    while (dialog.isConnected && getComputedStyle(dialog).display !== "none") {
       frames.push(layout());
       await new Promise(requestAnimationFrame);
     }
@@ -112,7 +113,6 @@ test("event dialogs offer only cancellation for future events and keep ended his
     meetingPoint: `Dialog regression ${crypto.randomUUID()}`,
     meetingPointUrl: "",
     spots: 8,
-    includesOrientation: false,
     open: true,
     hidden: false,
   };
@@ -158,7 +158,7 @@ test("event dialogs offer only cancellation for future events and keep ended his
         .getByRole("button", { name: "Confirm cancellation", exact: true })
         .click();
       // Cancelling waits for undo; make it now.
-      await makeWaitingChangeNow(page, "Cancel event");
+      await makeWaitingChangeNow(card, "Cancel event");
       await expect(card).toHaveCount(0);
       continue;
     }
@@ -172,15 +172,11 @@ test("event dialogs offer only cancellation for future events and keep ended his
   await expect(page.locator(`[data-live-event="${standaloneId}"]`)).toHaveCount(
     0,
   );
-  // Organizers keep a cancelled series date so they can restore it.
-  const cancelledOccurrence = page.locator(
-    `[data-live-event="${occurrenceId}"]`,
-  );
-  await expect(cancelledOccurrence.locator(".volunteer-hidden")).toHaveText(
-    "Cancelled",
+  await expect(page.locator(`[data-live-event="${occurrenceId}"]`)).toHaveCount(
+    0,
   );
   const activeOccurrenceId = `patrol:${series.id}:${addCalendarDays(firstDate, 7)}`;
-  for (const [id, editable, recurring] of [
+  for (const [id, upcoming, recurring] of [
     ["local-fixture-event-orientation", true, false],
     ["local-fixture-event-past-orientation", false, false],
     [activeOccurrenceId, true, true],
@@ -192,17 +188,23 @@ test("event dialogs offer only cancellation for future events and keep ended his
         .getByRole("button", { name: /Delete/ }),
     ).toHaveCount(0);
     const edit = card.getByRole("button", { name: "Edit", exact: true });
-    if (!editable) {
+    if (!upcoming) {
       await expect(
         page.locator(`[data-past-event-list] [data-live-event="${id}"]`),
       ).toBeVisible();
-      await expect(edit).toHaveCount(0);
+      // Its details stay editable, but it can't be cancelled.
+      await edit.click();
+      const dialog = card.getByRole("dialog", {
+        name: "Edit event",
+        exact: true,
+      });
+      await expect(dialog.locator("[data-event-save]")).toHaveCount(1);
+      await expect(dialog.locator('[name="title"]')).toBeVisible();
+      await expect(dialog.locator('[name="spots"]')).toBeHidden();
       await expect(
-        card.locator("[data-event-save], [data-event-cancel]"),
+        card.locator("[data-event-cancel], [data-event-cancel-open]"),
       ).toHaveCount(0);
-      await expect(
-        card.getByRole("button", { name: "Cancel event", exact: true }),
-      ).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
       await card.locator(".volunteer-roster > summary").click();
       await expect(card.locator(".volunteer-roster")).toHaveAttribute(
         "open",
@@ -218,8 +220,8 @@ test("event dialogs offer only cancellation for future events and keep ended his
     });
     await expect(
       dialog.locator("[data-event-save], [data-event-cancel]"),
-    ).toHaveCount(editable ? 2 : 0);
-    if (editable && recurring) {
+    ).toHaveCount(2);
+    if (recurring) {
       await expect(
         dialog.locator(
           '[data-event-cancel] [name="scope"][value="occurrence"]',
@@ -275,31 +277,6 @@ test("event dialogs offer only cancellation for future events and keep ended his
       return new Set(ids).size === ids.length;
     }),
   ).toBe(true);
-  // A cancelled date offers Restore in place of Edit, without an editor.
-  await expect(
-    cancelledOccurrence.getByRole("button", { name: "Edit", exact: true }),
-  ).toHaveCount(0);
-  await expect(cancelledOccurrence.locator("dialog")).toHaveCount(0);
-  // Restoring asks first; cancelling the prompt leaves the date cancelled.
-  const restore = cancelledOccurrence.getByRole("button", {
-    name: "Restore",
-    exact: true,
-  });
-  const confirm = page.getByRole("dialog", {
-    name: "Restore this event?",
-    exact: true,
-  });
-  await restore.click();
-  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(confirm).toHaveCount(0);
-  await expect(restore).toBeFocused();
-  await expect(cancelledOccurrence.locator(".volunteer-hidden")).toHaveCount(1);
-  await restore.click();
-  await confirm.getByRole("button", { name: "Restore", exact: true }).click();
-  await expect(cancelledOccurrence.locator(".volunteer-hidden")).toHaveCount(0);
-  await expect(
-    cancelledOccurrence.getByRole("button", { name: "Edit", exact: true }),
-  ).toBeFocused();
 });
 
 test("event cancellation morphs in place and preserves its draft after failure", async ({

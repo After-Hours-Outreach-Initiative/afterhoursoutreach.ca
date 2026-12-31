@@ -73,12 +73,9 @@ interface Hold {
   minMedicSpots: number;
   minNewVolunteerSpots: number;
   maxNewVolunteers: number;
-  includesOrientation: boolean;
 }
 interface EventSummary {
   id: string;
-  type: "patrol" | "orientation";
-  includesOrientation: number | null;
   startsAt: number;
   updatedAt: number;
   cancelledAt: number | null;
@@ -142,6 +139,9 @@ function lockedTargets(endpoint: Endpoint, input: Input): string[] {
 /** Whether a roster change would reach anyone: only account registrations get
  * email, and new events and series have nobody to email yet. */
 async function hasRecipients(db: Env["DB"], event: EventActionInput) {
+  // Moved to an upcoming date, a started event emails its volunteers too.
+  const reopened =
+    event.action === "save" && Date.parse(event.event.startsAt) > Date.now();
   const booked = (where: string, ...values: unknown[]) =>
     db
       .prepare(
@@ -149,7 +149,7 @@ async function hasRecipients(db: Env["DB"], event: EventActionInput) {
         WHERE s.status = 'confirmed' AND s.user_id IS NOT NULL
           AND e.cancelled_at IS NULL AND e.starts_at > ? AND ${where} LIMIT 1`,
       )
-      .bind(Date.now(), ...values)
+      .bind(reopened ? -1 : Date.now(), ...values)
       .first()
       .then(Boolean);
   switch (event.action) {
@@ -206,18 +206,14 @@ async function emailedChange(
       const old = (await findEvents(db, [event.id])).get(event.id);
       if (!old) return event;
       const next = event.event;
-      const orientation =
-        next.includesOrientation ??
-        (next.type ? next.type === "orientation" : hasOrientation(old));
       return Math.floor(Date.parse(next.startsAt) / 60_000) !==
         Math.floor(old.startsAt / 60_000) ||
-        next.meetingPoint !== old.meetingPoint ||
-        orientation !== hasOrientation(old)
+        next.meetingPoint !== old.meetingPoint
         ? event
         : null;
     }
     case "bulk-save": {
-      const { startTime, meetingPoint, includesOrientation } = event.changes;
+      const { startTime, meetingPoint } = event.changes;
       const old = await findEvents(
         db,
         event.selection.map((row) => row.id),
@@ -228,10 +224,7 @@ async function emailedChange(
           !current ||
           (startTime !== undefined &&
             vancouverInput(current.startsAt).slice(11, 16) !== startTime) ||
-          (meetingPoint !== undefined &&
-            meetingPoint !== current.meetingPoint) ||
-          (includesOrientation !== undefined &&
-            includesOrientation !== hasOrientation(current))
+          (meetingPoint !== undefined && meetingPoint !== current.meetingPoint)
         );
       });
       return selection.length ? { ...event, selection } : null;
@@ -341,7 +334,7 @@ async function organizerEmails(bindings: AuthBindings, input: Input) {
 async function findEvents(db: Env["DB"], ids: string[]) {
   const rows = await db
     .prepare(
-      `SELECT id, type, includes_orientation AS includesOrientation, starts_at AS startsAt,
+      `SELECT id, starts_at AS startsAt,
         updated_at AS updatedAt, cancelled_at AS cancelledAt, spots,
         title AS title, end_time AS endTime, meeting_point AS meetingPoint, meeting_point_url AS meetingPointUrl, open, hidden,
         unregister_minutes AS unregisterMinutes,
@@ -354,10 +347,6 @@ async function findEvents(db: Env["DB"], ids: string[]) {
   return new Map(rows.results.map((row) => [row.id, row]));
 }
 
-const hasOrientation = (event: EventSummary) =>
-  event.includesOrientation === null
-    ? event.type === "orientation"
-    : Boolean(event.includesOrientation);
 const eventDay = (event: EventSummary | undefined) =>
   event ? `the event on ${formatEventDay(event.startsAt)}` : "the event";
 // Midday UTC is the same calendar date in Vancouver.
@@ -380,8 +369,6 @@ const fieldNames: Record<string, string> = {
   minNewVolunteerSpots: "new volunteer spots",
   maxNewVolunteers: "new volunteer limit",
   unregisterMinutes: "registration deadline",
-  includesOrientation: "event type",
-  type: "event type",
   open: "visibility",
   hidden: "visibility",
 };
@@ -421,10 +408,6 @@ function savedFields(
     unregisterMinutes:
       next.unregisterMinutes !== undefined &&
       next.unregisterMinutes !== old.unregisterMinutes,
-    includesOrientation:
-      (next.includesOrientation ??
-        (next.type ? next.type === "orientation" : hasOrientation(old))) !==
-      hasOrientation(old),
     open:
       next.open !== Boolean(old.open) || next.hidden !== Boolean(old.hidden),
   };
@@ -474,8 +457,6 @@ function eventHold(
     minMedicSpots?: number;
     minNewVolunteerSpots?: number;
     maxNewVolunteers?: number;
-    includesOrientation?: boolean;
-    type?: "patrol" | "orientation";
   },
 ): Hold {
   return {
@@ -485,9 +466,6 @@ function eventHold(
     minNewVolunteerSpots:
       changes.minNewVolunteerSpots ?? event.minNewVolunteerSpots,
     maxNewVolunteers: changes.maxNewVolunteers ?? event.maxNewVolunteers,
-    includesOrientation:
-      changes.includesOrientation ??
-      (changes.type ? changes.type === "orientation" : hasOrientation(event)),
   };
 }
 
@@ -504,8 +482,6 @@ function requireCurrent(event: EventSummary | undefined, version: number) {
 
 /** Settings as stored, with visibility as the form shows it. */
 const storedSettings = (row: {
-  includesOrientation: number | null;
-  type?: string;
   meetingPoint: string;
   meetingPointUrl: string | null;
   spots: number;
@@ -516,10 +492,6 @@ const storedSettings = (row: {
   open: number;
   hidden: number;
 }): EventSettings => ({
-  includesOrientation:
-    row.includesOrientation === null
-      ? row.type === "orientation"
-      : Boolean(row.includesOrientation),
   meetingPoint: row.meetingPoint,
   meetingPointUrl: row.meetingPointUrl,
   spots: row.spots,
@@ -531,8 +503,6 @@ const storedSettings = (row: {
 });
 /** Requested settings; a missing one stays as it is. */
 const requestedSettings = (next: {
-  includesOrientation?: boolean;
-  type?: "patrol" | "orientation";
   meetingPoint?: string;
   meetingPointUrl?: string;
   spots?: number;
@@ -543,9 +513,6 @@ const requestedSettings = (next: {
   open?: boolean;
   hidden?: boolean;
 }): Partial<EventSettings> => ({
-  includesOrientation:
-    next.includesOrientation ??
-    (next.type ? next.type === "orientation" : undefined),
   meetingPoint: next.meetingPoint,
   meetingPointUrl: next.meetingPointUrl,
   spots: next.spots,
@@ -561,7 +528,7 @@ const requestedSettings = (next: {
 
 /** Which controls on a person's page made a change, so its banner sits
  * beside them. Event changes have none. */
-export type PendingArea = "application" | "patrol" | "access";
+export type PendingArea = "application" | "access";
 
 /** What the timer shows, what it locks, and the limits it holds. */
 async function describe(
@@ -628,11 +595,12 @@ async function describe(
         targets,
         holds,
       };
-    if (organizer.action === "approve-patrols")
+    // Never waits: it emails no one and is as easily reversed.
+    if (organizer.action === "og-volunteer")
       return {
-        summary: `Approving ${name} for patrols`,
-        area: "patrol",
-        verb: "Approve",
+        summary: `Updating ${name}'s access`,
+        area: "access",
+        verb: "Update",
         targets,
         holds,
       };
@@ -646,14 +614,13 @@ async function describe(
       };
     const old = await db
       .prepare(
-        `SELECT active, registration_approved AS applicationApproved, patrol_approved AS patrolApproved
+        `SELECT active, registration_approved AS applicationApproved
         FROM volunteer_status WHERE user_id = ?`,
       )
       .bind(organizer.userId)
       .first<{
         active: number;
         applicationApproved: number;
-        patrolApproved: number;
       }>();
     const applicationApproved =
       organizer.applicationApproved ?? organizer.registrationApproved;
@@ -672,11 +639,7 @@ async function describe(
                 "Revoke",
                 "application",
               ]
-          : old && Boolean(old.patrolApproved) !== organizer.patrolApproved
-            ? organizer.patrolApproved
-              ? [`Approving ${name} for patrols`, "Approve", "patrol"]
-              : [`Revoking ${name}'s patrol approval`, "Revoke", "patrol"]
-            : [`Updating ${name}'s access`, "Update", "access"];
+          : [`Updating ${name}'s access`, "Update", "access"];
     return { summary, verb, area, targets, holds };
   }
   const event = input as EventActionInput;
@@ -702,8 +665,11 @@ async function describe(
       requireCurrent(old, event.version ?? -1);
       if (old) holds.push(eventHold(old, event.event));
       const fields = old && savedFields(old, event.event);
+      const next = Date.parse(event.event.startsAt);
+      // Moved to an upcoming date, a started event sets no deadline for undo.
+      const reopened = old && old.startsAt <= Date.now() && next > Date.now();
       const changes = old && [
-        ...startChange(old.startsAt, Date.parse(event.event.startsAt)),
+        ...startChange(old.startsAt, next),
         ...settingChanges(
           [storedSettings(old)],
           requestedSettings(event.event),
@@ -718,7 +684,7 @@ async function describe(
         verb: fields ? "Change" : "Update",
         targets,
         holds,
-        startsAt: earliest([old?.startsAt, Date.parse(event.event.startsAt)]),
+        startsAt: reopened ? next : earliest([old?.startsAt, next]),
       };
     }
     case "cancel-event":
@@ -1104,7 +1070,7 @@ export async function schedulePendingAction(
           .prepare(
             `INSERT INTO event_capacity_hold (action_id, event_id, spots, min_medic_spots,
               min_new_volunteer_spots, max_new_volunteers, includes_orientation)
-            SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${exists}`,
+            SELECT ?, ?, ?, ?, ?, ?, 1 WHERE ${exists}`,
           )
           .bind(
             id,
@@ -1113,7 +1079,6 @@ export async function schedulePendingAction(
             hold.minMedicSpots,
             hold.minNewVolunteerSpots,
             hold.maxNewVolunteers,
-            Number(hold.includesOrientation),
             id,
           ),
       ),

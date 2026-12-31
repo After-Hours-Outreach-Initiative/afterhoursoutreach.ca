@@ -74,17 +74,13 @@ const events: { name: string; event: EmailEvent }[] = [
   {
     name: "Patrol",
     event: {
-      type: "patrol",
-      includesOrientation: 0,
       startsAt: Date.parse("2026-11-07T03:00:00Z"),
       meetingPoint: "Sample community centre, main entrance",
     },
   },
   {
-    name: "Patrol with orientation",
+    name: "Patrol at another location",
     event: {
-      type: "patrol",
-      includesOrientation: 1,
       startsAt: Date.parse("2026-11-14T02:30:00Z"),
       meetingPoint: "Sample outreach hub, welcome desk",
     },
@@ -92,7 +88,6 @@ const events: { name: string; event: EmailEvent }[] = [
 ];
 const seriesEvent = {
   startsAt: events[0].event.startsAt,
-  includesOrientation: false,
 };
 const reasons = [
   { name: "without a reason", value: "" },
@@ -192,12 +187,12 @@ export const emailPreviews: EmailPreview[] = [
     source: source.volunteers,
     examples: [
       {
-        name: "Orientation still required",
+        name: "New volunteer",
         active: true,
         patrolApproved: false,
       },
       {
-        name: "Patrol access already approved",
+        name: "Outreach volunteer",
         active: true,
         patrolApproved: true,
       },
@@ -281,26 +276,10 @@ export const emailPreviews: EmailPreview[] = [
     name: "Volunteer access changed",
     group: "Applications and access",
     trigger:
-      "An organizer changes active status or patrol approval without changing application approval.",
-    delivery: `${optionalDelivery} Approving or revoking patrol approval from a volunteer profile always sends this email; revocation includes the organizer's reason.`,
+      "An organizer deactivates or reactivates a volunteer without changing application approval.",
+    delivery: optionalDelivery,
     source: source.volunteers,
     examples: [
-      notification(
-        "Patrol access approved",
-        volunteerAccessEmail(
-          { active: true, applicationApproved: true, patrolApproved: true },
-          ["patrolApproved"],
-        ),
-      ),
-      notification(
-        "Patrol access revoked",
-        volunteerAccessEmail(
-          { active: true, applicationApproved: true, patrolApproved: false },
-          ["patrolApproved"],
-          undefined,
-          "Please attend another orientation before your next patrol.",
-        ),
-      ),
       notification(
         "Account deactivated",
         volunteerAccessEmail(
@@ -310,7 +289,7 @@ export const emailPreviews: EmailPreview[] = [
       ),
       ...[true, false].map((patrolApproved) =>
         notification(
-          `Account reactivated, patrol ${patrolApproved ? "approved" : "not approved"}`,
+          `Account reactivated, ${patrolApproved ? "outreach" : "new"} volunteer`,
           volunteerAccessEmail(
             { active: true, applicationApproved: true, patrolApproved },
             ["active"],
@@ -322,13 +301,6 @@ export const emailPreviews: EmailPreview[] = [
         volunteerAccessEmail(
           { active: true, applicationApproved: false, patrolApproved: false },
           ["active"],
-        ),
-      ),
-      notification(
-        "Patrol access approved while inactive",
-        volunteerAccessEmail(
-          { active: false, applicationApproved: true, patrolApproved: true },
-          ["patrolApproved"],
         ),
       ),
     ],
@@ -353,13 +325,7 @@ export const emailPreviews: EmailPreview[] = [
     delivery: `${optionalDelivery} This is a separate message from the access or approval notification.`,
     source: source.volunteers,
     examples: events.map(({ name, event }) =>
-      notification(
-        name,
-        accessRegistrationCancelledEmail(
-          event.startsAt,
-          Boolean(event.includesOrientation),
-        ),
-      ),
+      notification(name, accessRegistrationCancelledEmail(event.startsAt)),
     ),
   },
   {

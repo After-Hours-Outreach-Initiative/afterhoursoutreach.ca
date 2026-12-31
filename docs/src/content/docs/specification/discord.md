@@ -50,16 +50,16 @@ Unsubmitted accounts become new applicants when they submit.
 All three roles require a submitted profile, an **active, application-approved**
 website account, a link, and verified full Discord membership.
 
-| Role      | Additional requirement                           |
-| --------- | ------------------------------------------------ |
-| Volunteer | None                                             |
-| Organizer | Website organizer status                         |
-| Medic     | Medic team selected and manually patrol approved |
+| Role      | Additional requirement                            |
+| --------- | ------------------------------------------------- |
+| Volunteer | None                                              |
+| Organizer | Website organizer status                          |
+| Medic     | Medic team selected and no longer a new volunteer |
 
-There is no Outreach or separate patrol-approved role. Organizer status does not
+There is no Outreach or separate new volunteer role. Organizer status does not
 bypass active-account or application-approval requirements for Discord.
 Certification expiry is not an additional Discord-role eligibility condition.
-Orientation bookings do not change role eligibility.
+Patrol bookings do not change role eligibility; a first patrol ending can.
 
 Deactivation or revoked application approval removes all managed roles.
 Reactivation, restored approval, team edits, and website role changes reconcile

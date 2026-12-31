@@ -1,33 +1,30 @@
 ---
 title: Events
-description: Patrol and orientation visibility, sign-ups, and organizer management.
+description: Patrol visibility, sign-ups, and organizer management.
 ---
 
-Product rules for patrols, orientations, sign-ups, and organizer management. See
+Product rules for patrols, sign-ups, and organizer management. See
 [Event implementation](/implementation/events/) for API and persistence details.
 
-Patrols and orientations show up at the bottom of the `/volunteer` page. An
-active account with an organizer-approved application is required to view events or
-sign up for either. Organizers retain access through their role.
+Patrols show up at the bottom of the `/volunteer` page. An
+active account with an organizer-approved application is required to view or
+sign up for patrols. Organizers retain access through their role.
 
-## Orientations
+## New volunteers
 
-New volunteers usually sign up for an orientation first. Patrol signups require
-an organizer's patrol approval, usually given from the orientation roster. An
-orientation booking is not required for approval and does not grant it.
+New volunteers can sign up for any patrol, subject to its capacity, reserved places,
+new volunteer limit, and recurring signup window. They stay new until their first
+patrol ends. That patrol's roster keeps showing them as new. Organizers can mark
+an existing volunteer as OG, so they never count as new. A roster offers this, and
+undoing it, only on someone's first patrol; undoing never makes someone new again
+after that patrol. Neither sends an email.
 
-Progression and avatar colours follow manual approval everywhere: volunteers awaiting
-patrol approval are blue, patrol-approved outreach volunteers are green, and
-patrol-approved medic-team volunteers are red. Orientation bookings never change a
-category, medic eligibility, or reserved-place counts. Volunteers awaiting
-patrol approval may book multiple upcoming orientations, subject to each event's
-capacity, reserved places, and recurring signup window.
-
-Orientations use the same cards, edit view, and volunteer list as patrols.
+New volunteers are blue everywhere, outreach volunteers are green, and medic-team
+volunteers who are no longer new are red.
 
 ## Event list
 
-A list of event cards for patrols and orientations, each consists of the date,
+A list of event cards, each consists of the date,
 the start time, the meeting location, and how many spots are left. An event stays
 in the upcoming list, marked **Ongoing**, until its end time (11:30 p.m. by
 default), then moves to past events. Cards don't show the end time; organizers
@@ -67,9 +64,7 @@ Each event has a sign up button, which adds a green "Signed up"
 badge and the sign up button turns into a cancel button.
 
 Volunteers awaiting application approval cannot view events. After application
-approval, volunteers who have not been approved for patrols can sign up for orientations.
-Patrols are shown without a sign up button, with a note that organizer approval
-is required.
+approval they can sign up for any patrol with a place for them.
 
 ### 3. Organizers
 
@@ -83,17 +78,14 @@ Saving a recurring date asks whether to apply the change to **This event**,
 **This and following events** or **All events**. Cancelling asks the same in
 the cancel form. Only the fields the organizer changed apply to the other
 dates. All events means every upcoming date, including dates edited on their
-own; this and following events skip those. Past events never change. Changing
-how often the series repeats or its last date applies only to this and
+own; this and following events skip those. Past dates never change with them.
+Changing how often the series repeats or its last date applies only to this and
 following events or all events, and cancels upcoming dates that no longer fit.
 Changing it back brings those dates back. Cancelling this and following events
 sets the last date to the day before, so it can be extended later.
 
-Cancelled recurring dates stay in the organizer's event list, marked
-**Cancelled**. Their card shows **Restore** instead of **Edit**, which brings
-the date back with the series' current details, unless it was edited on its
-own, and without its earlier registrations. Volunteers and the calendar don't
-show cancelled dates.
+Cancelled dates disappear from the event list and calendar for everyone. To run
+a patrol on a cancelled date, create a new event.
 
 **Select** shows a checkbox tab on top of each upcoming event card. While
 selecting, a bar at the bottom of the screen shows the selection count with
@@ -118,14 +110,21 @@ registrants can see it, and volunteers can't register. Existing spots are
 not cancelled. New events default to off. “Public” does not grant visitor or
 pending-account access.
 
+Past events stay editable, one at a time: title, type, date, times, location, and
+visibility. Places and the registration deadline no longer apply, so the popup
+leaves them out. These edits don't send email, and a past event can't be
+cancelled. Moving the end time later makes the event current again. Moving it to an
+upcoming date applies its places again and emails registered volunteers.
+
 ### Event volunteers list
 
 The bottom of the event card has a roster details element that shows the list
 of volunteers when expanded. Organizers can add, edit, move, and remove
 volunteers at any time: before registration opens, while the event is closed or
-hidden, and after it has passed. Cancelled events can't change. Adding or moving
-someone still needs a free spot, and upcoming events keep their medic and new
-volunteer places.
+hidden, and after it has passed. Cancelled events can't change. Spots and medic and
+new volunteer places only limit volunteers. Adding or moving someone past them on
+an upcoming event asks the organizer to confirm; once an event starts, it doesn't
+ask. Spots can also be set below the number registered: nobody loses their place.
 
 While registration is open, the row of avatars covers every spot: people who
 registered are filled in, open spots are grey outlines, spots reserved for medics
@@ -144,5 +143,3 @@ one emails them; other changes to past events don't. The
 organizer is prompted to save with or without email; no email is sent or queued
 unless they choose to send one. Event edits/cancellations and volunteer
 access/role changes use the same optional email prompt.
-
-On an orientation, the list also has a completed checkbox for each volunteer.

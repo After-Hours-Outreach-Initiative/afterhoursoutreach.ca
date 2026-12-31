@@ -75,9 +75,9 @@ async function organizer(id = "pending-organizer"): Promise<Actor> {
 
 async function patrol(actor: Actor, id: string, spots: number, booked: number) {
   await env.DB.prepare(
-    `INSERT INTO event (id,type,includes_orientation,starts_at,meeting_point,spots,
+    `INSERT INTO event (id,type,starts_at,meeting_point,spots,
     min_medic_spots,min_new_volunteer_spots,max_new_volunteers,created_by,created_at,updated_at)
-    VALUES (?,'patrol',0,?,'Point',?,0,0,2,?,0,0)`,
+    VALUES (?,'patrol',?,'Point',?,0,0,2,?,0,0)`,
   )
     .bind(id, startsAt, spots, actor.id)
     .run();
@@ -111,7 +111,6 @@ const save = (
     id,
     version: 0,
     event: {
-      includesOrientation: false,
       startsAt: new Date(startsAt).toISOString(),
       meetingPoint: "Point",
       meetingPointUrl: "",
@@ -173,6 +172,14 @@ test("a waiting capacity cut holds its limit until it runs, and locks the event"
     }),
     statusError(409),
   );
+  const fourth = [{ name: "Fourth", medic: false, newVolunteer: false }];
+  await assert.rejects(
+    addEventVolunteers(env.DB, actor, "held", fourth),
+    (error: unknown) =>
+      error instanceof RequestError && error.details?.overLimits === true,
+  );
+  // An organizer can still add them, and the waiting edit then goes ahead.
+  await addEventVolunteers(env.DB, actor, "held", fourth, false, true);
   await assert.rejects(
     assertUnlocked(env.DB, "events", save("held", 5, false)),
     statusError(409),
@@ -207,14 +214,62 @@ test("a waiting capacity cut holds its limit until it runs, and locks the event"
   await assertUnlocked(env.DB, "events", save("held", 5, false));
 });
 
-test("a capacity cut below the current roster is refused before it waits", async () => {
+test("a capacity cut below the current roster waits and saves, keeping everyone", async () => {
   const actor = await organizer();
   await patrol(actor, "full", 4, 3);
+  const pending = await schedulePendingAction(
+    bindings,
+    actor,
+    "events",
+    save("full", 2),
+  );
+  assert.ok(pending);
+  const result = await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(result?.status, "done");
+  assert.equal(await count("SELECT spots n FROM event WHERE id='full'"), 2);
+  assert.equal(
+    await count(
+      "SELECT count(*) n FROM signup WHERE event_id='full' AND status='confirmed'",
+    ),
+    3,
+  );
+});
+
+test("an emailed addition over the places asks first, then waits for undo", async () => {
+  const actor = await organizer();
+  await patrol(actor, "emailed", 1, 0);
+  const add = (overLimits: boolean) =>
+    schedulePendingAction(
+      bindings,
+      actor,
+      "events",
+      eventActionSchema.parse({
+        action: "add-volunteers",
+        id: "emailed",
+        volunteers: [
+          { userId: actor.id },
+          { name: "Second", medic: false, newVolunteer: false },
+        ],
+        notify: true,
+        overLimits,
+      }),
+    );
   await assert.rejects(
-    schedulePendingAction(bindings, actor, "events", save("full", 2)),
-    statusError(409),
+    add(false),
+    (error: unknown) =>
+      error instanceof RequestError &&
+      error.status === 409 &&
+      error.details?.overLimits === true,
   );
   assert.equal(await count("SELECT count(*) n FROM pending_action"), 0);
+  const pending = await add(true);
+  assert.ok(pending);
+  const result = await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(result?.status, "done");
+  assert.equal(
+    await count("SELECT count(*) n FROM signup WHERE event_id='emailed'"),
+    2,
+  );
 });
 
 test("undo releases the hold and the lock, and cannot be repeated", async () => {
@@ -281,50 +336,29 @@ test("cancelling or deleting an event waits even when it emails nobody", async (
   }
 });
 
-test("dropping the orientation with new volunteers booked is refused before it waits", async () => {
-  const actor = await organizer();
-  // An account booking, so the edit would email someone and wait.
-  await patrol(actor, "oriented", 8, 1);
-  await env.DB.prepare(
-    "UPDATE event SET includes_orientation = 1 WHERE id = 'oriented'",
-  ).run();
-  await addManualSignup(env.DB, actor, "oriented", {
-    name: "New person",
-    medic: false,
-    newVolunteer: true,
+test("the retired orientation setting is ignored on every edit that could name it", () => {
+  const event = {
+    startsAt: new Date(startsAt).toISOString(),
+    meetingPoint: "Point",
+    meetingPointUrl: "",
+    spots: 8,
+    open: true,
+    hidden: false,
+  };
+  const saved = eventActionSchema.parse({
+    action: "save",
+    event: { ...event, includesOrientation: true },
   });
-  const version = (await env.DB.prepare(
-    "SELECT updated_at AS v FROM event WHERE id = 'oriented'",
-  ).first<number>("v"))!;
-  const input = save("oriented", 8);
-  if (input.action === "save") input.version = version;
-  await assert.rejects(
-    schedulePendingAction(bindings, actor, "events", input),
-    (error: unknown) =>
-      error instanceof RequestError &&
-      error.status === 409 &&
-      error.message.startsWith("New volunteers are registered"),
-  );
-  assert.equal(await count("SELECT count(*) n FROM pending_action"), 0);
-  // Editing selected events the same way is refused just as early.
-  await assert.rejects(
-    schedulePendingAction(
-      bindings,
-      actor,
-      "events",
-      eventActionSchema.parse({
-        action: "bulk-save",
-        selection: [{ id: "oriented", version }],
-        changes: { includesOrientation: false },
-        notify: true,
-      }),
-    ),
-    (error: unknown) =>
-      error instanceof RequestError &&
-      error.status === 409 &&
-      error.message.startsWith("New volunteers are registered"),
-  );
-  assert.equal(await count("SELECT count(*) n FROM pending_action"), 0);
+  assert.deepEqual(saved.action === "save" && saved.event, event);
+  const bulk = (changes: object) =>
+    eventActionSchema.safeParse({
+      action: "bulk-save",
+      selection: [{ id: "patrol", version: 1 }],
+      changes,
+    });
+  assert.ok(bulk({ includesOrientation: false, spots: 9 }).success);
+  assert.ok(!bulk({ includesOrientation: false }).success);
+  assert.ok(!bulk({ unknown: true, spots: 9 }).success);
 });
 
 test("only the author can undo a waiting change or make it early", async () => {
@@ -463,7 +497,6 @@ test("moving a series' last date before its upcoming dates waits even when it em
     spots: 8,
     open: true,
     hidden: false,
-    includesOrientation: false,
   };
   const { id } = await savePatrolSeries(env.DB, actor, series);
   await ensurePatrolOccurrences(env.DB, id);
@@ -682,4 +715,35 @@ test("a waiting addition is refused at once when it cannot fit, and blocks no ot
       "done",
     );
   assert.equal(await count("SELECT count(*) n FROM event_notification"), 2);
+});
+
+test("a past event emails nobody, unless it moves to an upcoming date, which waits for undo", async () => {
+  const actor = await organizer();
+  await patrol(actor, "past", 2, 2);
+  await env.DB.prepare("UPDATE event SET starts_at=? WHERE id='past'")
+    .bind(startsAt - 8 * 86_400_000)
+    .run();
+  const edit = (start: number) => {
+    const input = save("past", 2);
+    assert.ok(input.action === "save");
+    input.event.startsAt = new Date(start).toISOString();
+    return schedulePendingAction(bindings, actor, "events", input);
+  };
+  assert.equal(await edit(startsAt - 9 * 86_400_000), null);
+  // A roster over its places can move too.
+  await addManualSignup(env.DB, actor, "past", {
+    name: "Extra",
+    medic: false,
+    newVolunteer: false,
+  });
+  const pending = await edit(startsAt);
+  assert.ok(pending);
+  const emails = () => count("SELECT count(*) n FROM event_notification");
+  assert.equal(await emails(), 0);
+  await runPendingAction(bindings, pending.action.id, actor);
+  assert.equal(await emails(), 1);
+  assert.equal(
+    await count("SELECT starts_at n FROM event WHERE id='past'"),
+    startsAt,
+  );
 });

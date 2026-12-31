@@ -31,22 +31,22 @@ including unfinished applications and older seeded presets. Choosing a saved
 user replaces only this browser's
 session; choosing Visitor signs out. Switching simulates a verified two-factor
 session for users with an enrolled authenticator, without changing their role,
-email verification, active status, profile, or patrol approval. Create new
+email verification, active status, profile, or new volunteer status. Create new
 accounts through the regular sign-in form.
 
 **Account states** reuses one temporary sandbox identity per browser, identified
 by a signed HttpOnly development cookie. Choosing **Draft application** always
 resets it to a sample draft, even after completing all application steps. **Not
 applied** resets it to an empty application. The other buttons similarly restore
-their named milestones, access, and orientation bookings. Progress remains usable while
+their named milestones, access, and patrol bookings. Progress remains usable while
 testing but is discarded on the next state selection; clicks do not create a new
 account each time or add the sandbox to Existing accounts. Browsers have separate
 sandboxes. Switching to a saved account or Visitor does not reset saved work.
 
 Resets are atomic and limited to the marked temporary identity. They revoke its
 old sessions and rotate the draft generation so old browser backups cannot restore
-discarded test answers. A fixed internal sample organizer supports patrol approvals;
-it is not listed as a saved account. Sample orientation events are
+discarded test answers. A fixed internal sample organizer supports approvals;
+it is not listed as a saved account. Sample events are
 reused too, and refuse to reset if that would affect another volunteer's booking.
 A real Discord link must be handled before resetting the sandbox;
 the reset never drops its role-removal obligations. These are actual local D1
@@ -73,7 +73,7 @@ with no token or Discord API call; it cannot be processed by the real sync job. 
 button enables after its prerequisite and shows Completed afterward. Step 1 uses
 fictional seed answers and normal submission validation, never replaces an
 existing submission, and clears its draft. The shortcuts send no email and do
-not grant organizer or patrol approval. They update actual local records, not a
+not make anyone an organizer or end anyone's new volunteer status. They update actual local records, not a
 visual override; choose Draft application or Not applied to reset the temporary
 sandbox and begin again. Saved accounts are never reset by these buttons.
 Signed-out requests, cross-origin requests, and requests for a different account
@@ -90,19 +90,19 @@ session, and sends no emails. **Visitor** signs out; the remaining choices are g
 - **Application:** Not applied (always empty), Draft application (sample draft, not
   submitted), Form submitted (Naloxone incomplete), Awaiting review (Naloxone
   complete, application unapproved).
-- **Orientation:** Ready for orientation, Orientation booked, Attended orientation
-  (past orientation, not yet patrol approved), Medic awaiting orientation.
+- **New volunteers:** Ready to register, First patrol booked, First patrol
+  ended, New medic.
 - **Active volunteers:** Patrol volunteer and Medic. Both have completed
-  applications, a past orientation and organizer-granted patrol approval. Medic also has the medic team and a valid fictional certification;
+  applications and a past patrol. Medic also has the medic team and a valid fictional certification;
   selecting the team alone does not qualify for reserved medic places.
 - **Access:** Inactive (completed application, inactive account) and Organizer
-  (active organizer with application and patrol approval). The older seeded
+  (active organizer with an approved application). The older seeded
   Organizer account additionally has an enrolled authenticator.
 
 All categories stay expanded. State buttons describe their reset points, while
 Existing accounts shows each saved account's actual progress and eligibility.
 The original Applied and Accepted IDs remain stable in Existing accounts, with
-the new Form submitted and Ready for orientation labels. Preset definitions,
+the new Form submitted and Ready to register labels. Preset definitions,
 ordering, categories and deletion protection share `src/dev/accounts.ts`.
 
 Submitted profiles use realistic fictional answers, immutable application
@@ -111,8 +111,8 @@ personas model existing volunteers exempt from Discord linking, rather than
 inventing real OAuth consent. Temporary states use the new four-step flow with
 simulated Discord membership, never real OAuth credentials.
 See [Discord](/implementation/discord/) for configuration and isolation. The command
-also adds an open patrol with orientation, an open regular patrol, and a hidden
-past orientation with a registration. It does not reset the database, remove users,
+also adds two open patrols and a hidden
+past patrol with a registration. It does not reset the database, remove users,
 restore cancelled bookings or discarded drafts, or overwrite subsequent edits.
 Reseeding repairs missing Naloxone/application-approval milestones only for
 unchanged original Accepted, Inactive and Organizer fixtures, checked against
@@ -150,7 +150,7 @@ Choose a website part from the playground navigation:
 - **Volunteers table** (`/dev/ui/volunteers`): inspect roles, avatars, patrol access,
   and ascending/descending sorting on all three columns. Both table playgrounds
   include viewport sizes and delayed, failed, or paused search/sort responses.
-- **Organizer profile**: inspect application review, rejection, orientation,
+- **Organizer profile**: inspect application review, rejection, patrols,
   volunteer/medic access, organizer roles, and historical records. Preview
   the profile page at different sizes, try long or sparse answers, and
   simulate loading, failed saves, conflicts, pending actions, and email failures.

@@ -70,6 +70,55 @@ describe("launch readiness regressions", { concurrent: false }, () => {
   });
   afterAll(() => server.close());
 
+  test("documents are for approved volunteers only", async () => {
+    const signedOut = await send("/documents", "");
+    expect(signedOut.status).toBe(302);
+    expect(signedOut.headers.get("location")).toBe(
+      "/volunteer/sign-in?returnTo=%2Fdocuments",
+    );
+    const reader = await person("documents-reader@example.org");
+    const applicant = await send("/documents", reader.cookie);
+    expect(applicant.status).toBe(302);
+    expect(applicant.headers.get("location")).toBe("/volunteer");
+    expect(
+      await (await send("/volunteer", reader.cookie)).text(),
+    ).not.toContain('href="/documents"');
+    await DB.batch([
+      DB.prepare(
+        "UPDATE profile SET naloxone_completed_at=? WHERE user_id=?",
+      ).bind(Date.now(), reader.id),
+      DB.prepare(
+        "UPDATE volunteer_status SET registration_approved=1 WHERE user_id=?",
+      ).bind(reader.id),
+    ]);
+    const approved = await send("/documents", reader.cookie);
+    expect(approved.status).toBe(200);
+    expect(approved.headers.get("cache-control")).toContain("no-store");
+    const html = await approved.text();
+    expect(html).toMatch(/<h1[^>]*>\s*Documents\s*<\/h1>/);
+    expect(html).toContain('href="/documents"');
+    // Finance links are for organizers.
+    expect(html).not.toContain("Expense form");
+    expect(html).not.toContain("docs.google.com/forms");
+    expect(html).not.toContain("Expense tracker");
+    expect(html).not.toContain("docs.google.com/spreadsheets");
+    expect(html).not.toContain("drive.google.com");
+    await DB.prepare("UPDATE user SET role='organizer' WHERE id=?")
+      .bind(reader.id)
+      .run();
+    const organizer = await (await send("/documents", reader.cookie)).text();
+    expect(organizer).toContain("Expense form");
+    expect(organizer).toContain("Expense tracker");
+    expect(organizer).toContain("drive.google.com");
+    // Public PDFs share the path without needing an account.
+    const pdf = await send(
+      "/documents/after-hours-outreach-society-bylaws.pdf",
+      "",
+    );
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+  });
+
   const browserWithSession = async (initialCookie: string) => {
     const browser = await launchWorkerBrowser();
     const page = await browser.newPage();
@@ -175,6 +224,8 @@ describe("launch readiness regressions", { concurrent: false }, () => {
           '[data-application-awaiting-approval="true"] [data-application-tracker]',
         ),
       ).toBeVisible();
+      // The next check is skipped while the first is still running.
+      await page.waitForLoadState("networkidle");
       useCookie("");
       await page.clock.runFor(60_000);
       // Its script must run first, or the form submits as a plain post.

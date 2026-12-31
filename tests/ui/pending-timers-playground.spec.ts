@@ -85,8 +85,8 @@ test("change timer playground shows each state, every change and what other orga
   );
   await expect(blocked.nth(1).locator("button:visible")).toHaveCount(0);
 
-  // Application and patrol approvals appear as toasts and on the person.
-  for (const id of ["approve-application", "approve-patrols"]) {
+  // Application decisions appear as toasts and on the person.
+  for (const id of ["approve-application"]) {
     await expect(scenario(id).locator(".pending-toast")).toHaveCount(1);
     await expect(scenario(id).locator(".pending-inline")).toHaveCount(1);
     await expect(

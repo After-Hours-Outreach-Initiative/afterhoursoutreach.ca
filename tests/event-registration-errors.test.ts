@@ -3,23 +3,19 @@ import { test } from "vitest";
 import { databaseWriteError } from "../src/server/db/errors";
 import { RequestError } from "../src/server/http";
 import {
-  orientationCapacityMessage,
-  orientationReservedMessage,
+  eventCapacityMessage,
+  newVolunteerPlacesFullMessage,
+  placesReservedMessage,
 } from "../src/server/db/policy";
 
 for (const [invariant, status, message] of [
-  ["orientation_minimum_capacity", 400, orientationCapacityMessage],
-  ["event_minimum_capacity", 400, orientationCapacityMessage],
-  ["signup_places_reserved", 409, orientationReservedMessage],
+  ["new_volunteer_places_full", 409, newVolunteerPlacesFullMessage],
+  ["event_minimum_capacity", 400, eventCapacityMessage],
+  ["signup_places_reserved", 409, placesReservedMessage],
   [
     "signup_not_eligible",
     403,
     "This event is closed or you are not eligible to register.",
-  ],
-  [
-    "capacity_below_signups",
-    409,
-    "Capacity cannot be lower than the number of registrations.",
   ],
   [
     "UNIQUE constraint failed: signup.event_id, signup.user_id",

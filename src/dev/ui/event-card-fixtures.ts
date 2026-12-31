@@ -15,7 +15,6 @@ interface EventCardScenario {
   medics: number;
   outreach: number;
   newcomers: number;
-  orientation?: boolean;
   registered?: boolean;
   newViewer?: boolean;
 }
@@ -29,7 +28,6 @@ export const eventCardScenarios: EventCardScenario[] = [
     medics: 2,
     outreach: 2,
     newcomers: 4,
-    orientation: true,
   },
   {
     id: "mixed",
@@ -38,7 +36,6 @@ export const eventCardScenarios: EventCardScenario[] = [
     medics: 2,
     outreach: 2,
     newcomers: 2,
-    orientation: true,
   },
   {
     id: "medics",
@@ -60,11 +57,10 @@ export const eventCardScenarios: EventCardScenario[] = [
     id: "new-volunteers",
     label: "New volunteers",
     description:
-      "Two new volunteers booked for orientation, viewed by another new volunteer.",
+      "Two new volunteers registered, viewed by another new volunteer.",
     medics: 0,
     outreach: 0,
     newcomers: 2,
-    orientation: true,
     newViewer: true,
   },
   {
@@ -75,7 +71,6 @@ export const eventCardScenarios: EventCardScenario[] = [
     medics: 2,
     outreach: 3,
     newcomers: 2,
-    orientation: true,
   },
   {
     id: "registered",
@@ -84,7 +79,6 @@ export const eventCardScenarios: EventCardScenario[] = [
     medics: 2,
     outreach: 1,
     newcomers: 2,
-    orientation: true,
     registered: true,
   },
   {
@@ -152,8 +146,6 @@ export function createEventCardFixture(
   // Relative dates keep these examples upcoming even after a long-lived checkout.
   const event: EventRow = {
     id: eventId,
-    type: scenario.orientation ? "orientation" : "patrol",
-    includesOrientation: Number(Boolean(scenario.orientation)),
     seriesId: scenario.id === "mixed" ? "preview-series" : null,
     occurrenceDate: null,
     inSignupWindow: 1,
@@ -179,7 +171,6 @@ export function createEventCardFixture(
     seriesConfirmed: publicRoster.length,
     intervalWeeks: scenario.id === "mixed" ? 2 : null,
     edited: 0,
-    restorable: 0,
     signedUp: 0,
   };
   const requested = registeredOverride ?? Boolean(scenario.registered);

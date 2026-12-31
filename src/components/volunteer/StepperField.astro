@@ -7,8 +7,7 @@ interface Props {
   id: string;
   name: string;
   label: string;
-  help?: string;
-  /** Extra description ids, such as help shared by a whole field group. */
+  /** Description ids, such as help shared by a whole field group. */
   describedBy?: string;
   min: number | string;
   max: number | string;
@@ -24,7 +23,6 @@ const {
   id,
   name,
   label,
-  help,
   describedBy,
   min,
   max,
@@ -34,10 +32,7 @@ const {
   waitForScript = true,
   primary = false,
 } = Astro.props;
-const helpId = help ? `${id}-help` : undefined;
-const description = [helpId, describedBy, `error-${id}`]
-  .filter(Boolean)
-  .join(" ");
+const description = [describedBy, `error-${id}`].filter(Boolean).join(" ");
 ---
 
 <div
@@ -81,10 +76,5 @@ const description = [helpId, describedBy, `error-${id}`]
       <PlusIcon />
     </button>
   </div>
-  {help && (
-    <p class="volunteer-help" id={helpId}>
-      {help}
-    </p>
-  )}
   <FieldError field={id} message={error} />
 </div>

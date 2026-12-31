@@ -95,7 +95,6 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
         meetingPoint: "Avatar series",
         meetingPointUrl: "",
         spots: 8,
-        includesOrientation: true,
         open: true,
         hidden: false,
       },
@@ -117,7 +116,7 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
         empty,
       )
       .run();
-    // Three patrol-approved medics, three volunteers awaiting patrol approval
+    // Three medics, three new volunteers
     // (one with approved medic-team interest), then returning outreach volunteers.
     for (let index = 0; index < 100; index++) {
       const id = `avatar-attendee-${index}`;
@@ -374,7 +373,7 @@ test("event avatars and abbreviated rosters render privately on desktop/mobile, 
         await expect(
           emptyCard.locator(".event-attendance .attendee-avatar"),
         ).toHaveCount(0);
-        await expect(emptyCard.locator(".event-attendance")).toHaveCount(0);
+        await expect(emptyCard.locator("[data-empty-spot]")).toHaveCount(8);
         for (const [state, focus] of [
           ["filled", card],
           ["empty", emptyCard],

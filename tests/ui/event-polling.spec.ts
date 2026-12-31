@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { addCalendarDays, vancouverInput } from "../../src/data/event-time";
 import { fillDateInput } from "../helpers/date-input";
 import {
@@ -8,11 +8,19 @@ import {
   signInLocalAuthenticatorAccount,
 } from "../helpers/local-account";
 
+// Loading waiting changes ends the new status of sample volunteers whose first
+// patrol is over. Do that first, so events don't change during a polling test.
+async function finishSamplePatrols(page: Page) {
+  const response = await page.request.get("/api/v1/pending-actions");
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 test("event checks run every five seconds, retry failures, and pause without overlapping requests", async ({
   page,
   baseURL,
 }) => {
   await signInLocalAuthenticatorAccount(page.request, baseURL!);
+  await finishSamplePatrols(page);
   await page.clock.install();
   await page.clock.pauseAt(new Date());
   let checks = 0;
@@ -115,6 +123,7 @@ test("event polling pauses after five idle minutes and checks for updates on ret
   baseURL,
 }) => {
   await signInLocalAuthenticatorAccount(page.request, baseURL!);
+  await finishSamplePatrols(page);
   await page.clock.install();
   await page.clock.pauseAt(new Date());
   let checks = 0;
@@ -211,11 +220,114 @@ test("event polling pauses after five idle minutes and checks for updates on ret
   expect(pageRefreshes).toBe(1);
 });
 
+test("an open event editor stays a modal dialog when polling reorders events", async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    !baseURL?.startsWith("http://localhost:"),
+    "Local D1 development only",
+  );
+  await page.goto("/volunteer");
+  await (
+    await openLocalAccountSwitcher(page)
+  )
+    .locator('[data-switch-user="local-fixture-user-robin"]')
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Create", exact: true }),
+  ).toBeVisible();
+  const now = Date.now();
+  const save = async (hours: number, meetingPoint: string, saved = {}) => {
+    const response = await page.request.post("/api/v1/events/action", {
+      headers: { origin: baseURL! },
+      data: {
+        action: "save",
+        ...saved,
+        event: {
+          startsAt: new Date(now + hours * 3_600_000).toISOString(),
+          meetingPoint,
+          meetingPointUrl: "",
+          spots: 4,
+          open: true,
+          hidden: false,
+        },
+      },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  };
+  const moved = `Moved patrol ${crypto.randomUUID()}`;
+  const edited = `Edited patrol ${crypto.randomUUID()}`;
+  await save(30, moved);
+  await save(31, edited);
+  await page.goto("/events");
+  const cards = page.locator("[data-event-list] > [data-live-event]");
+  const movedCard = cards.filter({ hasText: moved });
+  const editedCard = cards.filter({ hasText: edited });
+  const order = async () => {
+    const texts = await cards.allTextContents();
+    return [moved, edited].sort(
+      (a, b) =>
+        texts.findIndex((text) => text.includes(a)) -
+        texts.findIndex((text) => text.includes(b)),
+    );
+  };
+  await expect(movedCard).toHaveCount(1);
+  expect(await order()).toEqual([moved, edited]);
+  const move = async (hours: number) =>
+    save(hours, moved, {
+      id: await movedCard.getAttribute("data-live-event"),
+      version: Number(
+        await movedCard
+          .locator('[data-event-save] [name="version"]')
+          .inputValue(),
+      ),
+    });
+  await editedCard.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = editedCard.getByRole("dialog", {
+    name: "Edit event",
+    exact: true,
+  });
+  const draft = editor.getByLabel("Meeting point", { exact: true });
+  await draft.fill("Unsaved draft");
+  await move(32);
+  await expect.poll(order, { timeout: 15_000 }).toEqual([edited, moved]);
+  expect(await editor.evaluate((dialog) => dialog.matches(":modal"))).toBe(
+    true,
+  );
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue("Unsaved draft");
+
+  // Nor may an update enable Save while a cancellation is being sent.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/events/action", async (route) => {
+    await gate;
+    await route.fulfill({ status: 503, json: { message: "Try again." } });
+  });
+  await editor.getByRole("button", { name: "Cancel event" }).click();
+  await editor.getByRole("button", { name: "Confirm cancellation" }).click();
+  const saveButton = editor.getByRole("button", { name: "Save", exact: true });
+  await expect(saveButton).toBeDisabled();
+  await move(30);
+  await expect.poll(order, { timeout: 15_000 }).toEqual([moved, edited]);
+  await expect(saveButton).toBeDisabled();
+  release();
+  await expect(saveButton).toBeEnabled();
+  await editor.getByRole("button", { name: "Keep event" }).click();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+});
+
 test("other viewers see signups and cancellations through polling without losing focus or drafts", async ({
   page,
   browser,
   baseURL,
 }) => {
+  // Four viewers wait for several polls, which takes over 20 seconds alone.
+  test.setTimeout(60_000);
   test.skip(
     !baseURL?.startsWith("http://localhost:"),
     "Local D1 development only",
@@ -235,7 +347,6 @@ test("other viewers see signups and cancellations through polling without losing
     data: {
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(Date.now() + 86_400_000).toISOString(),
         meetingPoint,
         meetingPointUrl: "",
@@ -353,7 +464,7 @@ test("other viewers see signups and cancellations through polling without losing
     );
     await expect(
       card(viewer).getByText(
-        "The remaining places are reserved for approved medics or new volunteers awaiting patrol approval.",
+        "The remaining places are reserved for approved medics or new volunteers.",
         { exact: true },
       ),
     ).toHaveCount(1);
@@ -378,11 +489,6 @@ test("other viewers see signups and cancellations through polling without losing
     ).toHaveValue("Unsaved organizer draft");
     await expect(editor).toBeVisible();
     await expect(viewer).toHaveURL(/\?type=orientation$/);
-    await expect(
-      viewer.locator(
-        '[data-live-event][data-includes-orientation="false"]:visible',
-      ),
-    ).toHaveCount(0);
     await editor.getByRole("button", { name: "Close", exact: true }).click();
     await expect(
       organizerCard.locator(".volunteer-roster > summary"),
@@ -501,7 +607,6 @@ test("Unregister is greyed out for the rest of a patrol once its deadline passes
     data: {
       action: "save",
       event: {
-        includesOrientation: true,
         startsAt: new Date(Date.now() - 40 * 60_000).toISOString(),
         endTime: vancouverInput(Date.now() + 60 * 60_000).slice(11),
         meetingPoint,
@@ -549,8 +654,8 @@ test("events retain recurring dates, polling, actions and past events without fi
   playwright,
   baseURL,
 }) => {
-  // End times are whole minutes, so the patrol can run for up to one.
-  test.setTimeout(150_000);
+  // End times are whole minutes, so the patrol runs for 20 to 80 seconds.
+  test.setTimeout(180_000);
   test.skip(
     !baseURL?.startsWith("http://localhost:"),
     "Local D1 development only",
@@ -581,7 +686,6 @@ test("events retain recurring dates, polling, actions and past events without fi
         localTime: "20:30",
         intervalWeeks: 1,
         endDate: null,
-        includesOrientation: true,
         meetingPoint: `Recurring polling ${crypto.randomUUID()}`,
         meetingPointUrl: "",
         spots: 8,
@@ -618,7 +722,7 @@ test("events retain recurring dates, polling, actions and past events without fi
   // into management history at its end without losing attendance actions.
   const occurrence = occurrences.first();
   const occurrenceId = (await occurrence.getAttribute("data-live-event"))!;
-  // Robin is already patrol approved, so add a volunteer who still needs it.
+  // Add a new volunteer, whose first patrol this is.
   const volunteerRequest = await playwright.request.newContext({ baseURL });
   const volunteer = await createLocalAccount(volunteerRequest, baseURL!);
   const completed = await volunteerRequest.post("/api/v1/account/naloxone", {
@@ -650,9 +754,8 @@ test("events retain recurring dates, polling, actions and past events without fi
           .inputValue(),
       ),
       event: {
-        includesOrientation: true,
         startsAt: new Date(startsAt).toISOString(),
-        endTime: vancouverInput(startsAt + 60_000).slice(11),
+        endTime: vancouverInput(startsAt + 80_000).slice(11),
         meetingPoint: "Starting occurrence",
         meetingPointUrl: "",
         spots: 8,
@@ -669,7 +772,7 @@ test("events retain recurring dates, polling, actions and past events without fi
   );
   await expect(ongoing).toBeVisible({ timeout: 25_000 });
   await expect(pastOccurrence).toHaveCount(0);
-  await expect(pastOccurrence).toBeVisible({ timeout: 90_000 });
+  await expect(pastOccurrence).toBeVisible({ timeout: 110_000 });
   await expect(
     page.locator(`[data-event-list] > [data-live-event="${occurrenceId}"]`),
   ).toHaveCount(0);
@@ -680,35 +783,24 @@ test("events retain recurring dates, polling, actions and past events without fi
     "open",
     "",
   );
+  // Past events stay editable, but can't be cancelled.
   await expect(
-    pastOccurrence.locator(
-      '[data-event-save], [data-event-cancel], [data-show-dialog^="event-editor-"]',
-    ),
-  ).toHaveCount(0);
+    pastOccurrence.locator('[data-show-dialog^="event-editor-"]'),
+  ).toHaveCount(1);
+  await expect(pastOccurrence.locator("[data-event-cancel]")).toHaveCount(0);
   // The ended date moves to history; every later date was already listed.
   await expect(cards).toHaveCount(before + added + 1);
-  const approval = page.waitForResponse((response) =>
-    response.url().endsWith("/api/v1/organizer/action"),
-  );
-  await pastOccurrence
-    .getByRole("button", { name: "Approve for patrols", exact: true })
-    .click();
-  // Approving from a roster leaves only a toast that links to the person's
-  // banner, so make the waiting change as its button would.
-  const { pendingAction } = (await (await approval).json()) as {
-    pendingAction: { id: string };
-  };
-  expect(
-    (
-      await page.request.post("/api/v1/pending-actions", {
-        headers: { origin: baseURL! },
-        data: { action: "run", id: pendingAction.id },
-      })
-    ).status(),
-  ).toBe(200);
+  // Their first patrol has ended, so they stop being new everywhere but here.
+  await expect(async () => {
+    const profile = await (
+      await page.request.get(`/volunteers/${volunteer.id}`)
+    ).text();
+    expect(profile).toContain("Organizer controls");
+    expect(profile).not.toContain("OG volunteer");
+  }).toPass({ timeout: 25_000 });
   await expect(
-    pastOccurrence.locator("[data-patrol-approval-status]"),
-  ).toContainText("Approved by");
+    pastOccurrence.locator(".event-roster-row .attendee-new-volunteer"),
+  ).toHaveCount(1);
   await expect(pastOccurrence.locator(".volunteer-roster")).toHaveAttribute(
     "open",
     "",

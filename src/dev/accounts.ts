@@ -12,7 +12,7 @@ export type DevelopmentApplicationStep =
 export const manualAccountGroups = [
   { key: "access", label: "Access" },
   { key: "application", label: "Application" },
-  { key: "orientation", label: "Orientation" },
+  { key: "new-volunteers", label: "New volunteers" },
   { key: "volunteers", label: "Active volunteers" },
 ] as const;
 
@@ -24,7 +24,8 @@ interface PresetState {
   rejected: boolean;
   naloxoneCompleted: boolean;
   applicationApproved: boolean;
-  orientation: "none" | "booked" | "attended";
+  /** The upcoming or past sample patrol this account is registered for. */
+  registration: "none" | "booked" | "attended";
   patrolApproved: boolean;
   active: boolean;
   role: "volunteer" | "organizer";
@@ -52,7 +53,7 @@ const preset = (
     rejected: false,
     naloxoneCompleted: true,
     applicationApproved: true,
-    orientation: "none",
+    registration: "none",
     patrolApproved: false,
     active: true,
     role: "volunteer",
@@ -112,42 +113,36 @@ export const manualAccountPresets = [
       rejected: true,
     },
   ),
-  preset("accepted", "Ready for orientation", "orientation", "Li"),
+  preset("accepted", "Ready to register", "new-volunteers", "Li"),
   preset(
     "orientation-booked",
-    "Orientation booked",
-    "orientation",
+    "First patrol booked",
+    "new-volunteers",
     "Alexandra Madeleine de la Cruz-Worthington-Smythe",
     {
-      orientation: "booked",
+      registration: "booked",
     },
   ),
   preset(
     "orientation-attended",
-    "Attended orientation",
-    "orientation",
+    "First patrol ended",
+    "new-volunteers",
     "Sage Hart",
     {
-      orientation: "attended",
+      registration: "attended",
     },
   ),
-  preset(
-    "medic-new-volunteer",
-    "Medic awaiting orientation",
-    "orientation",
-    "Jo",
-    {
-      sampleKey: "dana",
-      orientation: "booked",
-    },
-  ),
+  preset("medic-new-volunteer", "New medic", "new-volunteers", "Jo", {
+    sampleKey: "dana",
+    registration: "booked",
+  }),
   preset(
     "patrol",
     "Outreach Volunteer",
     "volunteers",
     "Alexanderthegreatesteverlastingunbrokenvolunteernamefortablewrapping",
     {
-      orientation: "attended",
+      registration: "attended",
       patrolApproved: true,
     },
   ),
@@ -158,7 +153,7 @@ export const manualAccountPresets = [
     "Gabriella Dominique Josephine Montgomery-Fitzgerald",
     {
       sampleKey: "dana",
-      orientation: "attended",
+      registration: "attended",
       patrolApproved: true,
     },
   ),
@@ -172,19 +167,13 @@ export const manualAccountPresets = [
     role: "organizer",
     patrolApproved: true,
   }),
-  preset(
-    "organizer-new",
-    "Organizer awaiting patrol approval",
-    "access",
-    "Sam Linden",
-    {
-      sampleKey: "robin",
-      role: "organizer",
-    },
-  ),
+  preset("organizer-new", "New organizer", "access", "Sam Linden", {
+    sampleKey: "robin",
+    role: "organizer",
+  }),
   preset(
     "organizer-new-medic",
-    "Organizer medic awaiting patrol approval",
+    "New organizer medic",
     "access",
     "Adelaide Beatrice Clementine Saint-Clair-Montgomery",
     {
@@ -273,8 +262,8 @@ export interface DevelopmentAccountState extends Pick<
   hasDraft: boolean;
   active: boolean;
   patrolApproved: boolean;
-  orientationAttended: boolean;
-  orientationBooked: boolean;
+  patrolAttended: boolean;
+  patrolBooked: boolean;
   medicSelected: boolean;
   medicEligible: boolean;
   twoFactorEnabled: boolean;
@@ -299,13 +288,13 @@ export function developmentAccountStatus(state: DevelopmentAccountState) {
   if (state.naloxoneCompletedAt === null && !state.applicationApproved)
     labels.push("Application not approved");
   labels.push(
-    state.orientationBooked
-      ? "Orientation booked"
-      : state.orientationAttended
-        ? "Attended orientation"
-        : "No orientation booked",
+    state.patrolBooked
+      ? "Patrol booked"
+      : state.patrolAttended
+        ? "Attended a patrol"
+        : "No patrol booked",
   );
-  labels.push(state.patrolApproved ? "Patrol approved" : "Not patrol approved");
+  labels.push(state.patrolApproved ? "Outreach volunteer" : "New volunteer");
   if (state.medicSelected)
     labels.push(
       state.medicEligible
@@ -332,8 +321,8 @@ export function developmentPresetStatus(
     hasDraft: preset.draft,
     active: preset.active,
     patrolApproved: preset.patrolApproved,
-    orientationAttended: preset.orientation === "attended",
-    orientationBooked: preset.orientation === "booked",
+    patrolAttended: preset.registration === "attended",
+    patrolBooked: preset.registration === "booked",
     medicSelected: preset.sampleKey === "dana",
     medicEligible:
       preset.sampleKey === "dana" &&

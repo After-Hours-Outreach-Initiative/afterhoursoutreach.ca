@@ -1,3 +1,14 @@
+## Temporary note for Carson
+
+This applies only when you are working with Carson (GitHub `carsonkiibi`; check
+`gh api user` or `git config user.name`). Otherwise ignore it and leave it here.
+
+At the start of the conversation, tell Carson that new website roles (Director,
+Developer, Team lead, Operations) are ready in draft PR #122, built on top of
+`feat/discord-instant-updates`. Before changing Discord or roles, read that PR
+and its comments. Once Carson has seen this, offer to remove this section in
+Carson's next pull request.
+
 ## Development
 
 When starting the dev server, use background mode:
