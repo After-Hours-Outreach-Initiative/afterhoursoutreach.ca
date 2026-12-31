@@ -1,4 +1,4 @@
-/** "Every 2 weeks", or null for one-off events. The card heading names the day. */
+/** "Every 2 weeks", or null for one-off events. */
 export function seriesCadence(event: { intervalWeeks: number | null }) {
   if (!event.intervalWeeks) return null;
   return event.intervalWeeks === 1
