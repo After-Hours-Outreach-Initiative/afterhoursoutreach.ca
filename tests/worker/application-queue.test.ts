@@ -345,7 +345,7 @@ test("organizers review pending and approved applications with persistent list c
     await expect(names).toHaveText(["approved", "organizer"]);
     await expect(
       page.locator('.directory-item-name > [data-volunteer-role="organizer"]'),
-    ).toHaveText("Organizer");
+    ).toHaveText("Director");
     await sortDirectory(page, "name", "asc");
     await expectDirectorySort(page, "name", "asc");
     await expect(page).toHaveURL(`${origin}/volunteers?sort=name`);

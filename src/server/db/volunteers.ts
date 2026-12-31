@@ -282,10 +282,7 @@ export async function viewVolunteerProfile(
       .bind(userId, accessId),
   ]);
   if (!results[0].meta.changes)
-    throw new RequestError(
-      403,
-      "Organizer authorization changed. Sign in again.",
-    );
+    throw new RequestError(403, "Your access changed. Sign in again.");
   const row = results[1].results[0] as
     | (Omit<
         ApplicationAnswers,
@@ -712,7 +709,7 @@ export async function rejectApplication(
     if (!results[0].meta.changes)
       throw new RequestError(
         409,
-        "The application or organizer access changed. Reload before reviewing.",
+        "The application or your access changed. Reload before reviewing.",
       );
     return { operation, message: "Application rejected." };
   } catch (error) {
@@ -757,7 +754,7 @@ export async function setRole(
   )
     throw new RequestError(
       409,
-      "New organizers need a verified email and an active, approved application first.",
+      "New directors and developers need a verified email and an active, approved application first.",
     );
   const operation = crypto.randomUUID();
   const now = Date.now();

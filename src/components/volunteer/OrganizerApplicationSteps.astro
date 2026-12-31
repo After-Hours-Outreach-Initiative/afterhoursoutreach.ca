@@ -48,13 +48,13 @@ const { profile, progress, idPrefix, showReview = false } = Astro.props;
                       href={`/volunteers/${encodeURIComponent(profile.applicationApprovedBy.profileId)}`}
                       data-volunteer-profile-link
                     >
-                      {profile.applicationApprovedBy.name || "Organizer"}
+                      {profile.applicationApprovedBy.name || "Director"}
                     </a>
                   ) : (
-                    profile.applicationApprovedBy.name || "Organizer"
+                    profile.applicationApprovedBy.name || "Director"
                   )
                 ) : (
-                  "Approving organizer not recorded."
+                  "Approving director not recorded."
                 )}
               </dd>
             </div>

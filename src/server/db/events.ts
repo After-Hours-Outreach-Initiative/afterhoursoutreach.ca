@@ -821,10 +821,7 @@ export async function saveEvent(
         eventAudit(db, operation, id, actor.id, "created", Object.keys(data)),
       ]);
       if (!results[0].meta.changes)
-        throw new RequestError(
-          403,
-          "Organizer authorization changed. Sign in again.",
-        );
+        throw new RequestError(403, "Your access changed. Sign in again.");
     } else {
       if (!old) throw new RequestError(404, "Event not found.");
       if (old.cancelledAt)
@@ -1092,7 +1089,7 @@ export async function bulkSaveEvents(
     )
       throw new RequestError(
         409,
-        "A selected event or your organizer authorization changed. Reload and select again. No events were saved.",
+        "A selected event or your access changed. Reload and select again. No events were saved.",
       );
     if (startTime && changedCount)
       for (const seriesId of new Set(

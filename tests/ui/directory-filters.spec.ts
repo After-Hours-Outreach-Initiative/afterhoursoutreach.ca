@@ -102,7 +102,7 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "New volunteer",
     "Outreach Volunteer",
     "Medic",
-    "Organizer",
+    "Director",
     "Developer",
   ]);
   const organizer = panel.locator('[data-sort-order-item="organizer"]');
@@ -112,7 +112,7 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
   await expect(items).toHaveText([
     "New volunteer",
     "Outreach Volunteer",
-    "Organizer",
+    "Director",
     "Medic",
     "Developer",
   ]);
@@ -130,7 +130,7 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
   await expect(items).toHaveText([
     "Outreach Volunteer",
     "New volunteer",
-    "Organizer",
+    "Director",
     "Medic",
     "Developer",
   ]);
@@ -154,7 +154,7 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "New volunteer",
     "Outreach Volunteer",
     "Medic",
-    "Organizer",
+    "Director",
     "Developer",
   ]);
   await expect(page).not.toHaveURL(/order=/);

@@ -17,7 +17,7 @@ export const directoryRoles = {
   new: "New volunteer",
   volunteer: "Outreach Volunteer",
   medic: "Medic",
-  organizer: "Organizer",
+  organizer: "Director",
   developer: "Developer",
 } as const;
 export type DirectoryRole = keyof typeof directoryRoles;

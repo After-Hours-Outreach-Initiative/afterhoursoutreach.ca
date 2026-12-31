@@ -215,7 +215,7 @@ export function volunteerAccessEmail(
   approvalMessage?: string,
 ): EmailContent {
   const reason = revocationReason ? `Reason: ${revocationReason}\n\n` : "";
-  const inactive = `Contact an organizer at ${contactEmail} to restore access.`;
+  const inactive = `Contact a director at ${contactEmail} to restore access.`;
   const cancelled =
     "Any upcoming registrations were cancelled, and you'll get a separate email for each.";
   const register = patrolApproved
@@ -243,7 +243,7 @@ export function volunteerAccessEmail(
       : {
           ...emailContent(
             "Your volunteer account is active again",
-            "Your application is awaiting organizer approval.",
+            "Your application is awaiting director approval.",
           ),
           action: applicationButton,
         };
@@ -252,14 +252,14 @@ export function volunteerAccessEmail(
     return {
       ...emailContent(
         "Your volunteer application approval was revoked",
-        `Your application is awaiting organizer approval again, so you can't register for events until it's approved.\n\n${reason}${active ? "" : `Your volunteer account is also inactive. ${inactive}\n\n`}${cancelled}`,
+        `Your application is awaiting director approval again, so you can't register for events until it's approved.\n\n${reason}${active ? "" : `Your volunteer account is also inactive. ${inactive}\n\n`}${cancelled}`,
       ),
       action: applicationButton,
     };
   return {
     ...emailContent(
       "Your volunteer application is approved",
-      `${approvingOrganizerName ?? "An organizer"} approved your volunteer application. Thank you for volunteering!\n\n${welcome ? welcome + "\n\n" : ""}${approvedNextStep}`,
+      `${approvingOrganizerName ?? "A director"} approved your volunteer application. Thank you for volunteering!\n\n${welcome ? welcome + "\n\n" : ""}${approvedNextStep}`,
     ),
     ...(active ? {} : { action: "none" as const }),
   };
@@ -288,13 +288,11 @@ export function roleChangedEmail(
   role: "volunteer" | "organizer" | "developer",
   labelOnly = false,
 ): EmailContent {
-  const name = role === "developer" ? "a developer" : "an organizer";
+  const name = role === "developer" ? "a developer" : "a director";
   if (labelOnly)
     return emailContent(
       "Your team label changed",
-      "You are now listed as " +
-        name +
-        ". Your organizer permissions are unchanged.",
+      "You are now listed as " + name + ". Your permissions are unchanged.",
     );
   return {
     ...(role !== "volunteer"
@@ -303,7 +301,7 @@ export function roleChangedEmail(
           "You can now review applications, manage volunteers and run events. You were signed out, so sign in again to use your new access.",
         )
       : emailContent(
-          "You're no longer an organizer",
+          "You're now a volunteer",
           "Your account is now a volunteer account. You were signed out, so sign in again to continue.",
         )),
     action: { label: "Sign in", path: "/volunteer/sign-in" },
@@ -350,7 +348,7 @@ export function eventCancelledEmail(
 ): EmailContent {
   return emailContent(
     `Your event on ${formatEventDay(event.startsAt)} was cancelled`,
-    `${eventDetails(event.startsAt)}${reasonLine(reason)}\n\nAn organizer cancelled this event.`,
+    `${eventDetails(event.startsAt)}${reasonLine(reason)}\n\nA director cancelled this event.`,
     undefined,
     "Your event was cancelled",
   );
@@ -359,7 +357,7 @@ export function eventCancelledEmail(
 export function registrationAddedEmail(event: EmailEvent): EmailContent {
   return emailContent(
     `You’re registered for ${formatEventDay(event.startsAt)}`,
-    `An organizer registered you for this event. Your spot is reserved.\n\n${eventDetails(event.startsAt, event.meetingPoint)}`,
+    `A director registered you for this event. Your spot is reserved.\n\n${eventDetails(event.startsAt, event.meetingPoint)}`,
     undefined,
     "You’re registered",
   );
@@ -373,13 +371,13 @@ export function registrationChangedEmail(
   if (!next)
     return emailContent(
       `Your registration for ${formatEventDay(previous.startsAt)} was removed`,
-      `${eventDetails(previous.startsAt)}${reasonLine(reason)}\n\nAn organizer removed your registration.`,
+      `${eventDetails(previous.startsAt)}${reasonLine(reason)}\n\nA director removed your registration.`,
       undefined,
       "Your event registration was removed",
     );
   return emailContent(
     `Your registration moved to ${formatEventDay(next.startsAt)}`,
-    `New event\n${eventDetails(next.startsAt, next.meetingPoint)}\n\nPrevious event\n${eventDetails(previous.startsAt)}${reason ? `\n\nReason: ${reason}` : ""}\n\nAn organizer moved your registration.`,
+    `New event\n${eventDetails(next.startsAt, next.meetingPoint)}\n\nPrevious event\n${eventDetails(previous.startsAt)}${reason ? `\n\nReason: ${reason}` : ""}\n\nA director moved your registration.`,
     undefined,
     "Your event registration was moved",
   );

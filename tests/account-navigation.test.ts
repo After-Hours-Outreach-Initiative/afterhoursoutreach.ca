@@ -111,7 +111,7 @@ test("event access uses all three application milestones, not patrol attendance"
   expect(canViewEvents(null)).toBe(false);
   expect(canViewEvents({ ...actor, active: false })).toBe(false);
   expect(() => requireVolunteer({ ...actor, active: false })).toThrow(
-    `Your volunteer account is inactive. Contact an organizer at ${contactEmail} to restore access.`,
+    `Your volunteer account is inactive. Contact a director at ${contactEmail} to restore access.`,
   );
   expect(canViewEvents({ ...actor, twoFactorEnabled: true })).toBe(false);
   expect(

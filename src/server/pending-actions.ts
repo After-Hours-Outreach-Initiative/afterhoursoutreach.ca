@@ -584,7 +584,7 @@ async function describe(
       )
         throw new RequestError(
           409,
-          "The application or organizer access changed. Reload before reviewing.",
+          "The application or your access changed. Reload before reviewing.",
         );
     }
     if (organizer.action === "reject-application")
@@ -606,7 +606,7 @@ async function describe(
       };
     if (organizer.action === "role")
       return {
-        summary: `Making ${name} ${organizer.role === "developer" ? "a developer" : organizer.role === "organizer" ? "an organizer" : "a volunteer"}`,
+        summary: `Making ${name} ${organizer.role === "developer" ? "a developer" : organizer.role === "organizer" ? "a director" : "a volunteer"}`,
         area: "access",
         verb: "Make",
         targets,
@@ -1084,10 +1084,7 @@ export async function schedulePendingAction(
       ),
     ]);
     if (!results[0].meta.changes)
-      throw new RequestError(
-        403,
-        "Organizer authorization changed. Sign in again.",
-      );
+      throw new RequestError(403, "Your access changed. Sign in again.");
   } catch (error) {
     if (
       databaseErrorMessage(error).includes(
@@ -1296,7 +1293,7 @@ async function requireAuthor(db: Env["DB"], actor: Actor, id: string) {
   if (row && row.actorId !== actor.id)
     throw new RequestError(
       403,
-      "Only the organizer who made this change can undo it or make it now.",
+      "Only the person who made this change can undo it or make it now.",
     );
 }
 
@@ -1390,7 +1387,7 @@ export async function listPendingActions(
     createdAt: row.createdAt,
     status: row.status,
     ...(row.message ? { message: row.message } : {}),
-    actorName: row.actorName || "An organizer",
+    actorName: row.actorName || "A director",
     mine: row.actorId === actor.id,
     targets: (
       JSON.parse(row.targets) as { target: string; locked: number }[]

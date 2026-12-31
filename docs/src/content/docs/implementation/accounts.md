@@ -104,6 +104,9 @@ mechanisms implement the specification's [abuse-protection requirement](/specifi
 
 ## Organizer access
 
+The site calls this role Director. Code, the database, and the API call it
+`organizer`.
+
 Outside the explicit local fixtures, the first organizer must sign in and finish
 their application. A developer then runs one of:
 

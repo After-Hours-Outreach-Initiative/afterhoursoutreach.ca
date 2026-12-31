@@ -2633,7 +2633,7 @@ test("review queue loads every submitted entry and counts search matches indepen
       false,
       false,
       "Your volunteer account is inactive",
-      /Contact an organizer at info@afterhoursoutreach\.ca to restore access/,
+      /Contact a director at info@afterhoursoutreach\.ca to restore access/,
     ],
     [
       true,
@@ -2721,7 +2721,7 @@ test("review queue loads every submitted entry and counts search matches indepen
     revokedEmail?.subject,
     "Your volunteer application approval was revoked",
   );
-  assert.match(revokedEmail!.body, /awaiting organizer approval again/);
+  assert.match(revokedEmail!.body, /awaiting director approval again/);
   assert.match(revokedEmail!.body, /Reason: Approved by mistake\./);
   assert.match(revokedEmail!.body, /Any upcoming registrations were cancelled/);
   assert.doesNotMatch(
@@ -3488,7 +3488,7 @@ test("removing someone from their first patrol makes them new again until anothe
   });
 });
 
-test("an organizer can mark an existing volunteer as OG, and undo it only until their first patrol ends", async () => {
+test("a director can mark an existing volunteer as OG, and undo it only until their first patrol ends", async () => {
   const { organizer, volunteer, day, book, status, categories, count } =
     await newVolunteerFixture();
   const firstEnd = await book("first", Date.now() + day);

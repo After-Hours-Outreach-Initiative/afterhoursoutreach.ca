@@ -220,7 +220,7 @@ export async function finishDiscordLink(
     if (!result.meta.changes)
       throw new RequestError(
         409,
-        "This account is already linked to a different Discord identity, or your session changed. Contact an organizer for help.",
+        "This account is already linked to a different Discord identity, or your session changed. Contact a director for help.",
       );
   } catch (error) {
     if (error instanceof RequestError) throw error;

@@ -167,7 +167,10 @@ test("self-service deletion requires fresh, confirmed same-origin authentication
       bob.cookie,
     );
     assert.equal(last.status, 409, await last.clone().text());
-    assert.match(await last.text(), /at least one active organizer/);
+    assert.match(
+      await last.text(),
+      /at least one active director or developer/,
+    );
     assert.equal(
       await DB.prepare("SELECT deleted_at FROM user WHERE id=?")
         .bind(bob.id)
