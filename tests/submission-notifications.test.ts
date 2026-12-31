@@ -1,3 +1,4 @@
+import { withoutDiscord } from "./helpers/discord-bindings";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, test, vi } from "vitest";
@@ -72,6 +73,7 @@ const bindings = (APP_ENV = "production"): AuthBindings => ({
   AUTH_BASE_URL: "https://afterhoursoutreach.ca",
   BETTER_AUTH_SECRET: secret,
   EMAIL: emailSender(),
+  ...withoutDiscord,
 });
 const answers = {
   firstName: "Sample",

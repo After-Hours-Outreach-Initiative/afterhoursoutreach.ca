@@ -12,20 +12,27 @@ test.each([
 ])(
   "review readiness requires every applicant step: $submittedAt / $naloxoneCompletedAt",
   ({ ready, ...progress }) => {
-    expect(isApplicationReadyForReview(progress)).toBe(ready);
+    expect(isApplicationReadyForReview(progress, false)).toBe(ready);
+    expect(isApplicationReadyForReview(progress, true)).toBe(ready);
     expect(
       isApplicationComplete({ ...progress, applicationApproved: false }),
     ).toBe(false);
     expect(
       isApplicationComplete({ ...progress, applicationApproved: true }),
     ).toBe(ready);
-    // Disabled Discord linking must not prevent review of the active three steps.
+    const applicant = { ...progress, discordRequired: true };
+    const unlinked = { ...applicant, discordCompletedAt: null };
+    // Discord is a step only while it is required, and never for access.
+    expect(isApplicationReadyForReview(unlinked, false)).toBe(ready);
+    expect(isApplicationReadyForReview(unlinked, true)).toBe(false);
     expect(
-      isApplicationReadyForReview({
-        ...progress,
-        discordRequired: true,
-        discordCompletedAt: null,
-      }),
+      isApplicationReadyForReview(
+        { ...applicant, discordCompletedAt: 0 },
+        true,
+      ),
+    ).toBe(ready);
+    expect(
+      isApplicationComplete({ ...unlinked, applicationApproved: true }),
     ).toBe(ready);
   },
 );

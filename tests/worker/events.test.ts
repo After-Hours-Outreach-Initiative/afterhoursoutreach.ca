@@ -11,8 +11,6 @@ import { expect, type Locator, type Route } from "@playwright/test";
 import { inPlaceAction } from "../helpers/in-place-action";
 import { fillDateInput } from "../helpers/date-input";
 import { createSignInOTP } from "../helpers/email-otp";
-// Discord connection is temporarily disabled.
-// import { seedVerifiedDiscordMembership } from "../helpers/discord";
 import { totpFromSetupKey } from "../helpers/totp";
 import { hashAuthValue } from "../../src/server/db/rate-limits";
 import { withoutEmail } from "../helpers/without-email";
@@ -360,7 +358,7 @@ describe(
         );
       });
 
-      test("application approval and Naloxone gate patrols without Discord while linking is paused", async () => {
+      test("application approval and Naloxone gate patrols without Discord unless linking is for everyone", async () => {
         for (const person of [alice, bob]) {
           const page = await ok(
             await send("/volunteer", undefined, person.cookie),
@@ -410,10 +408,6 @@ describe(
             ),
           );
           await ok(await send("/api/v1/events", undefined, person.cookie), 403);
-          // Discord connection is temporarily disabled.
-          // await ok(await status(person.id, true, false), 409);
-          // await seedVerifiedDiscordMembership(DB, person.id);
-          // await ok(await send("/api/v1/events", undefined, person.cookie), 403);
           await ok(await status(person.id, true, false));
           const events = await ok(
             await send("/api/v1/events", undefined, person.cookie),

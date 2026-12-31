@@ -1,3 +1,4 @@
+import { withoutDiscord } from "../helpers/discord-bindings";
 import assert from "node:assert/strict";
 import { launchWorkerBrowser } from "../helpers/worker-browser";
 import { profileWriteBody } from "../helpers/profile-write";
@@ -763,7 +764,7 @@ describe(
         undefined,
         cookie,
       );
-      // Discord linking is paused: approved applicants need no connection.
+      // Approved applicants need no connection.
       assert.match(
         await withoutDiscord.text(),
         /id="submitted-application-heading"/,
@@ -1102,14 +1103,13 @@ describe(
       ).json()) as typeof current;
       assert.equal(after.user.id, before.user.id);
       assert.equal(after.session.id, before.session.id);
-      // Discord linking is paused: neither linked nor unlinked accounts get UI.
+      // Discord is not configured here, so no account gets its UI.
       const unlinkedCookie = await signIn(
         "worker-unlinked-discord@example.org",
       );
       const discordPage = await (
         await send("/volunteer/account", undefined, unlinkedCookie)
       ).text();
-      // assert.match(discordPage, /Discord connection is coming soon\./);
       assert.doesNotMatch(
         discordPage,
         /account-discord-heading|data-discord-connection|data-discord-connect|Discord connection is coming soon|Authorize AHOI Bot/,
@@ -1701,6 +1701,7 @@ describe(
         AUTH_BASE_URL: origin,
         BETTER_AUTH_SECRET: secret,
         EMAIL: undefined as unknown as SendEmail,
+        ...withoutDiscord,
       });
       const seed = (path: string, body: object) =>
         auth.handler(

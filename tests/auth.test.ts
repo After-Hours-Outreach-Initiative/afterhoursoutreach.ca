@@ -1,3 +1,4 @@
+import { withoutDiscord } from "./helpers/discord-bindings";
 import assert from "node:assert/strict";
 import { totpFromSetupKey } from "./helpers/totp";
 import { afterEach, beforeEach, test, vi } from "vitest";
@@ -75,6 +76,7 @@ beforeEach(async () => {
     AUTH_BASE_URL: origin,
     BETTER_AUTH_SECRET: "test-only-auth-secret-not-a-deployed-secret-123456789",
     EMAIL: emailSender(),
+    ...withoutDiscord,
   };
   outbox = [];
   auth = createAuth(bindings, "192.0.2.1", {

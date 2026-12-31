@@ -1,3 +1,4 @@
+import { withoutDiscord } from "./helpers/discord-bindings";
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { vancouverInput, patrolEnd } from "../src/data/event-time";
@@ -1496,12 +1497,11 @@ test("development application shortcuts preserve snapshots and advance without e
     statusError(409),
   );
   await completeLocalApplicationStep(env.DB, actor, "naloxone");
-  // Discord connection is temporarily disabled.
-  // await assert.rejects(
-  //   completeLocalApplicationStep(env.DB, actor, "review"),
-  //   statusError(409),
-  // );
-  // await completeLocalApplicationStep(env.DB, actor, "discord");
+  // Discord comes before review only while everyone must link.
+  await assert.rejects(
+    completeLocalApplicationStep(env.DB, actor, "review", true),
+    statusError(409),
+  );
   await completeLocalApplicationStep(env.DB, actor, "review");
   const progress = await loadApplicationProgress(env.DB, actor.id);
   assert.ok(isApplicationComplete(progress));
@@ -1510,7 +1510,7 @@ test("development application shortcuts preserve snapshots and advance without e
     "SELECT count(*) FROM audit_log",
   ).first("count(*)");
   assert.equal(progress.discordCompletedAt, null);
-  for (const step of ["form", "naloxone", /* "discord", */ "review"] as const)
+  for (const step of ["form", "naloxone", "review"] as const)
     await completeLocalApplicationStep(env.DB, actor, step);
   assert.deepEqual(await loadApplicationProgress(env.DB, actor.id), progress);
   assert.deepEqual(await loadSubmittedApplication(env.DB, actor.id), original);
@@ -4535,6 +4535,7 @@ test("medic mail deduplicates concurrent runs and renewals; rejected retries kee
     AUTH_BASE_URL: "https://afterhoursoutreach.ca",
     BETTER_AUTH_SECRET: "runtime-only-medic-test-secret",
     EMAIL: emailSender(),
+    ...withoutDiscord,
   };
   await seedMedic("medic", "2026-11-14");
   let failure: string | undefined;

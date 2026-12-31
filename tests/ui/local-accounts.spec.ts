@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { profileWriteBody } from "../helpers/profile-write";
+import { makeWaitingRequest } from "../helpers/pending-action";
 import { social } from "../../src/data/site";
 import { applicationDisplayName } from "../../src/data/application";
 import {
@@ -161,12 +162,7 @@ test("DEV panel separates states from saved accounts and completes each applicat
   ).toBe(403);
   expect((await post("another-account", "form")).status()).toBe(409);
 
-  for (const [index, step] of [
-    "form",
-    "naloxone",
-    // "discord", // Discord connection is temporarily disabled.
-    "review",
-  ].entries()) {
+  for (const [index, step] of ["form", "naloxone", "review"].entries()) {
     const panel = await openLocalAccountSwitcher(page);
     const button = panel.locator(`[data-application-step="${step}"]`);
     await expect(button).toBeEnabled();
@@ -393,7 +389,7 @@ test("state buttons reuse a temporary sandbox and Draft always returns to the dr
   await expect
     .poll(async () => (await draft()).draft?.answers.firstName)
     .toBe("Old sandbox draft");
-  for (const step of ["form", "naloxone", /* "discord", */ "review"]) {
+  for (const step of ["form", "naloxone", "review"]) {
     const response = await page.request.post(
       "/api/v1/auth/dev/application-step",
       { headers: { origin: baseURL! }, data: { userId: sandbox.id, step } },
@@ -664,7 +660,7 @@ test("unfinished application shows current milestones and a keyboard-accessible 
   await expect(page.locator("[data-event-list]")).toHaveCount(0);
 });
 
-test("Discord linking stays hidden while applications advance to review and approval", async ({
+test("volunteers see no Discord linking during the organizer pilot, and applications advance without it", async ({
   page,
   baseURL,
 }) => {
@@ -726,30 +722,43 @@ test("Discord linking stays hidden while applications advance to review and appr
   expect(discordRequests).toEqual([]);
 });
 
-// Preserve the integration scenarios until Discord linking returns.
-test.skip("Discord application step stays brief outside the current step", async ({
+/** A fresh approved organizer, who is offered Discord during the pilot. */
+async function createLocalOrganizer(page: Page, baseURL: string) {
+  const user = await createLocalAccount(page.request, baseURL);
+  for (const step of ["naloxone", "review"]) {
+    const done = await page.request.post("/api/v1/auth/dev/application-step", {
+      headers: { origin: baseURL },
+      data: { userId: user.id, step },
+    });
+    expect(done.ok(), await done.text()).toBe(true);
+  }
+  const switchTo = async (userId: string) => {
+    const switched = await page.request.post("/api/v1/auth/dev/switch-user", {
+      headers: { origin: baseURL },
+      data: { userId },
+    });
+    expect(switched.ok(), await switched.text()).toBe(true);
+  };
+  await switchTo(accountStatePersona("organizer"));
+  const promoted = await makeWaitingRequest(
+    page.request,
+    baseURL,
+    await page.request.post("/api/v1/organizer/action", {
+      headers: { origin: baseURL },
+      data: { action: "role", userId: user.id, role: "organizer" },
+    }),
+  );
+  expect(promoted.ok(), await promoted.text()).toBe(true);
+  await switchTo(user.id);
+  return user;
+}
+
+test("Discord connection status refreshes in the background without exposing sync details", async ({
   page,
   baseURL,
 }) => {
-  const user = await createLocalAccount(page.request, baseURL!);
+  const user = await createLocalOrganizer(page, baseURL!);
   await page.clock.install();
-  await page.goto("/volunteer");
-  const discord = page.locator('[data-application-progress-step="discord"]');
-  await expect(discord).toHaveAttribute("data-state", "upcoming");
-  await discord.locator(":scope > summary").click();
-  await expect(
-    discord.locator("[data-discord-connection] > p").first(),
-  ).toHaveText(
-    "Discord keeps volunteer updates and channel access in one place.",
-  );
-  await expect(discord.locator("[data-discord-connect]")).toHaveCount(0);
-  await expect(discord).not.toContainText(
-    /Submit your application|complete Naloxone 101|before connecting Discord/i,
-  );
-  await expect(
-    discord.getByText("About Discord linking", { exact: true }),
-  ).toHaveCount(0);
-
   let connection: "unlinked" | "linked" | "missing" | "error" = "unlinked";
   await page.route("**/api/v1/account/discord", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
@@ -758,6 +767,7 @@ test.skip("Discord application step stays brief outside the current step", async
         status: 503,
         json: { message: "Status is unavailable. Try again." },
       });
+    const missing = "Not in the server. Reconnect Discord to join again.";
     return route.fulfill({
       json: {
         userId: user.id,
@@ -766,48 +776,21 @@ test.skip("Discord application step stays brief outside the current step", async
         discordId: connection !== "unlinked" ? "1564831264081715302" : null,
         needsReconnect: connection === "missing",
         memberVerifiedAt: connection === "linked" ? Date.now() : null,
-        connection:
-          connection === "missing"
-            ? "Not in the server. Reconnect Discord to join again."
-            : connection === "linked"
-              ? "Server membership verified"
-              : "Not connected",
-        sync:
-          connection === "linked"
-            ? "Role sync pending"
-            : "Connect Discord to enable role synchronization.",
-        notice:
-          connection === "missing"
-            ? "Not in the server. Reconnect Discord to join again."
-            : null,
+        connection: connection === "missing" ? missing : "Not connected",
+        sync: "Role sync pending",
+        notice: connection === "missing" ? missing : null,
       },
     });
   });
-
-  // Completing the preceding step reveals the action and its connect prompt.
-  const naloxone = page.locator("[data-naloxone-confirm]");
-  await naloxone.locator('[name="completed"]').check();
-  await naloxone.getByRole("button", { name: "Confirm completion" }).click();
-  await expect(discord).toHaveAttribute("data-state", "current");
-  await expect(discord).toHaveAttribute("open", "");
-  await expect(discord.locator("[data-discord-connect]")).toBeVisible();
-  const description = discord.locator("[data-discord-description]");
-  await expect(description).toHaveText(
-    "Connect Discord to access our volunteer channels once you’re approved.",
-  );
-  await expect(
-    discord.getByRole("link", { name: "Privacy policy" }),
-  ).toHaveCount(0);
-  await expect(
-    discord.locator("[data-discord-connection] details"),
-  ).toHaveCount(0);
-  await expect(
-    discord.getByText("Email remains your sign-in method."),
-  ).toHaveCount(0);
-
+  await page.goto("/volunteer/account");
+  const discord = page.locator("[data-discord-connection]");
   const status = discord.locator("[data-discord-status]");
   const identity = discord.locator("[data-discord-identity]");
-  const poll = async () => {
+  const description = discord.locator("[data-discord-description]");
+  const connect = discord.locator("[data-discord-connect]");
+  const other = discord.locator("[data-discord-switch]");
+  const poll = async (next: typeof connection) => {
+    connection = next;
     const response = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === "/api/v1/account/discord" &&
@@ -816,94 +799,35 @@ test.skip("Discord application step stays brief outside the current step", async
     await page.clock.fastForward(5000);
     await response;
   };
-  // Background polling remains available when the widget appears after load.
+  await expect(description).toHaveText(
+    "Connect Discord to get your volunteer roles and channel access in our server.",
+  );
+  await expect(connect).toBeVisible();
+  await expect(other).toBeHidden();
   await expect(status).toBeHidden();
   await expect(identity).toBeHidden();
-  await expect(discord.locator("[data-discord-refresh]")).toHaveCount(0);
-  connection = "linked";
-  await poll();
+  await poll("linked");
   await expect(identity).toHaveText("Connected as @volunteer");
-  await expect(identity).toBeVisible();
-  await expect(identity.locator("strong[data-discord-username]")).toHaveText(
-    "@volunteer",
-  );
   await expect(description).toBeHidden();
   await expect(status).toBeHidden();
-  await expect(discord).not.toContainText(
-    /Role sync pending|Server membership verified/,
-  );
-  await expect(discord.locator("[data-discord-connect]")).toBeHidden();
-  connection = "missing";
-  await poll();
-  await expect(identity).toHaveText("Connected as @volunteer");
-  await expect(identity.locator("strong[data-discord-username]")).toHaveText(
-    "@volunteer",
-  );
+  await expect(connect).toBeHidden();
+  await expect(other).toBeVisible();
+  await expect(discord).not.toContainText(/Role sync pending/);
+  await poll("missing");
   await expect(status).toHaveText(
     "Not in the server. Reconnect Discord to join again.",
   );
-  await expect(description).toBeVisible();
   await expect(
     discord.getByRole("button", { name: "Reconnect Discord" }),
   ).toBeVisible();
-  connection = "linked";
-  await poll();
-  await expect(identity).toHaveText("Connected as @volunteer");
-  await expect(status).toBeHidden();
-  await expect(description).toBeHidden();
-  await expect(discord.locator("[data-discord-connect]")).toBeHidden();
-  connection = "error";
-  await poll();
+  await poll("error");
   await expect(status).toHaveText("Status is unavailable. Try again.");
-  connection = "linked";
-  await poll();
+  await poll("linked");
   await expect(status).toBeHidden();
-
-  const completed = await page.request.post(
-    "/api/v1/auth/dev/application-step",
-    {
-      headers: { origin: baseURL! },
-      data: { userId: user.id, step: "discord" },
-    },
-  );
-  expect(completed.ok(), await completed.text()).toBe(true);
-  await page.evaluate(async () => {
-    const response = await fetch(location.href);
-    document.dispatchEvent(
-      new CustomEvent("application-progress-updated", {
-        detail: new DOMParser().parseFromString(
-          await response.text(),
-          "text/html",
-        ),
-      }),
-    );
-  });
-  const review = page.locator('[data-application-progress-step="review"]');
-  await expect(review).toHaveAttribute("data-state", "current");
-  await expect(
-    review.getByText("Ready for review", { exact: true }),
-  ).toBeVisible();
-  await expect(discord).toHaveAttribute("data-state", "complete");
-  await discord.locator(":scope > summary").click();
-  await expect(discord.locator("[data-discord-connection]")).toHaveCount(0);
-  await expect(discord.locator(".application-progress-content")).toContainText(
-    "Discord connected.",
-  );
-  const manage = discord.getByRole("link", {
-    name: "Manage Discord connection",
-  });
-  await expect(manage).toHaveAttribute(
-    "href",
-    "/volunteer/account#account-discord-heading",
-  );
-  await manage.click();
-  await expect(page.locator("[data-discord-connect]")).toBeHidden();
-  await expect(page.locator("[data-discord-identity]")).toContainText(
-    "Connected as",
-  );
+  await expect(connect).toBeHidden();
 });
 
-test.skip("Connect Discord locally simulates consent, cancellation, failure and screening through the real UI", async ({
+test("Connect Discord locally simulates consent, cancellation, failure, screening and switching through the real UI", async ({
   page,
   baseURL,
 }) => {
@@ -913,46 +837,40 @@ test.skip("Connect Discord locally simulates consent, cancellation, failure and 
   });
   const endpoint = "/api/v1/account/discord";
   const post = (data: object, origin = baseURL!) =>
-    page.request.post(endpoint, {
-      headers: { origin },
-      data,
-    });
+    page.request.post(endpoint, { headers: { origin }, data });
+  const stored = async () => (await page.request.get(endpoint)).json();
   expect((await post({})).status()).toBe(401);
-  const user = await createLocalAccount(page.request, baseURL!);
+  // Volunteers are not offered Discord while only organizers can link.
+  const volunteer = await createLocalAccount(page.request, baseURL!);
+  expect(
+    (
+      await post({ userId: volunteer.id, consent: true, outcome: "authorize" })
+    ).status(),
+  ).toBe(503);
+
+  const user = await createLocalOrganizer(page, baseURL!);
   const input = { userId: user.id, consent: true, outcome: "authorize" };
   expect((await post(input, "https://unrelated.example.org")).status()).toBe(
     403,
   );
   expect((await post({ ...input, consent: false })).status()).toBe(400);
   expect((await post({ ...input, userId: "other" })).status()).toBe(403);
-  expect((await post(input)).status()).toBe(409);
 
-  await page.goto("/volunteer");
-  const course = page.locator("[data-naloxone-confirm]");
-  await course.locator('[name="completed"]').check();
-  await course.getByRole("button", { name: "Confirm completion" }).click();
-  const discord = page.locator('[data-application-progress-step="discord"]');
-  await expect(discord).toHaveAttribute("data-state", "current");
-  await expect(discord).not.toContainText(/not configured|coming soon/i);
+  await page.goto("/volunteer/account");
+  const discord = page.locator("[data-discord-connection]");
   const form = discord.locator("[data-discord-connect]");
   const connect = form.getByRole("button", {
     name: "Connect Discord",
     exact: true,
   });
-  await expect(connect).toBeEnabled();
-  await expect(form.getByRole("checkbox")).toHaveCount(0);
-  await expect(form.getByRole("link", { name: "Privacy policy" })).toHaveCount(
-    0,
-  );
+  await expect(discord).not.toContainText(/not configured|coming soon/i);
   await connect.click();
   const dialog = page.getByRole("dialog", { name: "Authorize AHOI Bot" });
-  await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Local simulation");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(form.locator("[data-discord-message]")).toContainText(
     "cancelled",
   );
-  expect((await (await page.request.get(endpoint)).json()).username).toBeNull();
   await connect.click();
   await dialog
     .getByRole("button", { name: "Simulate Discord unavailable" })
@@ -961,7 +879,7 @@ test.skip("Connect Discord locally simulates consent, cancellation, failure and 
     "Discord could not be connected. Please try again.",
   );
   await expect(connect).toBeEnabled();
-  expect((await (await page.request.get(endpoint)).json()).username).toBeNull();
+  expect((await stored()).username).toBeNull();
 
   await page.setViewportSize({ width: 320, height: 812 });
   await connect.click();
@@ -979,47 +897,32 @@ test.skip("Connect Discord locally simulates consent, cancellation, failure and 
   await expect(discord.locator("[data-discord-identity]")).toHaveText(
     "Connected as @aho_volunteer",
   );
-  await expect(discord.locator("strong[data-discord-username]")).toHaveText(
-    "@aho_volunteer",
-  );
-  await expect(discord.locator("[data-discord-description]")).toBeHidden();
-  await expect(discord).toHaveAttribute("data-state", "current");
-  const review = page.locator('[data-application-progress-step="review"]');
-  await expect(
-    review.getByText("Ready for review", { exact: true }),
-  ).toHaveCount(0);
-  const pending = await (await page.request.get(endpoint)).json();
-  expect(pending.completedAt).toBeNull();
-  expect(pending.discordId).toBe(`local:${user.id}`);
   await expect(form).toBeHidden();
+  expect((await stored()).completedAt).toBeNull();
   // Accepting server rules happens in Discord, not by reauthorizing the link.
-  const screened = await page.request.post(
-    "/api/v1/auth/dev/application-step",
-    {
-      headers: { origin: baseURL! },
-      data: { userId: user.id, step: "discord" },
-    },
-  );
-  expect(screened.ok(), await screened.text()).toBe(true);
+  expect((await post(input)).ok()).toBe(true);
   await page.reload();
-  await expect(discord).toHaveAttribute("data-state", "complete");
-  await expect(review).toHaveAttribute("data-state", "current");
-  await expect(
-    review.getByText("Ready for review", { exact: true }),
-  ).toBeVisible();
-  await discord.locator(":scope > summary").click();
-  await discord
-    .getByRole("link", { name: "Manage Discord connection" })
+  await expect(discord.locator("[data-discord-status]")).toBeHidden();
+
+  const other = discord.locator("[data-discord-switch]");
+  const change = other.getByRole("button", {
+    name: "Use a different Discord account",
+  });
+  await change.click();
+  await dialog
+    .getByRole("button", { name: "Simulate account linked to someone else" })
     .click();
-  await expect(page.locator("[data-discord-identity]")).toHaveText(
-    "Connected as @aho_volunteer",
+  await expect(other.locator("[data-discord-message]")).toContainText(
+    "already linked to another volunteer",
   );
-  await expect(page.locator("[data-discord-status]")).toBeHidden();
-  await expect(page.locator("[data-discord-description]")).toBeHidden();
-  await expect(page.locator("[data-discord-refresh]")).toHaveCount(0);
-  await expect(page.locator("[data-discord-connect]")).toBeHidden();
-  const connected = await (await page.request.get(endpoint)).json();
-  expect(connected.configured).toBe(true);
+  expect((await stored()).discordId).toBe(`local:${user.id}`);
+  await change.click();
+  await dialog.getByRole("button", { name: "Authorize connection" }).click();
+  await expect(discord.locator("[data-discord-identity]")).toHaveText(
+    "Connected as @aho_other_account",
+  );
+  const connected = await stored();
+  expect(connected.discordId).toBe(`local:${user.id}:other`);
   expect(connected.completedAt).toBeGreaterThan(0);
   expect(connected.memberVerifiedAt).toBeGreaterThan(0);
   expect(external).toEqual([]);

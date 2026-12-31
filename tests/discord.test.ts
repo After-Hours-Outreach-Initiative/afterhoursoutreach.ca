@@ -9,17 +9,29 @@ import {
 } from "../src/server/discord/oauth";
 import { decryptToken } from "../src/server/discord/crypto";
 import {
+  canLinkDiscord,
   discordConfigured,
+  discordLaunched,
+  discordRequiredForReview,
   managedRoles,
   type DiscordBindings,
 } from "../src/server/discord/config";
-import { eligibleRoles, processDiscordSync } from "../src/server/discord/sync";
+import {
+  discordNickname,
+  eligibleRoles,
+  processDiscordSync,
+} from "../src/server/discord/sync";
 import { loadDiscordStatus } from "../src/server/discord/status";
 import {
   isApplicationComplete,
   loadApplicationProgress,
 } from "../src/server/db/application-progress";
-import { setVolunteerStatus } from "../src/server/db/volunteers";
+import {
+  countReadyApplications,
+  setVolunteerStatus,
+} from "../src/server/db/volunteers";
+import { confirmNaloxoneCompletion } from "../src/server/db/naloxone";
+import { submissionNotificationStatements } from "../src/server/db/submission-notifications";
 import { deleteOwnAccount } from "../src/server/db/account-deletion";
 import { RequestError } from "../src/server/http";
 import {
@@ -35,9 +47,11 @@ const config: DiscordBindings = {
   ...env,
   DISCORD_CLIENT_ID: "100000000000000001",
   DISCORD_GUILD_ID: "100000000000000002",
+  DISCORD_NEW_VOLUNTEER_ROLE_ID: "100000000000000006",
   DISCORD_VOLUNTEER_ROLE_ID: "100000000000000003",
   DISCORD_ORGANIZER_ROLE_ID: "100000000000000004",
   DISCORD_MEDIC_ROLE_ID: "100000000000000005",
+  DISCORD_LINKING: "everyone",
   DISCORD_CLIENT_SECRET: "test-client-secret",
   DISCORD_BOT_TOKEN: "test-bot-token",
   DISCORD_TOKEN_ENCRYPTION_KEY: btoa("01234567890123456789012345678901"),
@@ -102,21 +116,19 @@ function oauthFetch(discordId = identity): typeof fetch {
     return Response.json({ id: discordId, username: "volunteer" });
   };
 }
-async function link(actor: Actor, discordId = identity) {
-  await finishDiscordLink(
-    config,
-    actor,
-    origin,
-    "code",
-    "verifier",
-    oauthFetch(discordId),
-  );
+async function link(actor: Actor, discordId = identity, switching = false) {
+  await finishDiscordLink(config, actor, origin, "code", "verifier", {
+    switching,
+    send: oauthFetch(discordId),
+  });
 }
 function discordServer(initialRoles: string[] = [], initialMember = true) {
   const state = {
     roles: [...initialRoles],
     member: initialMember,
     pending: false,
+    nick: null as string | null,
+    refuseNickname: false,
     calls: [] as { path: string; method: string }[],
   };
   const send: typeof fetch = async (input, init) => {
@@ -131,12 +143,19 @@ function discordServer(initialRoles: string[] = [], initialMember = true) {
       if (method === "GET")
         return state.member
           ? Response.json({
-              user: { id: identity },
+              user: { id: path.split("/").at(-1) },
               roles: state.roles,
+              nick: state.nick,
               pending: state.pending,
               joined_at: "2026-01-01T00:00:00Z",
             })
           : Response.json({ code: 10007 }, { status: 404 });
+      if (method === "PATCH") {
+        if (state.refuseNickname)
+          return Response.json({ code: 50013 }, { status: 403 });
+        state.nick = JSON.parse(String(init?.body)).nick;
+        return new Response(null, { status: 200 });
+      }
       assert.equal(method, "PUT");
       assert.deepEqual(JSON.parse(String(init?.body)), {
         access_token: "private-user-access-token",
@@ -216,23 +235,24 @@ test("deleted accounts retain retryable Discord removal until all managed roles 
   }
 });
 
-test("Discord uses only the three allowed roles, all gated by active application approval", () => {
-  const roles = managedRoles(config),
-    base = {
-      active: 1,
-      approved: 1,
-      organizer: 1,
-      medic: 1,
-      patrol: 1,
-    };
-  assert.deepEqual(eligibleRoles(base, roles), Object.values(roles));
+test("Discord uses only the managed roles, all gated by active application approval", () => {
+  const roles = managedRoles(config) as Required<
+    ReturnType<typeof managedRoles>
+  >;
+  const base = { active: 1, approved: 1, organizer: 1, medic: 1, patrol: 1 };
+  const everything = [roles.volunteer, roles.organizer, roles.medic];
+  assert.deepEqual(eligibleRoles(base, roles), everything);
   for (const field of ["active", "approved"] as const)
     assert.deepEqual(eligibleRoles({ ...base, [field]: 0 }, roles), []);
-  for (const field of ["medic", "patrol"] as const)
-    assert.deepEqual(eligibleRoles({ ...base, [field]: 0 }, roles), [
-      roles.volunteer,
-      roles.organizer,
-    ]);
+  assert.deepEqual(eligibleRoles({ ...base, medic: 0 }, roles), [
+    roles.volunteer,
+    roles.organizer,
+  ]);
+  // Until their first patrol ends, people are New Volunteers and not medics.
+  assert.deepEqual(eligibleRoles({ ...base, patrol: 0 }, roles), [
+    roles.newVolunteer,
+    roles.organizer,
+  ]);
   assert.deepEqual(eligibleRoles({ ...base, organizer: 0 }, roles), [
     roles.volunteer,
     roles.medic,
@@ -245,6 +265,307 @@ test("Discord uses only the three allowed roles, all gated by active application
     }),
     false,
   );
+});
+
+test("before the New Volunteer role exists, roles work as they did and nothing new starts", async () => {
+  const before = { ...config, DISCORD_NEW_VOLUNTEER_ROLE_ID: "" };
+  assert.equal(discordConfigured(before), true);
+  assert.equal(discordLaunched(before), false);
+  assert.equal(canLinkDiscord(before, true), false);
+  assert.equal(discordRequiredForReview(before), false);
+  assert.deepEqual(
+    eligibleRoles(
+      { active: 1, approved: 1, organizer: 0, medic: 1, patrol: 0 },
+      managedRoles(before),
+    ),
+    [config.DISCORD_VOLUNTEER_ROLE_ID],
+  );
+  const actor = await person();
+  await link(actor);
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=1",
+  ).run();
+  const server = discordServer();
+  await processDiscordSync(before, server.send);
+  assert.deepEqual(server.state.roles, [config.DISCORD_VOLUNTEER_ROLE_ID]);
+  assert.equal(server.state.nick, null);
+});
+
+test("the linking setting decides who is offered Discord and whether review waits for it", () => {
+  const pilot = { ...config, DISCORD_LINKING: "organizers" };
+  assert.equal(canLinkDiscord(pilot, true), true);
+  assert.equal(canLinkDiscord(pilot, false), false);
+  assert.equal(discordRequiredForReview(pilot), false);
+  assert.equal(canLinkDiscord(config, false), true);
+  assert.equal(discordRequiredForReview(config), true);
+  // A misconfigured or disabled integration must never block approvals.
+  for (const broken of [
+    { ...config, DISCORD_BOT_TOKEN: "" },
+    { ...config, APP_ENV: "preview" },
+  ]) {
+    assert.equal(canLinkDiscord(broken, true), false);
+    assert.equal(discordRequiredForReview(broken), false);
+  }
+});
+
+test("someone moving between New Volunteer and Volunteer never loses access, and revoked roles still go first", async () => {
+  const actor = await person();
+  await person("organizer", true);
+  await link(actor);
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=1",
+  ).run();
+  const server = discordServer();
+  await processDiscordSync(config, server.send);
+  assert.deepEqual(server.state.roles, [config.DISCORD_NEW_VOLUNTEER_ROLE_ID]);
+  const changes = () =>
+    server.state.calls
+      .filter(({ path }) => path.includes("/roles/"))
+      .map(({ method, path }) => `${method} ${path.split("/").at(-1)}`);
+  const setPatrol = async (done: boolean) => {
+    server.state.calls = [];
+    await env.DB.prepare(
+      "UPDATE volunteer_status SET patrol_approved=?,approved_by='organizer',approved_at=1 WHERE user_id='alice'",
+    )
+      .bind(Number(done))
+      .run();
+    await due();
+    await processDiscordSync(config, server.send);
+  };
+  await setPatrol(true);
+  assert.deepEqual(changes(), [
+    `PUT ${config.DISCORD_VOLUNTEER_ROLE_ID}`,
+    `DELETE ${config.DISCORD_NEW_VOLUNTEER_ROLE_ID}`,
+    `PUT ${config.DISCORD_MEDIC_ROLE_ID}`,
+  ]);
+  await setPatrol(false);
+  assert.deepEqual(changes(), [
+    `DELETE ${config.DISCORD_MEDIC_ROLE_ID}`,
+    `PUT ${config.DISCORD_NEW_VOLUNTEER_ROLE_ID}`,
+    `DELETE ${config.DISCORD_VOLUNTEER_ROLE_ID}`,
+  ]);
+});
+
+test("nicknames follow the website name, and drift is corrected", async () => {
+  assert.equal(discordNickname("Vince C."), "Vince C.");
+  assert.equal(discordNickname("a".repeat(40)).length, 32);
+  assert.equal(discordNickname("a".repeat(31) + "😀"), "a".repeat(31));
+  const actor = await person();
+  await link(actor);
+  const server = discordServer();
+  await env.DB.prepare(
+    "UPDATE profile SET first_name='Vincent',last_name='Chan',preferred_name='Vince'",
+  ).run();
+  await processDiscordSync(config, server.send);
+  assert.equal(server.state.nick, null); // Not approved yet.
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=1",
+  ).run();
+  await due();
+  await processDiscordSync(config, server.send);
+  assert.equal(server.state.nick, "Vince C.");
+  const version = () =>
+    env.DB.prepare("SELECT version FROM discord_link").first<number>("version");
+  const before = await version();
+  await env.DB.prepare(
+    "UPDATE profile SET preferred_name='Vinnie',phone='1'",
+  ).run();
+  assert.equal(await version(), before! + 1);
+  await env.DB.prepare("UPDATE profile SET preferred_name='Vinnie'").run();
+  assert.equal(await version(), before! + 1);
+  await processDiscordSync(config, server.send);
+  assert.equal(server.state.nick, "Vinnie C.");
+  server.state.nick = "Something else";
+  await due();
+  await processDiscordSync(config, server.send);
+  assert.equal(server.state.nick, "Vinnie C.");
+  server.state.calls = [];
+  await due();
+  await processDiscordSync(config, server.send);
+  assert.deepEqual(
+    server.state.calls.map(({ method }) => method),
+    ["GET"],
+  );
+});
+
+test("a refused nickname never pauses anyone's roles", async () => {
+  const owner = await person("owner");
+  const other = await person("other");
+  await link(owner);
+  await link(other, "200000000000000002");
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=1",
+  ).run();
+  const servers = {
+    [identity]: discordServer(),
+    "200000000000000002": discordServer(),
+  };
+  servers[identity].state.refuseNickname = true;
+  await processDiscordSync(config, (input, init) =>
+    servers[
+      String(input).includes(identity) ? identity : "200000000000000002"
+    ].send(input, init),
+  );
+  for (const { state } of Object.values(servers))
+    assert.deepEqual(state.roles, [config.DISCORD_NEW_VOLUNTEER_ROLE_ID]);
+  assert.equal(servers["200000000000000002"].state.nick, "other");
+  assert.equal(
+    await env.DB.prepare("SELECT not_before FROM discord_worker").first(
+      "not_before",
+    ),
+    0,
+  );
+  const row = await env.DB.prepare(
+    "SELECT nickname_error,last_error,version,synced_version FROM discord_link WHERE user_id='owner'",
+  ).first<Record<string, unknown>>();
+  assert.equal(row!.nickname_error, "refused");
+  assert.equal(row!.last_error, null);
+  assert.equal(row!.version, row!.synced_version);
+});
+
+test("switching Discord accounts moves the roles, keeps removal until confirmed, and is audited", async () => {
+  const next = "200000000000000002";
+  const actor = await person();
+  const bob = await person("bob");
+  await link(actor);
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=1",
+  ).run();
+  const old = discordServer(["300000000000000001"]);
+  const fresh = discordServer();
+  let down = false;
+  const send: typeof fetch = async (input, init) =>
+    String(input).includes(next)
+      ? fresh.send(input, init)
+      : down
+        ? new Response(null, { status: 503 })
+        : old.send(input, init);
+  await processDiscordSync(config, send);
+  assert.ok(old.state.roles.includes(config.DISCORD_NEW_VOLUNTEER_ROLE_ID));
+
+  // Without asking to switch, a different account is still refused.
+  await assert.rejects(link(actor, next), statusError(409));
+  // An account someone else already linked is refused, and nothing changes.
+  await link(bob, "200000000000000003");
+  await assert.rejects(
+    link(actor, "200000000000000003", true),
+    (error: unknown) =>
+      error instanceof RequestError && /another volunteer/.test(error.message),
+  );
+  const removals = () =>
+    env.DB.prepare(
+      "SELECT discord_id,last_error FROM discord_role_removal",
+    ).all();
+  assert.deepEqual((await removals()).results, []);
+  await env.DB.prepare("DELETE FROM discord_link WHERE user_id='bob'").run();
+
+  await link(actor, next, true);
+  assert.equal((await removals()).results.length, 1);
+  assert.equal(
+    await env.DB.prepare(
+      `SELECT count(*) AS n FROM audit_log WHERE changed_fields='["discordAccount"]'`,
+    ).first("n"),
+    1,
+  );
+  down = true;
+  await due();
+  await processDiscordSync(config, send);
+  assert.deepEqual(
+    (await removals()).results.map(({ last_error }) => last_error),
+    ["discord_unavailable"],
+  );
+  down = false;
+  await due();
+  await env.DB.prepare(
+    "UPDATE discord_role_removal SET next_attempt_at=0",
+  ).run();
+  await processDiscordSync(config, send);
+  assert.deepEqual(old.state.roles, ["300000000000000001"]);
+  assert.equal(old.state.member, true);
+  assert.deepEqual((await removals()).results, []);
+  assert.deepEqual(fresh.state.roles, [config.DISCORD_NEW_VOLUNTEER_ROLE_ID]);
+
+  // Switching back before removal finishes keeps the account that is linked.
+  await link(actor, identity, true);
+  await link(actor, next, true);
+  assert.deepEqual(
+    (await removals()).results.map(({ discord_id }) => discord_id),
+    [identity],
+  );
+  // The database itself refuses a swap that skips the removal record.
+  await assert.rejects(
+    env.DB.prepare("UPDATE discord_link SET discord_id='x'").run(),
+    /discord_identity_immutable/,
+  );
+});
+
+test("while Discord is required, review and its one email wait for the verified connection", async () => {
+  const organizer = {
+    ...(await person("organizer", true)),
+    applicationApproved: true,
+    applicationComplete: true,
+  };
+  const actor = await person();
+  await env.DB.prepare(
+    `UPDATE profile SET naloxone_completed_at=NULL,
+      submitted_application=NULL WHERE user_id='alice'`,
+  ).run();
+  // The snapshot is immutable once set, so recreate the applicant with one.
+  await env.DB.batch([
+    env.DB.prepare("DROP TRIGGER submitted_application_immutable"),
+    env.DB.prepare(
+      `UPDATE profile SET submitted_application='{"answers":{"firstName":"Al","lastName":"Ice"}}' WHERE user_id='alice'`,
+    ),
+  ]);
+  await env.DB.prepare(
+    "UPDATE user SET application_review_emails=1 WHERE id='organizer'",
+  ).run();
+  const emails = () =>
+    env.DB.prepare(
+      "SELECT count(*) AS n FROM application_submission_notification",
+    ).first<number>("n");
+  await confirmNaloxoneCompletion(
+    env.DB,
+    actor,
+    { userId: actor.id, completed: true },
+    { reviewStatements: submissionNotificationStatements(config) },
+  );
+  assert.equal(await emails(), 0);
+  const ready = async (required: boolean) =>
+    countReadyApplications(env.DB, organizer, required);
+  // The organizer in this fixture is unapproved too, so compare with them.
+  assert.equal((await ready(false)) - (await ready(true)), 2);
+  const input = {
+    userId: actor.id,
+    version: 0,
+    active: true,
+    applicationApproved: true,
+  };
+  await assert.rejects(
+    setVolunteerStatus(env.DB, organizer, input, false, true),
+    (error: unknown) =>
+      error instanceof RequestError &&
+      error.status === 409 &&
+      /connect Discord/.test(error.message),
+  );
+  await link(actor);
+  const server = discordServer();
+  server.state.pending = true;
+  await processDiscordSync(config, server.send);
+  assert.equal(await emails(), 0); // Server rules not accepted yet.
+  server.state.pending = false;
+  await due();
+  await processDiscordSync(config, server.send);
+  assert.equal(await emails(), 1);
+  assert.equal(await ready(true), 1);
+  // Switching restarts the step without announcing the applicant again.
+  await link(actor, "200000000000000002", true);
+  assert.equal(await ready(true), 0);
+  await due();
+  await processDiscordSync(config, discordServer().send);
+  assert.equal(await ready(true), 1);
+  assert.equal(await emails(), 1);
+  await setVolunteerStatus(env.DB, organizer, input, false, true);
 });
 
 test("local Discord simulation preserves consent and screening, then reconciles eligible roles without tokens", async () => {
@@ -322,7 +643,7 @@ test("local Discord simulation preserves consent and screening, then reconciles 
     .run();
   await loadLocalDiscordStatus(config, actor.id);
   assert.deepEqual(JSON.parse((await local())!.observed_roles), [
-    "local-volunteer",
+    "local-new-volunteer",
   ]);
   assert.equal((await local())!.version, (await local())!.synced_version);
   await person("organizer", true);
@@ -482,7 +803,8 @@ test("OAuth consent, order, PKCE and single-use state bind the browser, account,
     state,
     next.browser,
   );
-  assert.equal(verifier.length, 43);
+  assert.equal(verifier.verifier.length, 43);
+  assert.equal(verifier.switching, false);
   await assert.rejects(
     consumeDiscordState(config, actor, origin, state, next.browser),
     statusError(403),
@@ -576,7 +898,7 @@ test("consented auto-join requires a separate verified membership check before t
       ...(await loadApplicationProgress(env.DB, actor.id)),
       applicationApproved: true,
     }),
-    // Discord linking is paused; pending membership must not block the application.
+    // Access never depends on Discord, even while it is an application step.
     true,
   );
   await processDiscordSync(config, server.send);
@@ -623,10 +945,10 @@ test("Membership Screening cannot complete the step or be bypassed by role assig
   assert.ok(
     (await loadApplicationProgress(env.DB, actor.id)).discordCompletedAt,
   );
-  assert.deepEqual(server.state.roles, [config.DISCORD_VOLUNTEER_ROLE_ID]);
+  assert.deepEqual(server.state.roles, [config.DISCORD_NEW_VOLUNTEER_ROLE_ID]);
 });
 
-test("approval requires Naloxone but not Discord while linking is paused; legacy applicants remain exempt", async () => {
+test("approval requires Naloxone but not Discord unless linking is for everyone; legacy applicants remain exempt", async () => {
   const organizer = {
     ...(await person("organizer", true)),
     applicationApproved: true,
@@ -654,9 +976,6 @@ test("approval requires Naloxone but not Discord while linking is paused; legacy
   )
     .bind(actor.id)
     .run();
-  // Discord connection is temporarily disabled.
-  // await link(actor);
-  // await processDiscordSync(config, discordServer().send);
   await setVolunteerStatus(env.DB, organizer, input);
   const progress = await loadApplicationProgress(env.DB, actor.id);
   assert.equal(progress.discordRequired, true); // Preserve the future requirement.
@@ -698,7 +1017,12 @@ test("website changes automatically remove and restore eligible roles without to
   assert.equal((await loadDiscordStatus(config, actor.id)).notice, null);
   assert.deepEqual(
     new Set(server.state.roles),
-    new Set([unrelated, ...Object.values(managedRoles(config))]),
+    new Set([
+      unrelated,
+      config.DISCORD_VOLUNTEER_ROLE_ID,
+      config.DISCORD_ORGANIZER_ROLE_ID,
+      config.DISCORD_MEDIC_ROLE_ID,
+    ]),
   );
   await env.DB.prepare(
     "UPDATE volunteer_status SET active=0 WHERE user_id='alice'",
@@ -832,7 +1156,7 @@ test("successful exhausted-bucket headers pause subsequent requests without losi
   assert.equal(server.state.calls.length, 1); // membership GET persisted before pause
   await due();
   await processDiscordSync(config, server.send);
-  assert.deepEqual(server.state.roles, [config.DISCORD_VOLUNTEER_ROLE_ID]);
+  assert.deepEqual(server.state.roles, [config.DISCORD_NEW_VOLUNTEER_ROLE_ID]);
 });
 
 test("an ambiguous role mutation is re-read and converges after eligibility revocation instead of trusting a stale cache", async () => {
@@ -852,7 +1176,7 @@ test("an ambiguous role mutation is re-read and converges after eligibility revo
     return response;
   };
   await processDiscordSync(config, send);
-  assert.deepEqual(server.state.roles, [config.DISCORD_VOLUNTEER_ROLE_ID]);
+  assert.deepEqual(server.state.roles, [config.DISCORD_NEW_VOLUNTEER_ROLE_ID]);
   const delayed = await loadDiscordStatus(config, actor.id);
   assert.match(delayed.notice!, /Discord sync is delayed/);
   assert.equal(delayed.notice, delayed.sync);

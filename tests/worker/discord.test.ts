@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createTestHarness } from "wrangler";
+import { seedVerifiedDiscordMembership } from "../helpers/discord";
 import { createSignInOTP } from "../helpers/email-otp";
 
 test("Discord routes enforce same-origin consent and browser/session binding without altering email sign-in", async () => {
@@ -15,9 +16,11 @@ test("Discord routes enforce same-origin consent and browser/session binding wit
           AUTH_BASE_URL: origin,
           DISCORD_CLIENT_ID: "100000000000000001",
           DISCORD_GUILD_ID: "100000000000000002",
+          DISCORD_NEW_VOLUNTEER_ROLE_ID: "100000000000000006",
           DISCORD_VOLUNTEER_ROLE_ID: "100000000000000003",
           DISCORD_ORGANIZER_ROLE_ID: "100000000000000004",
           DISCORD_MEDIC_ROLE_ID: "100000000000000005",
+          DISCORD_LINKING: "everyone",
         },
         secrets: {
           BETTER_AUTH_SECRET: secret,
@@ -163,6 +166,30 @@ test("Discord routes enforce same-origin consent and browser/session binding wit
       await DB.prepare("SELECT count(*) AS n FROM discord_link").first("n"),
       0,
     );
+
+    // Applicants see the step between Naloxone 101 and review, and nothing is
+    // ready for review until it is complete.
+    const step = /data-application-progress-step="([a-z]+)"[^>]*/g;
+    const steps = async () =>
+      [...(await (await send("/volunteer", alice)).text()).matchAll(step)].map(
+        ([tag, key]) => `${key}:${tag.match(/data-state="([a-z]+)"/)?.[1]}`,
+      );
+    assert.deepEqual(await steps(), [
+      "form:complete",
+      "naloxone:complete",
+      "discord:current",
+      "review:upcoming",
+    ]);
+    await seedVerifiedDiscordMembership(DB, "alice");
+    assert.deepEqual(await steps(), [
+      "form:complete",
+      "naloxone:complete",
+      "discord:complete",
+      "review:current",
+    ]);
+    const account = await (await send("/volunteer/account", alice)).text();
+    assert.match(account, /account-discord-heading/);
+    assert.match(account, /Use a different Discord account/);
   } finally {
     await server.close();
   }
