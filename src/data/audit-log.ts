@@ -169,13 +169,6 @@ export const auditActions: AuditAction[] = [
   ),
   entry(
     "event",
-    "team_lead_changed",
-    "Changed team lead",
-    "update",
-    "changed the team lead for",
-  ),
-  entry(
-    "event",
     "attendance_recorded",
     "Recorded attendance",
     "update",

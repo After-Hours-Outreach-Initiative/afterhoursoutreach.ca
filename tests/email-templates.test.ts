@@ -347,7 +347,7 @@ test("role emails name every role held and only mention signing in again when ac
   });
   assert.equal(lead.subject, "Your roles changed");
   assert.match(lead.text, /You are now a team lead and part of operations\./);
-  assert.match(lead.text, /emergency contacts for that patrol/);
+  assert.match(lead.text, /patrols you are registered for.*emergency contacts/);
   assert.doesNotMatch(lead.text, /sign in again/);
   assert.match(
     rolesChangedEmail({ ...noRoles, teamLead: true }, noRoles).text,

@@ -149,7 +149,7 @@ const publicRoster =
         upcomingRows.map((event) => event.id),
       )
     : undefined;
-// A volunteer leading a patrol gets its working roster. Previews never do.
+// A team lead gets the working roster of patrols they are on. Previews never do.
 const leadRosters =
   !manage && !viewer && eventAccess
     ? await listLeadRosters(env.DB, actor, rows)

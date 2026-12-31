@@ -22,7 +22,9 @@ const { event, roster } = Astro.props;
             medicMark={Boolean(person.medicMark)}
             teamLead={Boolean(person.teamLead)}
           >
-            {Boolean(person.leading) && <VolunteerRoleBadge role="team-lead" />}
+            {Boolean(person.teamLead) && (
+              <VolunteerRoleBadge role="team-lead" />
+            )}
           </RosterPerson>
         </div>
       </li>

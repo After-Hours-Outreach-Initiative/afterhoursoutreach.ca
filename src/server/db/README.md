@@ -168,7 +168,7 @@ event access and rechecks volunteer visibility per event in SQL; its projection 
 only event ID, abbreviated name, mutually exclusive category, and display-only
 `teamLead` and `medicMark`, the latter for application-approved volunteers who selected the medic team. New
 volunteers can show the plus while remaining in the new-volunteer capacity category;
-`leading` marks the patrol's chosen lead. The marker never contributes to `medicConfirmed`, eligibility or reserved medic places.
+the marker never contributes to `medicConfirmed`, eligibility or reserved medic places.
 An opaque membership digest catches attendee swaps without exposing identifiers.
 Public names/categories, medic markers
 and that digest participate in `/events` polling; organizer-only full rosters never

@@ -827,11 +827,9 @@ onPageLoad((page) => {
                     ? "Roles saved"
                     : element.matches("[data-mark-attendance]")
                       ? "Attendance saved"
-                      : element.matches("[data-patrol-lead]")
-                        ? "Team lead saved"
-                        : element.matches("[data-organizer-rejection]")
-                          ? "Application rejected"
-                          : "Volunteer access saved";
+                      : element.matches("[data-organizer-rejection]")
+                        ? "Application rejected"
+                        : "Volunteer access saved";
       const message = element.querySelector<HTMLElement>("[data-form-message]");
       if (message) {
         message.hidden = true;
@@ -1085,12 +1083,6 @@ onPageLoad((page) => {
     action: "mark-attendance",
     id: str(v, "id"),
     attended: str(v, "attended") ? str(v, "attended") === "true" : null,
-  }));
-
-  form("[data-patrol-lead]", "/api/v1/events/action", (v) => ({
-    action: "set-team-lead",
-    id: str(v, "id"),
-    userId: str(v, "userId") || null,
   }));
 
   page.onDocument("click", (event) => {

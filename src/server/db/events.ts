@@ -153,9 +153,9 @@ export const bulkEventSchema = z.strictObject({
     ),
 });
 export interface EventRow extends EventLimits {
-  /** Whether the viewer leads this patrol. */
+  /** Whether the viewer is a team lead registered for this patrol. */
   leading: number;
-  /** Organizer views, and the patrol's team lead. */
+  /** Organizer views, and team leads on the patrol. */
   kitsStart?: number | null;
   kitsLeft?: number | null;
   endTime?: string;
@@ -209,8 +209,6 @@ export interface RosterRow {
   // Display-only marker; category and approvedMedicSql still govern capacity.
   medicMark: number;
   teamLead: number;
-  /** Chosen to lead this patrol. */
-  leading: number;
   attended: number | null;
 }
 export interface PublicRosterRow {
@@ -219,7 +217,6 @@ export interface PublicRosterRow {
   category: AttendeeCategory;
   medicMark: number;
   teamLead: number;
-  leading: number;
 }
 export interface PublicRoster {
   people: PublicRosterRow[];
@@ -567,7 +564,7 @@ export async function listEvents(
   const current =
     "(e.starts_at > (SELECT instant FROM clock) OR e.id IN (SELECT value FROM running))";
   const phase = past ? `NOT ${current}` : current;
-  const leadingSql = `(e.team_lead_id IS (SELECT id FROM viewer) AND ${activeLeadSql()})`;
+  const leadingSql = activeLeadSql("e", "(SELECT id FROM viewer)");
   const select = `WITH clock AS (SELECT ? AS instant), viewer AS (SELECT ? AS id), running AS (SELECT value FROM json_each(?)) SELECT ${eventColumns},
     ${confirmedSignupsSql} AS confirmed,
     (SELECT count(*) FROM signup s WHERE s.event_id = e.id AND s.status = 'confirmed'
@@ -1502,8 +1499,7 @@ export async function listPublicRosters(
     ${rosterNameSql} AS name,
     ${signupCategorySql()} AS category,
     ${signupMedicMarkSql()} AS medicMark,
-    coalesce(u.team_lead, 0) AS teamLead,
-    coalesce(s.user_id = e.team_lead_id AND ${activeLeadSql()}, 0) AS leading
+    coalesce(u.team_lead, 0) AS teamLead
     FROM signup s JOIN event e ON e.id = s.event_id
     LEFT JOIN profile p ON p.user_id = s.user_id LEFT JOIN user u ON u.id = s.user_id
      WHERE s.status = 'confirmed' AND e.id IN (SELECT value FROM json_each(?))
@@ -1530,7 +1526,6 @@ export async function listPublicRosters(
     category: row.category,
     medicMark: row.medicMark,
     teamLead: row.teamLead,
-    leading: row.leading,
   }));
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -1571,7 +1566,6 @@ export async function listRosters(
         ${signupCategorySql()} AS category,
         ${signupMedicMarkSql()} AS medicMark,
         coalesce(u.team_lead, 0) AS teamLead,
-        coalesce(s.user_id = e.team_lead_id AND ${activeLeadSql()}, 0) AS leading,
         s.attended,
         adder.id AS addedById,
         CASE WHEN adder.id IS NOT NULL THEN ${personDisplayNameSql({

@@ -32,7 +32,7 @@ export const user = sqliteTable(
     // A developer who is also a director. Without developer_label, every
     // organizer is a director, so this is only read beside it.
     director_label: integer({ mode: "boolean" }).notNull().default(false),
-    // Can be chosen to lead patrols. Grants access only to the patrol led.
+    // Grants access only on patrols they are registered for; see patrol-leads.ts.
     team_lead: integer({ mode: "boolean" }).notNull().default(false),
     // Presentation only.
     operations: integer({ mode: "boolean" }).notNull().default(false),
@@ -460,8 +460,6 @@ export const event = sqliteTable(
     // Naloxone kits carried and brought back; the difference is what was given out.
     kits_start: integer(),
     kits_left: integer(),
-    // Counts only while this person is a registered team lead; see patrol-leads.ts.
-    team_lead_id: text().references(() => user.id),
     title: text().notNull().default(""),
     end_time: text().notNull().default(defaultEndTime),
     meeting_point: text().notNull(),

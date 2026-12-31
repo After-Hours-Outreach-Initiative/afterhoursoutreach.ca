@@ -14,7 +14,8 @@ export const accountRoleKeys = Object.keys(accountRoles) as AccountRole[];
 export const accountRoleHelp: Record<AccountRole, string> = {
   director: "Reviews applications and manages volunteers and events.",
   developer: "Builds the website. Same access as a director.",
-  teamLead: "Runs the patrols they are chosen to lead.",
+  teamLead:
+    "Takes attendance, records kits, and sees emergency contacts on their patrols.",
   operations:
     "Helps run AHOI behind the scenes: partnerships, training, policies, and supplies.",
 };

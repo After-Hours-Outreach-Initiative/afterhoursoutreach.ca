@@ -93,8 +93,6 @@ DROP TRIGGER IF EXISTS "deleted_account_no_session";
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS "deleted_account_no_reactivation";
 --> statement-breakpoint
-ALTER TABLE `event` ADD `team_lead_id` text REFERENCES user(id);
---> statement-breakpoint
 ALTER TABLE `signup` ADD `attended` integer;
 --> statement-breakpoint
 ALTER TABLE `user` ADD `director_label` integer DEFAULT false NOT NULL;

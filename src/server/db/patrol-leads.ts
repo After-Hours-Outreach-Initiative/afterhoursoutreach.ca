@@ -15,13 +15,13 @@ import {
   signupMedicMarkSql,
 } from "./sql";
 
-/** The chosen lead still counts only while registered, active and a team lead.
- * Expects a trusted alias for the event row. */
-export const activeLeadSql = (event = "e") => `EXISTS (
+/** Whether someone is an active team lead registered for the event. Expects
+ * trusted SQL for the event alias and the user ID. */
+export const activeLeadSql = (event: string, userId: string) => `EXISTS (
   SELECT 1 FROM signup lead_signup
   JOIN user lead_user ON lead_user.id = lead_signup.user_id
   JOIN volunteer_status lead_status ON lead_status.user_id = lead_user.id
-  WHERE lead_signup.event_id = ${event}.id AND lead_signup.user_id = ${event}.team_lead_id
+  WHERE lead_signup.event_id = ${event}.id AND lead_signup.user_id = ${userId}
     AND lead_signup.status = 'confirmed' AND lead_user.team_lead = 1
     AND lead_user.deleted_at IS NULL AND lead_status.active = 1
     AND lead_status.registration_approved = 1
@@ -32,11 +32,11 @@ const notDeletedSql = (event: string) => `NOT EXISTS(
   AND NOT EXISTS(
     SELECT 1 FROM patrol_series_audit WHERE series_id=${event}.series_id AND action='deleted')`;
 
-/** Directors, or the person leading this patrol. Rechecked inside each write. */
+/** Directors, or a team lead registered for this patrol. Rechecked inside each write. */
 export const patrolPermission = (actor: Actor, event: string) =>
   actor.role === "organizer"
     ? writePermission(true)
-    : `(${writePermission()} AND ${event}.team_lead_id = ? AND ${activeLeadSql(event)})`;
+    : `(${writePermission()} AND ${activeLeadSql(event, "?")})`;
 export const patrolPermissionValues = (actor: Actor) => [
   ...permissionValues(actor),
   ...(actor.role === "organizer" ? [] : [actor.id]),
@@ -49,8 +49,8 @@ interface LedPatrol {
   cancelledAt: number | null;
 }
 
-/** Refuse early with a clear reason. A team lead only acts on the patrol they
- * lead, while it is open to them; directors are not limited by that window. */
+/** Refuse early with a clear reason. A team lead only acts on patrols they
+ * are registered for, while open to them; directors are not limited by that window. */
 export async function requirePatrolLead(
   db: Env["DB"],
   actor: Actor,
@@ -68,56 +68,12 @@ export async function requirePatrolLead(
     .bind(event.id, ...patrolPermissionValues(actor))
     .first();
   if (!leading)
-    throw new RequestError(403, "Only this patrol's team lead can do this.");
+    throw new RequestError(403, "Only this patrol's team leads can do this.");
   if (!event.cancelledAt && !patrolLeadOpen(event))
     throw new RequestError(
       403,
       "Team leads can do this from 12 hours before the patrol until a day after it ends.",
     );
-}
-
-/** Choose who leads a patrol, or nobody. They must be a registered team lead. */
-export async function setPatrolLead(
-  db: Env["DB"],
-  actor: Actor,
-  eventId: string,
-  userId: string | null,
-) {
-  requireOrganizer(actor);
-  const operation = crypto.randomUUID();
-  const [saved] = await db.batch([
-    db
-      .prepare(
-        `UPDATE event SET team_lead_id = ?1 WHERE id = ?2 AND cancelled_at IS NULL
-          AND team_lead_id IS NOT ?1 AND ${notDeletedSql("event")}
-          AND (?1 IS NULL OR EXISTS (
-            SELECT 1 FROM signup s JOIN user u ON u.id = s.user_id
-            JOIN volunteer_status v ON v.user_id = u.id
-            WHERE s.event_id = event.id AND s.user_id = ?1 AND s.status = 'confirmed'
-              AND u.team_lead = 1 AND u.deleted_at IS NULL
-              AND v.active = 1 AND v.registration_approved = 1))
-          AND ${writePermission(true)}`,
-      )
-      .bind(userId, eventId, ...permissionValues(actor)),
-    db
-      .prepare(
-        `INSERT INTO event_audit (id, event_id, actor_id, action, changed_fields, created_at)
-        SELECT ?, ?, ?, 'team_lead_changed', '["teamLead"]', ? WHERE changes() = 1`,
-      )
-      .bind(operation, eventId, actor.id, Date.now()),
-  ]);
-  if (!saved.meta.changes) {
-    const current = await db
-      .prepare("SELECT team_lead_id AS lead FROM event WHERE id = ?")
-      .bind(eventId)
-      .first<{ lead: string | null }>();
-    if (!current || current.lead !== userId)
-      throw new RequestError(
-        409,
-        "This patrol or its registrations changed. Refresh and choose again.",
-      );
-  }
-  return { operation, message: "Team lead saved." };
 }
 
 const patrolForSignup = (db: Env["DB"], signupId: string) =>
@@ -199,7 +155,6 @@ export interface LeadRosterRow {
   category: AttendeeCategory;
   medicMark: number;
   teamLead: number;
-  leading: number;
   attended: number | null;
 }
 
@@ -230,11 +185,11 @@ export async function listLeadRosters(
           })}, ''), 'Outreach Volunteer') END AS name,
         ${signupCategorySql()} AS category, ${signupMedicMarkSql()} AS medicMark,
         coalesce(u.team_lead, 0) AS teamLead,
-        coalesce(s.user_id = e.team_lead_id, 0) AS leading, s.attended
+        s.attended
       FROM signup s JOIN event e ON e.id = s.event_id
       LEFT JOIN user u ON u.id = s.user_id LEFT JOIN profile p ON p.user_id = s.user_id
       WHERE s.status = 'confirmed' AND e.id IN (SELECT value FROM json_each(?))
-        AND e.team_lead_id = ? AND ${activeLeadSql("e")}
+        AND ${activeLeadSql("e", "?")}
       ORDER BY s.event_id, s.created_at, s.id`,
     )
     .bind(JSON.stringify(ids), actor.id)
@@ -249,7 +204,7 @@ export interface EmergencyContact {
   relationship: string;
 }
 
-/** One person's emergency contact, for the lead of their patrol. Logged before
+/** One person's emergency contact, for a team lead on their patrol. Logged before
  * it is read, in the same transaction; failed logging means no disclosure. */
 export async function viewEmergencyContact(
   db: Env["DB"],

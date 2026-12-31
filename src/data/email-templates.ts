@@ -316,7 +316,7 @@ export function rolesChangedEmail(
           : "You no longer have a role besides volunteering.",
         ...(after.teamLead && !before.teamLead
           ? [
-              "When a director chooses you to lead a patrol, you can take attendance, record naloxone kits and see emergency contacts for that patrol.",
+              "On patrols you are registered for, you can take attendance, record naloxone kits and see emergency contacts.",
             ]
           : []),
       ].join(" "),

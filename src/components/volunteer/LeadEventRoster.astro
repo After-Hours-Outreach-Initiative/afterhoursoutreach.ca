@@ -26,7 +26,9 @@ const dialogId = `emergency-contact-${event.id}`;
             medicMark={Boolean(person.medicMark)}
             teamLead={Boolean(person.teamLead)}
           >
-            {Boolean(person.leading) && <VolunteerRoleBadge role="team-lead" />}
+            {Boolean(person.teamLead) && (
+              <VolunteerRoleBadge role="team-lead" />
+            )}
           </RosterPerson>
         </div>
         <div class="lead-roster-actions">

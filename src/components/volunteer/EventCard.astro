@@ -28,7 +28,6 @@ import { seriesCadence } from "@/data/event-series";
 import EventRoster from "./EventRoster.astro";
 import PublicEventRoster from "./PublicEventRoster.astro";
 import LeadEventRoster from "./LeadEventRoster.astro";
-import PatrolLeadPicker from "./PatrolLeadPicker.astro";
 import AddAttendee from "./AddAttendee.astro";
 
 interface Props {
@@ -41,7 +40,7 @@ interface Props {
   movable?: boolean;
   series?: PatrolSeriesRow;
   publicRoster?: PublicRosterRow[];
-  /** Only for the volunteer leading this patrol, while it is open to them. */
+  /** Only for a team lead registered for this patrol, while it is open to them. */
   leadRoster?: LeadRosterRow[];
   /** An organizer's preview of another viewer: show controls, never submit. */
   preview?: boolean;
@@ -208,9 +207,6 @@ const blocked =
         !event.cancelledAt &&
         kitCountsOpen(event.startsAt, now)) ||
         leading) && <KitCount event={event} />}
-      {organizer && !preview && !event.cancelledAt && (
-        <PatrolLeadPicker event={event} roster={roster} />
-      )}
       {signupsShown &&
         !event.signedUp &&
         (!organizer || Boolean(event.inSignupWindow)) &&

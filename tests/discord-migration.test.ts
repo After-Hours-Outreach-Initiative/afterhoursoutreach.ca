@@ -52,7 +52,6 @@ test("Discord migration preserves existing volunteers and drafts without inventi
                 end_time: "23:30",
                 kits_start: null,
                 kits_left: null,
-                team_lead_id: null,
               }
             : {}),
           ...(table === "signup"

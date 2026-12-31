@@ -50,7 +50,9 @@ const fullRegistrationDateFormat = new Intl.DateTimeFormat("en-CA", {
                 : undefined
             }
           >
-            {Boolean(person.leading) && <VolunteerRoleBadge role="team-lead" />}
+            {Boolean(person.teamLead) && (
+              <VolunteerRoleBadge role="team-lead" />
+            )}
           </RosterPerson>
           <span class="event-roster-status">
             <span class="event-roster-registration-label">

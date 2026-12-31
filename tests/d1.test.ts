@@ -34,7 +34,6 @@ import {} from "../src/server/db/policy";
 import {
   listLeadRosters,
   markAttendance,
-  setPatrolLead,
   viewEmergencyContact,
 } from "../src/server/db/patrol-leads";
 import {
@@ -367,7 +366,7 @@ test("directors set several roles at once; stale pages, volunteers and unapprove
     );
 });
 
-test("a patrol's lead can take attendance, record kits and see emergency contacts for that patrol only", async () => {
+test("team leads take attendance, record kits and see emergency contacts only on patrols they are registered for", async () => {
   const hour = 3_600_000;
   const director = await manualRosterActor("manual-organizer", "organizer");
   const lead = await manualRosterActor("lead", "volunteer");
@@ -415,26 +414,15 @@ test("a patrol's lead can take attendance, record kits and see emergency contact
     );
   };
 
-  // Only a registered team lead can be chosen, and only by a director.
-  await assert.rejects(
-    setPatrolLead(env.DB, director, "led", "lead"),
-    statusError(409),
-  );
+  // Being registered is not enough without the role.
+  await moveTo(Date.now() + 2 * hour);
+  await refused(lead);
+  await moveTo(Date.now() + 48 * hour);
   for (const id of ["lead", "other-lead"])
     await setRoles(env.DB, director, id, { ...noRoles, teamLead: true });
-  await assert.rejects(
-    setPatrolLead(env.DB, director, "led", "other-lead"),
-    statusError(409),
-  );
-  await assert.rejects(
-    setPatrolLead(env.DB, lead, "led", "lead"),
-    statusError(403),
-  );
-  await setPatrolLead(env.DB, director, "led", "lead");
-  await setPatrolLead(env.DB, director, "led", "lead");
   assert.deepEqual(
     (await listPublicRosters(env.DB, member, ["led"])).people.map(
-      ({ leading }) => leading,
+      ({ teamLead }) => teamLead,
     ),
     [1, 0, 0],
   );
@@ -503,7 +491,7 @@ test("a patrol's lead can take attendance, record kits and see emergency contact
   );
   assert.doesNotMatch(JSON.stringify(views.results), /555|Friend/);
 
-  // Access ends with the role, the registration, the choice, or the day after.
+  // Access ends with the role, the registration, or the day after.
   const role = (value: number) =>
     env.DB.prepare("UPDATE user SET team_lead=? WHERE id='lead'")
       .bind(value)
@@ -518,9 +506,6 @@ test("a patrol's lead can take attendance, record kits and see emergency contact
   await env.DB.prepare(
     "UPDATE signup SET status='confirmed' WHERE id='led-lead'",
   ).run();
-  await setPatrolLead(env.DB, director, "led", null);
-  await refused(lead);
-  await setPatrolLead(env.DB, director, "led", "lead");
   await allowed();
   await moveTo(Date.now() - 48 * hour);
   await refused(lead);
@@ -793,13 +778,12 @@ test("organizers add, move and remove name-only attendees with shared rosters, l
   ]);
   assert.deepEqual(
     publicRoster.people,
-    roster.map(({ eventId, name, category, medicMark, teamLead, leading }) => ({
+    roster.map(({ eventId, name, category, medicMark, teamLead }) => ({
       eventId,
       name,
       category,
       medicMark,
       teamLead,
-      leading,
     })),
   );
   assert.doesNotMatch(
@@ -1903,7 +1887,7 @@ test("concurrent D1 registrations preserve both reservations; cancellations and 
       (row) =>
         row.name === "Ally P." &&
         Object.keys(row).sort().join() ===
-          "category,eventId,leading,medicMark,name,teamLead",
+          "category,eventId,medicMark,name,teamLead",
     ),
   );
   assert.doesNotMatch(
@@ -2090,16 +2074,13 @@ test("public and organizer rosters share earliest-registration-first order with 
   );
   assert.deepEqual(
     publicRoster.people,
-    organizerRoster.map(
-      ({ eventId, name, category, medicMark, teamLead, leading }) => ({
-        eventId,
-        name,
-        category,
-        medicMark,
-        teamLead,
-        leading,
-      }),
-    ),
+    organizerRoster.map(({ eventId, name, category, medicMark, teamLead }) => ({
+      eventId,
+      name,
+      category,
+      medicMark,
+      teamLead,
+    })),
   );
   // Rejoining creates a fresh registration, placing the volunteer at the end.
   await changeSignup(env.DB, viewer, "target", "cancel");

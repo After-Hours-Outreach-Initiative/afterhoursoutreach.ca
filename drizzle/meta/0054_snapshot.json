@@ -959,13 +959,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "team_lead_id": {
-          "name": "team_lead_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "title": {
           "name": "title",
           "type": "text",
@@ -1103,15 +1096,6 @@
           "tableFrom": "event",
           "tableTo": "patrol_series",
           "columnsFrom": ["series_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "event_team_lead_id_user_id_fk": {
-          "name": "event_team_lead_id_user_id_fk",
-          "tableFrom": "event",
-          "tableTo": "user",
-          "columnsFrom": ["team_lead_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -3379,6 +3363,6 @@
       }
     }
   },
-  "id": "4016b892-eb15-4d72-b794-74405e82432f",
+  "id": "f52f16c2-2255-4cea-819a-ca6a18d9d62a",
   "prevId": "f0fed084-546e-4cb2-a89e-a25f903aa8ba"
 }

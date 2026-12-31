@@ -6,7 +6,7 @@ import {
 } from "../helpers/local-account";
 import { makeWaitingRequest } from "../helpers/pending-action";
 
-test("a director picks a patrol's lead, who takes attendance and opens an emergency contact", async ({
+test("a team lead takes attendance and opens an emergency contact", async ({
   page,
   browser,
   baseURL,
@@ -47,7 +47,7 @@ test("a director picks a patrol's lead, who takes attendance and opens an emerge
     });
     await expect(teamLead).toBeEnabled();
     await expect(teamLead).toHaveAccessibleDescription(
-      "Runs the patrols they are chosen to lead.",
+      "Takes attendance, records kits, and sees emergency contacts on their patrols.",
     );
     for (const width of [1280, 320]) {
       await page.setViewportSize({ width, height: 900 });
@@ -95,10 +95,6 @@ test("a director picks a patrol's lead, who takes attendance and opens an emerge
       volunteers: [{ userId: lead.id }, { userId: member.id }],
     });
     await page.goto("/events");
-    const picker = card.getByRole("combobox", { name: "Team lead" });
-    await picker.selectOption(lead.id);
-    await expect(picker).toBeEnabled();
-    await expect(picker).toHaveValue(lead.id);
     await card.locator(".event-roster > summary").click();
     await expect(
       card.locator('.event-roster [data-volunteer-role="team-lead"]'),
