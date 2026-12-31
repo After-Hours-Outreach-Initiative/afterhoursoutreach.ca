@@ -6,13 +6,11 @@
 }
 .signup-move-calendar .signup-move-month {
   margin-top: 0;
+  margin-bottom: 0.5rem;
 }
 .signup-move-month p {
   color: #f4f4f5;
   text-align: center;
-}
-.signup-move-calendar .signup-move-help {
-  margin-block: 0.75rem;
 }
 .signup-move-calendar td button {
   display: flex;
