@@ -72,7 +72,7 @@ test("local Discord playground renders real controls and simulates without APIs"
     .selectOption("not-connected");
   await page.getByRole("checkbox", { name: "Required step" }).uncheck();
   await expect(root.locator("[data-discord-description]")).toContainText(
-    "This is optional.",
+    "get your volunteer roles and channel access",
   );
   await page
     .getByRole("combobox", { name: "Preview size" })
