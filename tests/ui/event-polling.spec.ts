@@ -220,6 +220,107 @@ test("event polling pauses after five idle minutes and checks for updates on ret
   expect(pageRefreshes).toBe(1);
 });
 
+test("an open event editor stays a modal dialog when polling reorders events", async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    !baseURL?.startsWith("http://localhost:"),
+    "Local D1 development only",
+  );
+  await page.goto("/volunteer");
+  await (
+    await openLocalAccountSwitcher(page)
+  )
+    .locator('[data-switch-user="local-fixture-user-robin"]')
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Create", exact: true }),
+  ).toBeVisible();
+  const now = Date.now();
+  const save = async (hours: number, meetingPoint: string, saved = {}) => {
+    const response = await page.request.post("/api/v1/events/action", {
+      headers: { origin: baseURL! },
+      data: {
+        action: "save",
+        ...saved,
+        event: {
+          startsAt: new Date(now + hours * 3_600_000).toISOString(),
+          meetingPoint,
+          meetingPointUrl: "",
+          spots: 4,
+          open: true,
+          hidden: false,
+        },
+      },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  };
+  const moved = `Moved patrol ${crypto.randomUUID()}`;
+  const edited = `Edited patrol ${crypto.randomUUID()}`;
+  await save(30, moved);
+  await save(31, edited);
+  await page.goto("/events");
+  const cards = page.locator("[data-event-list] > [data-live-event]");
+  const movedCard = cards.filter({ hasText: moved });
+  const editedCard = cards.filter({ hasText: edited });
+  const order = async () => {
+    const texts = await cards.allTextContents();
+    return [moved, edited].sort(
+      (a, b) =>
+        texts.findIndex((text) => text.includes(a)) -
+        texts.findIndex((text) => text.includes(b)),
+    );
+  };
+  await expect(movedCard).toHaveCount(1);
+  expect(await order()).toEqual([moved, edited]);
+  const move = async (hours: number) =>
+    save(hours, moved, {
+      id: await movedCard.getAttribute("data-live-event"),
+      version: Number(
+        await movedCard
+          .locator('[data-event-save] [name="version"]')
+          .inputValue(),
+      ),
+    });
+  await editedCard.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = editedCard.getByRole("dialog", {
+    name: "Edit event",
+    exact: true,
+  });
+  const draft = editor.getByLabel("Meeting point", { exact: true });
+  await draft.fill("Unsaved draft");
+  await move(32);
+  await expect.poll(order, { timeout: 15_000 }).toEqual([edited, moved]);
+  expect(await editor.evaluate((dialog) => dialog.matches(":modal"))).toBe(
+    true,
+  );
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue("Unsaved draft");
+
+  // Nor may an update enable Save while a cancellation is being sent.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/events/action", async (route) => {
+    await gate;
+    await route.fulfill({ status: 503, json: { message: "Try again." } });
+  });
+  await editor.getByRole("button", { name: "Cancel event" }).click();
+  await editor.getByRole("button", { name: "Confirm cancellation" }).click();
+  const saveButton = editor.getByRole("button", { name: "Save", exact: true });
+  await expect(saveButton).toBeDisabled();
+  await move(30);
+  await expect.poll(order, { timeout: 15_000 }).toEqual([moved, edited]);
+  await expect(saveButton).toBeDisabled();
+  release();
+  await expect(saveButton).toBeEnabled();
+  await editor.getByRole("button", { name: "Keep event" }).click();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+});
+
 test("other viewers see signups and cancellations through polling without losing focus or drafts", async ({
   page,
   browser,
@@ -553,8 +654,8 @@ test("events retain recurring dates, polling, actions and past events without fi
   playwright,
   baseURL,
 }) => {
-  // End times are whole minutes, so the patrol can run for up to one.
-  test.setTimeout(150_000);
+  // End times are whole minutes, so the patrol runs for 20 to 80 seconds.
+  test.setTimeout(180_000);
   test.skip(
     !baseURL?.startsWith("http://localhost:"),
     "Local D1 development only",
@@ -654,7 +755,7 @@ test("events retain recurring dates, polling, actions and past events without fi
       ),
       event: {
         startsAt: new Date(startsAt).toISOString(),
-        endTime: vancouverInput(startsAt + 60_000).slice(11),
+        endTime: vancouverInput(startsAt + 80_000).slice(11),
         meetingPoint: "Starting occurrence",
         meetingPointUrl: "",
         spots: 8,
@@ -671,7 +772,7 @@ test("events retain recurring dates, polling, actions and past events without fi
   );
   await expect(ongoing).toBeVisible({ timeout: 25_000 });
   await expect(pastOccurrence).toHaveCount(0);
-  await expect(pastOccurrence).toBeVisible({ timeout: 90_000 });
+  await expect(pastOccurrence).toBeVisible({ timeout: 110_000 });
   await expect(
     page.locator(`[data-event-list] > [data-live-event="${occurrenceId}"]`),
   ).toHaveCount(0);

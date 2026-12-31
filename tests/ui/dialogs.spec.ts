@@ -70,7 +70,8 @@ async function expectStableExit(dialog: Locator) {
     const before = layout();
     dialog.querySelector<HTMLButtonElement>(".dialog-close")!.click();
     const frames: ReturnType<typeof layout>[] = [];
-    while (getComputedStyle(dialog).display !== "none") {
+    // A live refresh can replace the closed dialog's card before its exit ends.
+    while (dialog.isConnected && getComputedStyle(dialog).display !== "none") {
       frames.push(layout());
       await new Promise(requestAnimationFrame);
     }
@@ -157,7 +158,7 @@ test("event dialogs offer only cancellation for future events and keep ended his
         .getByRole("button", { name: "Confirm cancellation", exact: true })
         .click();
       // Cancelling waits for undo; make it now.
-      await makeWaitingChangeNow(page, "Cancel event");
+      await makeWaitingChangeNow(card, "Cancel event");
       await expect(card).toHaveCount(0);
       continue;
     }
