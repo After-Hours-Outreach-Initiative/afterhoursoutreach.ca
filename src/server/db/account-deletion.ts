@@ -33,7 +33,7 @@ export async function deleteOwnAccount(
       .prepare(
         `UPDATE user SET deleted_at=?,updated_at=?,
       name='Deleted account',email=?,email_verified=0,image=NULL,
-      two_factor_enabled=0,role='volunteer'
+      two_factor_enabled=0,role='volunteer',developer_label=0,director_label=0,team_lead=0,operations=0
       WHERE id=? AND deleted_at IS NULL AND lower(email)=? AND email_verified=1
       AND EXISTS (SELECT 1 FROM session s WHERE s.user_id=user.id AND s.id=?
         AND s.expires_at>? AND s.created_at>? AND (user.two_factor_enabled=0 OR s.two_factor_verified=1))`,

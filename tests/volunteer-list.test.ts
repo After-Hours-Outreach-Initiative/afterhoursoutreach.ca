@@ -14,6 +14,16 @@ import {
   volunteerListUrl,
 } from "../src/data/volunteer-list";
 
+const defaultRoleOrder = [
+  "new",
+  "volunteer",
+  "medic",
+  "operations",
+  "team-lead",
+  "organizer",
+  "developer",
+];
+
 test("application list state preserves approval, search and sorting, dropping obsolete pagination", () => {
   const state = applicationListState(
     new URLSearchParams(
@@ -78,7 +88,7 @@ test("application list state preserves approval, search and sorting, dropping ob
   expect(
     volunteerListState(new URLSearchParams("order=medic,medic,new,volunteer"))
       .roleOrder,
-  ).toEqual(["new", "volunteer", "medic", "organizer", "developer"]);
+  ).toEqual(defaultRoleOrder);
   expect(
     volunteerListState(
       new URL(volunteerListUrl(volunteers), "https://example.org").searchParams,
@@ -187,7 +197,7 @@ test("list return destinations are restricted and untrusted filter inputs are no
     search: "x".repeat(100),
     approval: [],
     roles: [],
-    roleOrder: ["new", "volunteer", "medic", "organizer", "developer"],
+    roleOrder: defaultRoleOrder,
     statusOrder: ["awaiting", "in-progress", "rejected", "approved"],
     sort: "role",
     direction: "asc",
@@ -305,6 +315,8 @@ test("the Medic filter and its count include every Medic badge, whatever their o
     medic: 4,
     organizer: 2,
     developer: 1,
+    "team-lead": 0,
+    operations: 0,
   });
   expect(ids("role=organizer")).toEqual(["organizer", "organizer-medic"]);
   // Someone who matches two chosen roles is listed once.

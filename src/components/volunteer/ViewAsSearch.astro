@@ -2,6 +2,7 @@
 import SearchClearButton from "./SearchClearButton.astro";
 import SearchIcon from "@/components/icons/SearchIcon.astro";
 import RosterPerson from "./RosterPerson.astro";
+import RoleBadges from "./RoleBadges.astro";
 import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
 import type { AttendeeCategory } from "@/data/event-roster";
 
@@ -12,6 +13,9 @@ interface Props {
     searchName: string;
     category: AttendeeCategory;
     medicMark: boolean;
+    role: "volunteer" | "organizer";
+    teamLead: boolean;
+    operations: boolean;
   }[];
 }
 const { people } = Astro.props;
@@ -63,7 +67,9 @@ const searchId = `view-as-search-${crypto.randomUUID()}`;
             name={person.name}
             category={person.category}
             medicMark={person.medicMark}
+            teamLead={person.teamLead}
           >
+            <RoleBadges {person} />
             {(person.category === "medic" || person.medicMark) && (
               <VolunteerRoleBadge role="medic" />
             )}

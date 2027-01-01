@@ -31,6 +31,11 @@ import {
 } from "../src/server/db/events";
 import {} from "../src/server/db/policy";
 import {
+  listLeadRosters,
+  markAttendance,
+  viewEmergencyContact,
+} from "../src/server/db/patrol-leads";
+import {
   loadApplicationDraft,
   saveApplicationDraft,
   discardApplicationDraft,
@@ -55,6 +60,8 @@ import {
 } from "../src/data/application-draft";
 import { RequestError } from "../src/server/http";
 import {
+  setRole,
+  setRoles,
   listVolunteers,
   listApplications,
   countReadyApplications,
@@ -270,6 +277,246 @@ async function manualRosterActor(
   ]);
   return actor;
 }
+
+const noRoles = {
+  director: false,
+  developer: false,
+  teamLead: false,
+  operations: false,
+};
+
+test("directors set several roles at once; stale pages, volunteers and unapproved accounts are refused", async () => {
+  const director = await manualRosterActor("manual-organizer", "organizer");
+  const person = await manualRosterActor("person", "volunteer");
+  const stored = () =>
+    env.DB.prepare(
+      "SELECT role, developer_label AS developer, director_label AS director, team_lead AS lead, operations FROM user WHERE id='person'",
+    ).first();
+  const both = { ...noRoles, director: true, developer: true };
+
+  await assert.rejects(
+    setRoles(env.DB, person, "person", both),
+    statusError(403),
+  );
+  await setRoles(env.DB, director, "person", both, true, noRoles);
+  assert.deepEqual(await stored(), {
+    role: "organizer",
+    developer: 1,
+    director: 1,
+    lead: 0,
+    operations: 0,
+  });
+  // Another director's page still shows no roles.
+  await assert.rejects(
+    setRoles(
+      env.DB,
+      director,
+      "person",
+      { ...noRoles, operations: true },
+      false,
+      noRoles,
+    ),
+    statusError(409),
+  );
+  // Saving the same roles again records nothing.
+  await setRoles(env.DB, director, "person", both, true, both);
+  await setRoles(env.DB, director, "person", {
+    ...noRoles,
+    developer: true,
+    teamLead: true,
+  });
+  // A page from before the release sends one role and keeps the rest.
+  await setRole(env.DB, director, "person", "volunteer");
+  assert.deepEqual(await stored(), {
+    role: "volunteer",
+    developer: 0,
+    director: 0,
+    lead: 1,
+    operations: 0,
+  });
+  assert.deepEqual(
+    (
+      await env.DB.prepare(
+        "SELECT changed_fields AS fields FROM audit_log WHERE subject_id='person' AND action='role_changed' ORDER BY rowid",
+      ).all<{ fields: string }>()
+    ).results.map(({ fields }) => JSON.parse(fields)),
+    [["director", "developer"], ["director", "teamLead"], ["developer"]],
+  );
+  assert.deepEqual(
+    (
+      await env.DB.prepare(
+        "SELECT subject FROM event_notification WHERE user_id='person'",
+      ).all()
+    ).results,
+    [{ subject: "You're now a director and a developer" }],
+  );
+
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET registration_approved=0, patrol_approved=0 WHERE user_id='person'",
+  ).run();
+  for (const key of ["director", "operations"] as const)
+    await assert.rejects(
+      setRoles(env.DB, director, "person", {
+        ...noRoles,
+        teamLead: true,
+        [key]: true,
+      }),
+      statusError(409),
+    );
+});
+
+test("team leads take attendance, record kits and see emergency contacts only on patrols they are registered for", async () => {
+  const hour = 3_600_000;
+  const director = await manualRosterActor("manual-organizer", "organizer");
+  const lead = await manualRosterActor("lead", "volunteer");
+  const otherLead = await manualRosterActor("other-lead", "volunteer");
+  const member = await manualRosterActor("member", "volunteer");
+  const signup = (event: string, user: string) =>
+    env.DB.prepare(
+      "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES (?,?,?,0,0)",
+    ).bind(`${event}-${user}`, event, user);
+  await env.DB.batch([
+    ...["led", "other"].map((id) =>
+      env.DB.prepare(
+        `INSERT INTO event (id,type,starts_at,meeting_point,spots,min_medic_spots,min_new_volunteer_spots,open,created_by,created_at,updated_at)
+        VALUES (?,'patrol',?,'Point',6,0,0,1,?,0,0)`,
+      ).bind(id, Date.now() + 48 * hour, director.id),
+    ),
+    signup("led", "lead"),
+    signup("led", "member"),
+    signup("other", "other-lead"),
+    signup("other", "member"),
+    env.DB.prepare(
+      "INSERT INTO signup (id,event_id,manual_name,added_by,created_at,updated_at) VALUES ('led-guest','led','Guest Person',?,1,1)",
+    ).bind(director.id),
+  ]);
+  const moveTo = (startsAt: number) =>
+    env.DB.prepare("UPDATE event SET starts_at=?").bind(startsAt).run();
+  const kits = (kitsStart: number | null) => ({ kitsStart, kitsLeft: null });
+  const event = async (actor: Actor, id = "led") =>
+    (await listEvents(env.DB, actor)).find((row) => row.id === id)!;
+  const allowed = async () => {
+    assert.match(
+      (await viewEmergencyContact(env.DB, lead, "led-member")).name,
+      /Contact/,
+    );
+    await markAttendance(env.DB, lead, "led-member", true);
+  };
+  const refused = async (actor: Actor, id = "led-member") => {
+    await assert.rejects(
+      viewEmergencyContact(env.DB, actor, id),
+      statusError(403),
+    );
+    await assert.rejects(
+      markAttendance(env.DB, actor, id, true),
+      statusError(403),
+    );
+  };
+
+  // Being registered is not enough without the role.
+  await moveTo(Date.now() + 2 * hour);
+  await refused(lead);
+  await moveTo(Date.now() + 48 * hour);
+  for (const id of ["lead", "other-lead"])
+    await setRoles(env.DB, director, id, { ...noRoles, teamLead: true });
+  assert.deepEqual(
+    (await listPublicRosters(env.DB, member, ["led"])).people.map(
+      ({ teamLead }) => teamLead,
+    ),
+    [1, 0, 0],
+  );
+
+  // Two days early, the lead has nothing extra yet.
+  await refused(lead);
+  assert.deepEqual(
+    await listLeadRosters(env.DB, lead, [await event(lead)]),
+    [],
+  );
+
+  await moveTo(Date.now() + 2 * hour);
+  await allowed();
+  await recordKits(env.DB, lead, "led", kits(12), kits(null));
+  const led = await event(lead);
+  assert.deepEqual([led.leading, led.kitsStart], [1, 12]);
+  assert.equal((await event(member)).kitsStart, null);
+  const roster = await listLeadRosters(env.DB, lead, [led]);
+  assert.deepEqual(
+    roster.map(({ id, hasAccount, attended }) => [id, hasAccount, attended]),
+    [
+      ["led-lead", 1, null],
+      ["led-member", 1, 1],
+      ["led-guest", 0, null],
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(roster), /userId|555|Friend/);
+  // Name-only attendees have no contact on file, but can be marked.
+  await assert.rejects(
+    viewEmergencyContact(env.DB, lead, "led-guest"),
+    statusError(404),
+  );
+  await markAttendance(env.DB, lead, "led-guest", false);
+
+  // Nobody else, and not the other patrol.
+  for (const actor of [otherLead, member]) {
+    await refused(actor);
+    await assert.rejects(
+      recordKits(env.DB, actor, "led", kits(1), kits(12)),
+      statusError(403),
+    );
+    assert.deepEqual(
+      await listLeadRosters(env.DB, actor, [{ ...led, leading: 1 }]),
+      [],
+    );
+  }
+  await refused(lead, "other-member");
+  await assert.rejects(
+    recordKits(env.DB, lead, "other", kits(1), kits(null)),
+    statusError(403),
+  );
+  // Leading a patrol opens no director tools.
+  await assert.rejects(listRosters(env.DB, lead, ["led"]), statusError(403));
+  await assert.rejects(
+    viewVolunteerProfile(env.DB, lead, "member"),
+    statusError(403),
+  );
+
+  // Each view is logged, without the contact's details; refusals are not.
+  const views = await env.DB.prepare(
+    "SELECT * FROM audit_log WHERE action='emergency_contact_viewed'",
+  ).all<Record<string, unknown>>();
+  assert.deepEqual(
+    views.results.map((row) => [row.actor_id, row.subject_id]),
+    [["lead", "member"]],
+  );
+  assert.doesNotMatch(JSON.stringify(views.results), /555|Friend/);
+
+  // Access ends with the role, the registration, or the day after.
+  const role = (value: number) =>
+    env.DB.prepare("UPDATE user SET team_lead=? WHERE id='lead'")
+      .bind(value)
+      .run();
+  await role(0);
+  await refused(lead);
+  await role(1);
+  await env.DB.prepare(
+    "UPDATE signup SET status='cancelled' WHERE id='led-lead'",
+  ).run();
+  await refused(lead);
+  await env.DB.prepare(
+    "UPDATE signup SET status='confirmed' WHERE id='led-lead'",
+  ).run();
+  await allowed();
+  await moveTo(Date.now() - 48 * hour);
+  await refused(lead);
+  // Directors can still correct attendance.
+  await markAttendance(env.DB, director, "led-member", null);
+  assert.equal(
+    (await listRosters(env.DB, director, ["led"])).find(
+      ({ id }) => id === "led-member",
+    )!.attended,
+    null,
+  );
+});
 
 test("organizer audit history combines all sources, paginates tied timestamps, and respects access", async () => {
   const organizer = await manualRosterActor("manual-organizer", "organizer");
@@ -530,11 +777,12 @@ test("organizers add, move and remove name-only attendees with shared rosters, l
   ]);
   assert.deepEqual(
     publicRoster.people,
-    roster.map(({ eventId, name, category, medicMark }) => ({
+    roster.map(({ eventId, name, category, medicMark, teamLead }) => ({
       eventId,
       name,
       category,
       medicMark,
+      teamLead,
     })),
   );
   assert.doesNotMatch(
@@ -1195,10 +1443,13 @@ test("organizer staged additions search eligible accounts and commit mixed lists
   assert.deepEqual(Object.keys(candidates[0]).sort(), [
     "category",
     "developerLabel",
+    "directorLabel",
     "id",
     "medicMark",
     "name",
+    "operations",
     "role",
+    "teamLead",
   ]);
   assert.deepEqual(
     (
@@ -1635,7 +1886,8 @@ test("concurrent D1 registrations preserve both reservations; cancellations and 
     roster.people.every(
       (row) =>
         row.name === "Ally P." &&
-        Object.keys(row).sort().join() === "category,eventId,medicMark,name",
+        Object.keys(row).sort().join() ===
+          "category,eventId,medicMark,name,teamLead",
     ),
   );
   assert.doesNotMatch(
@@ -1822,11 +2074,12 @@ test("public and organizer rosters share earliest-registration-first order with 
   );
   assert.deepEqual(
     publicRoster.people,
-    organizerRoster.map(({ eventId, name, category, medicMark }) => ({
+    organizerRoster.map(({ eventId, name, category, medicMark, teamLead }) => ({
       eventId,
       name,
       category,
       medicMark,
+      teamLead,
     })),
   );
   // Rejoining creates a fresh registration, placing the volunteer at the end.
@@ -2633,7 +2886,7 @@ test("review queue loads every submitted entry and counts search matches indepen
       false,
       false,
       "Your volunteer account is inactive",
-      /Contact an organizer at info@afterhoursoutreach\.ca to restore access/,
+      /Contact a director at info@afterhoursoutreach\.ca to restore access/,
     ],
     [
       true,
@@ -2721,7 +2974,7 @@ test("review queue loads every submitted entry and counts search matches indepen
     revokedEmail?.subject,
     "Your volunteer application approval was revoked",
   );
-  assert.match(revokedEmail!.body, /awaiting organizer approval again/);
+  assert.match(revokedEmail!.body, /awaiting director approval again/);
   assert.match(revokedEmail!.body, /Reason: Approved by mistake\./);
   assert.match(revokedEmail!.body, /Any upcoming registrations were cancelled/);
   assert.doesNotMatch(
@@ -3488,7 +3741,7 @@ test("removing someone from their first patrol makes them new again until anothe
   });
 });
 
-test("an organizer can mark an existing volunteer as OG, and undo it only until their first patrol ends", async () => {
+test("a director can mark an existing volunteer as OG, and undo it only until their first patrol ends", async () => {
   const { organizer, volunteer, day, book, status, categories, count } =
     await newVolunteerFixture();
   const firstEnd = await book("first", Date.now() + day);
@@ -5053,8 +5306,8 @@ test("kit counts take the start and what is left, protect corrections and stay w
   const seen = (await listEvents(env.DB, volunteer, undefined, "past")).find(
     (row) => row.id === id,
   )!;
-  assert.equal(seen.kitsStart, undefined);
-  assert.equal(seen.kitsLeft, undefined);
+  assert.equal(seen.kitsStart, null);
+  assert.equal(seen.kitsLeft, null);
 
   // A count put on the wrong patrol can be taken off again.
   await recordKits(env.DB, actor, id, none, counts(22, 14));

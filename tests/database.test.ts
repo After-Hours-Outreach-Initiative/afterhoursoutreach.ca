@@ -528,7 +528,7 @@ test("new and patrol-approved volunteers can both sign up for any patrol", () =>
   signUp("approved", "reserving", "bob");
 });
 
-test("only an organizer, or a volunteer's own first patrol, can end their new status", () => {
+test("only a director, or a volunteer's own first patrol, can end their new status", () => {
   assert.throws(
     () =>
       db.exec(
@@ -639,7 +639,7 @@ test("capacity can shrink below existing signups, which stay and keep it full", 
   assert.throws(() => manualSignup("third", "reserving"), /event_full/);
 });
 
-test("only an organizer's own addition can go over an event's places", () => {
+test("only a director's own addition can go over an event's places", () => {
   db.exec(
     "UPDATE event SET min_medic_spots = 0, min_new_volunteer_spots = 0, spots = 1 WHERE id = 'reserving'",
   );

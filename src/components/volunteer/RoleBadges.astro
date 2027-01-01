@@ -1,0 +1,11 @@
+---
+import { roleBadges, type StoredRoles } from "@/data/account-roles";
+import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
+interface Props {
+  person: StoredRoles;
+}
+---
+
+{roleBadges(Astro.props.person).map((role) => (
+  <VolunteerRoleBadge role={role} />
+))}

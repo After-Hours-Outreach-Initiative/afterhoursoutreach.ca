@@ -158,9 +158,9 @@ export function signupBlockReason(
   if (!volunteer.applicationSubmitted)
     return "Complete your volunteer application before registering for events.";
   if (!volunteer.active)
-    return `Your volunteer account is inactive. Contact an organizer at ${contactEmail} to restore access.`;
+    return `Your volunteer account is inactive. Contact a director at ${contactEmail} to restore access.`;
   if (!volunteer.applicationApproved && volunteer.role !== "organizer")
-    return "Your application is awaiting organizer approval.";
+    return "Your application is awaiting director approval.";
   return eventSignupBlockReason(volunteer, event, confirmed, now);
 }
 

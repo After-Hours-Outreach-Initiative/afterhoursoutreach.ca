@@ -7,6 +7,7 @@ interface Props {
   category?: ComponentProps<typeof AttendeeAvatar>["category"];
   badges?: ComponentProps<typeof VolunteerRoleBadge>["role"][];
   medicMark?: boolean;
+  teamLead?: boolean;
   applicant?: boolean;
 }
 
@@ -14,6 +15,7 @@ const {
   category = "outreach-volunteer",
   badges = [],
   medicMark = false,
+  teamLead = false,
   applicant = false,
 } = Astro.props;
 ---
@@ -22,6 +24,7 @@ const {
   <AttendeeAvatar
     category={category}
     medicMark={medicMark}
+    teamLead={teamLead}
     applicant={applicant}
     decorative
   />

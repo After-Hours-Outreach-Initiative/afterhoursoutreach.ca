@@ -14,12 +14,19 @@ import {
   patrolSeriesStoppedEmail,
   registrationAddedEmail,
   registrationChangedEmail,
-  roleChangedEmail,
+  rolesChangedEmail,
   signInEmailContent,
   volunteerAccessEmail,
   type EmailContent,
   type EmailEvent,
 } from "../../../src/data/email-templates";
+
+const noRoles = {
+  director: false,
+  developer: false,
+  teamLead: false,
+  operations: false,
+};
 
 export interface EmailExample extends EmailContent {
   name: string;
@@ -163,7 +170,7 @@ export const emailPreviews: EmailPreview[] = [
     group: "Applications and access",
     trigger: "A volunteer submits their application for the first time.",
     delivery:
-      "A separate message goes to each configured reviewer. Uses the preferred name, falling back to the full name. Review requires organizer authorization. Production only; simulated locally and suppressed in branch previews.",
+      "A separate message goes to each configured reviewer. Uses the preferred name, falling back to the full name. Review requires director authorization. Production only; simulated locally and suppressed in branch previews.",
     source: source.submission,
     examples: ["Sam", "Sample Middle Volunteer"].map((applicant, index) =>
       example(
@@ -181,9 +188,9 @@ export const emailPreviews: EmailPreview[] = [
     id: "application-approved",
     name: "Application approved",
     group: "Applications and access",
-    trigger: "An organizer approves a previously unapproved application.",
+    trigger: "A director approves a previously unapproved application.",
     delivery:
-      "Always sent when an organizer confirms the decision on the application review page.",
+      "Always sent when a director confirms the decision on the application review page.",
     source: source.volunteers,
     examples: [
       {
@@ -215,7 +222,7 @@ export const emailPreviews: EmailPreview[] = [
     id: "application-approved-notice",
     name: "Application approved notice",
     group: "Applications and access",
-    trigger: "An organizer approves a previously unapproved application.",
+    trigger: "A director approves a previously unapproved application.",
     delivery:
       "Sent to the organization inbox with every approval, whether or not the volunteer is emailed. Not sent from branch previews.",
     source: source.volunteers,
@@ -239,8 +246,8 @@ export const emailPreviews: EmailPreview[] = [
     id: "application-rejected",
     name: "Application not approved",
     group: "Applications and access",
-    trigger: "An organizer rejects an application that is ready for review.",
-    delivery: "Always sent with the organizer's reason.",
+    trigger: "A director rejects an application that is ready for review.",
+    delivery: "Always sent with the director's reason.",
     source: source.volunteers,
     examples: [
       notification(
@@ -255,9 +262,9 @@ export const emailPreviews: EmailPreview[] = [
     id: "application-revoked",
     name: "Application approval revoked",
     group: "Applications and access",
-    trigger: "An organizer revokes application approval.",
+    trigger: "A director revokes application approval.",
     delivery:
-      "Always sent when an organizer confirms the decision on the application review page.",
+      "Always sent when a director confirms the decision on the application review page.",
     source: source.volunteers,
     examples: [true, false].map((active) =>
       notification(
@@ -276,7 +283,7 @@ export const emailPreviews: EmailPreview[] = [
     name: "Volunteer access changed",
     group: "Applications and access",
     trigger:
-      "An organizer deactivates or reactivates a volunteer without changing application approval.",
+      "A director deactivates or reactivates a volunteer without changing application approval.",
     delivery: optionalDelivery,
     source: source.volunteers,
     examples: [
@@ -309,12 +316,23 @@ export const emailPreviews: EmailPreview[] = [
     id: "account-role",
     name: "Account role changed",
     group: "Applications and access",
-    trigger: "An organizer promotes or demotes an account.",
+    trigger: "A director promotes or demotes an account.",
     delivery: `${optionalDelivery} The role change also revokes existing sessions.`,
     source: source.volunteers,
-    examples: (["organizer", "volunteer"] as const).map((role) =>
-      notification(`Role changed to ${role}`, roleChangedEmail(role)),
-    ),
+    examples: [
+      notification(
+        "Made a director",
+        rolesChangedEmail(noRoles, { ...noRoles, director: true }),
+      ),
+      notification(
+        "Made a team lead",
+        rolesChangedEmail(noRoles, { ...noRoles, teamLead: true }),
+      ),
+      notification(
+        "Back to volunteer",
+        rolesChangedEmail({ ...noRoles, director: true }, noRoles),
+      ),
+    ],
   },
   {
     id: "access-registration-cancelled",
@@ -333,7 +351,7 @@ export const emailPreviews: EmailPreview[] = [
     name: "Event changed",
     group: "Events and patrols",
     trigger:
-      "An organizer edits an upcoming event that has confirmed registrations.",
+      "A director edits an upcoming event that has confirmed registrations.",
     delivery: optionalDelivery,
     source: source.events,
     examples: events.map(({ name, event }) =>
@@ -345,7 +363,7 @@ export const emailPreviews: EmailPreview[] = [
     name: "Event cancelled",
     group: "Events and patrols",
     trigger:
-      "An organizer cancels an upcoming event and its confirmed registrations.",
+      "A director cancels an upcoming event and its confirmed registrations.",
     delivery: optionalDelivery,
     source: source.events,
     examples: events.flatMap(({ name, event }) =>
@@ -362,7 +380,7 @@ export const emailPreviews: EmailPreview[] = [
     name: "Registration added",
     group: "Events and patrols",
     trigger:
-      "An organizer adds a volunteer with an account to an upcoming event and leaves the email option checked.",
+      "A director adds a volunteer with an account to an upcoming event and leaves the email option checked.",
     delivery: optionalDelivery,
     source: source.events,
     examples: events.map(({ name, event }) =>
@@ -373,7 +391,7 @@ export const emailPreviews: EmailPreview[] = [
     id: "registration-moved",
     name: "Registration moved",
     group: "Events and patrols",
-    trigger: "An organizer moves a confirmed registration to another event.",
+    trigger: "A director moves a confirmed registration to another event.",
     delivery: optionalDelivery,
     source: source.events,
     examples: events.flatMap((previous) =>
@@ -399,7 +417,7 @@ export const emailPreviews: EmailPreview[] = [
     id: "registration-removed",
     name: "Registration removed",
     group: "Events and patrols",
-    trigger: "An organizer removes a volunteer's upcoming registration.",
+    trigger: "A director removes a volunteer's upcoming registration.",
     delivery: optionalDelivery,
     source: source.events,
     examples: events.flatMap(({ name, event }) =>
@@ -416,7 +434,7 @@ export const emailPreviews: EmailPreview[] = [
     name: "Patrol series ends earlier",
     group: "Events and patrols",
     trigger:
-      "An organizer changes a patrol series end date, cancelling booked occurrences beyond that date.",
+      "A director changes a patrol series end date, cancelling booked occurrences beyond that date.",
     delivery: optionalDelivery,
     source: source.patrols,
     examples: [
@@ -431,7 +449,7 @@ export const emailPreviews: EmailPreview[] = [
     name: "This and future patrols changed",
     group: "Events and patrols",
     trigger:
-      "An organizer updates this and future occurrences of a patrol series.",
+      "A director updates this and future occurrences of a patrol series.",
     delivery: optionalDelivery,
     source: source.patrols,
     examples: [
@@ -449,7 +467,7 @@ export const emailPreviews: EmailPreview[] = [
     name: "Patrol series stopped",
     group: "Events and patrols",
     trigger:
-      "An organizer permanently stops a patrol series from a chosen occurrence onward.",
+      "A director permanently stops a patrol series from a chosen occurrence onward.",
     delivery: optionalDelivery,
     source: source.patrols,
     examples: reasons.map((reason) =>

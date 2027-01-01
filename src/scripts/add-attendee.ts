@@ -1,3 +1,4 @@
+import { roleBadges } from "../data/account-roles";
 import type { SignupCandidate } from "../server/db/events";
 import { InlineMorph } from "./inline-morph";
 import { syncUnsavedChanges, trackUnsavedChanges } from "./unsaved-changes";
@@ -294,6 +295,9 @@ class AddAttendee extends HTMLElement {
     person: Pick<SignupCandidate, "name" | "category" | "medicMark"> & {
       role?: SignupCandidate["role"];
       developerLabel?: number;
+      directorLabel?: number;
+      operations?: number;
+      teamLead?: number;
     },
   ) {
     const medic = person.category === "medic" || Boolean(person.medicMark);
@@ -322,10 +326,17 @@ class AddAttendee extends HTMLElement {
     const badges = this.querySelector<HTMLTemplateElement>(
       "[data-attendee-badges]",
     )!;
+    if (person.teamLead) {
+      avatar
+        .querySelector("svg")!
+        .appendChild(
+          badges.content.querySelector(".team-lead-hat")!.cloneNode(true),
+        );
+      avatar.title = `Team lead, ${label}`;
+      avatar.setAttribute("aria-label", avatar.title);
+    }
     for (const role of [
-      ...(person.role === "organizer"
-        ? [person.developerLabel ? "developer" : "organizer"]
-        : []),
+      ...roleBadges({ ...person, role: person.role ?? "volunteer" }),
       ...(medic ? ["medic"] : []),
     ])
       fragment

@@ -63,6 +63,7 @@ test("Discord migration preserves existing volunteers and drafts without inventi
                 added_by: null,
                 patrol_approved_by: null,
                 patrol_approved_at: null,
+                attended: null,
               }
             : {}),
         })),

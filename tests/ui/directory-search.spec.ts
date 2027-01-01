@@ -154,6 +154,7 @@ test("the browser search index contains directory fields only, not review reason
     "role",
     "searchName",
     "status",
+    "teamLead",
   ]);
   expect(await page.content()).not.toContain(
     "Fictional application review decision.",

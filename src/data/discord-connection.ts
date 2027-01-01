@@ -55,7 +55,7 @@ export function presentDiscordConnection({
             !["membership_missing", "membership_screening"].includes(
               link.lastError,
             )
-          ? "Discord sync is delayed. We will retry automatically; contact an organizer if it persists."
+          ? "Discord sync is delayed. We will retry automatically; contact a director if it persists."
           : link.version !== link.syncedVersion
             ? "Role sync pending"
             : "Roles synchronized with your current website eligibility";

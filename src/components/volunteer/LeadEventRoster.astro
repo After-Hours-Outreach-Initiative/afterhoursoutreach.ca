@@ -1,0 +1,129 @@
+---
+import DialogHeader from "@/components/DialogHeader.astro";
+import type { EventRow } from "@/server/db/events";
+import type { LeadRosterRow } from "@/server/db/patrol-leads";
+import AttendanceSelect from "./AttendanceSelect.astro";
+import EventRosterSummary from "./EventRosterSummary.astro";
+import RosterPerson from "./RosterPerson.astro";
+import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
+interface Props {
+  event: EventRow;
+  roster: LeadRosterRow[];
+}
+const { event, roster } = Astro.props;
+const dialogId = `emergency-contact-${event.id}`;
+---
+
+<details class="volunteer-roster event-roster" data-lead-roster>
+  <EventRosterSummary roster={roster} event={event} />
+  <ul class="event-roster-list" role="list" aria-label="Registered volunteers">
+    {roster.map((person) => (
+      <li class="event-roster-row lead-roster-row">
+        <div class="event-roster-details">
+          <RosterPerson
+            name={person.name}
+            category={person.category}
+            medicMark={Boolean(person.medicMark)}
+            teamLead={Boolean(person.teamLead)}
+          >
+            {Boolean(person.teamLead) && (
+              <VolunteerRoleBadge role="team-lead" />
+            )}
+          </RosterPerson>
+        </div>
+        <div class="lead-roster-actions">
+          <AttendanceSelect signup={person} />
+          {Boolean(person.hasAccount) && (
+            <button
+              class="btn btn-quiet"
+              type="button"
+              data-emergency-contact={person.id}
+              data-emergency-dialog={dialogId}
+              aria-haspopup="dialog"
+              aria-label={`Emergency contact for ${person.name}`}
+            >
+              Emergency contact
+            </button>
+          )}
+        </div>
+      </li>
+    ))}
+  </ul>
+</details>
+<dialog
+  class="dialog-pop dialog-frame volunteer-dialog"
+  id={dialogId}
+  aria-labelledby={`${dialogId}-heading`}
+>
+  <DialogHeader id={`${dialogId}-heading`} title="Emergency contact" />
+  <div class="dialog-body">
+    <p data-contact-message role="status">
+      Loading…
+    </p>
+    <dl class="emergency-contact" data-contact-details hidden>
+      <div>
+        <dt>Volunteer</dt>
+        <dd data-contact-field="volunteer"></dd>
+      </div>
+      <div>
+        <dt>Contact</dt>
+        <dd data-contact-field="name"></dd>
+      </div>
+      <div>
+        <dt>Relationship</dt>
+        <dd data-contact-field="relationship"></dd>
+      </div>
+      <div>
+        <dt>Phone</dt>
+        <dd>
+          <a data-contact-phone></a>
+        </dd>
+      </div>
+    </dl>
+  </div>
+  <div class="dialog-footer">
+    <button type="button" class="btn btn-quiet" data-dismiss-dialog>
+      Close
+    </button>
+  </div>
+</dialog>
+
+<style>
+  .lead-roster-row {
+    flex-wrap: wrap;
+  }
+  .lead-roster-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    flex-basis: 100%;
+    padding: 0 1rem 0.75rem;
+  }
+  @container event-card (min-width: 40rem) {
+    .lead-roster-actions {
+      flex-basis: auto;
+      padding: 0.5rem 1rem 0.5rem 0;
+    }
+  }
+  .emergency-contact {
+    display: grid;
+    gap: 1rem;
+  }
+  .emergency-contact[hidden] {
+    display: none;
+  }
+  .emergency-contact dt {
+    color: #a1a1aa;
+  }
+  .emergency-contact dd {
+    margin: 0;
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+  }
+  .emergency-contact a {
+    color: #93c5fd;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+</style>

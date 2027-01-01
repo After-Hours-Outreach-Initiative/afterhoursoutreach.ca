@@ -4,16 +4,16 @@ import type { EventRow, PublicRosterRow } from "@/server/db/events";
 import EventAttendance from "./EventAttendance.astro";
 
 interface Props {
-  roster: Pick<PublicRosterRow, "category" | "medicMark">[];
+  roster: Pick<PublicRosterRow, "category" | "medicMark" | "teamLead">[];
   event: EventRow;
 }
 const { roster, event } = Astro.props;
 ---
 
 <summary class="event-roster-toggle">
-  <span class="text-sm @[32rem]/event-card:text-base"
-    >Volunteers ({roster.length})</span
-  >
+  <span class="text-sm @[32rem]/event-card:text-base">
+    Volunteers ({roster.length})
+  </span>
   <ChevronDownIcon class="event-roster-chevron size-5 shrink-0" />
   <EventAttendance event={event} roster={roster} />
 </summary>

@@ -28,6 +28,13 @@ export const user = sqliteTable(
       .default("volunteer"),
     // Presentation only. Authorization always uses role.
     developer_label: integer({ mode: "boolean" }).notNull().default(false),
+    // A developer who is also a director. Without developer_label, every
+    // organizer is a director, so this is only read beside it.
+    director_label: integer({ mode: "boolean" }).notNull().default(false),
+    // Grants access only on patrols they are registered for; see patrol-leads.ts.
+    team_lead: integer({ mode: "boolean" }).notNull().default(false),
+    // Presentation only.
+    operations: integer({ mode: "boolean" }).notNull().default(false),
     application_review_emails: integer({ mode: "boolean" })
       .notNull()
       .default(false),
@@ -481,6 +488,8 @@ export const signup = sqliteTable(
     manual_new: integer({ mode: "boolean" }).notNull().default(false),
     // An organizer confirmed adding this person past the event's places.
     over_limits: integer({ mode: "boolean" }).notNull().default(false),
+    // Whether they came. Null until recorded; never changes eligibility.
+    attended: integer({ mode: "boolean" }),
     status: text({ enum: ["confirmed", "cancelled"] })
       .notNull()
       .default("confirmed"),
@@ -523,6 +532,7 @@ export const auditLog = sqliteTable(
         "application_rejected",
         "role_changed",
         "active_changed",
+        "emergency_contact_viewed",
       ],
     }).notNull(),
     // Log field names, not copies of sensitive profile answers.

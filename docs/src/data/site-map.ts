@@ -30,7 +30,7 @@ export const siteMap: SiteMapNode[] = [
     ],
   },
   {
-    label: "Organizer area",
+    label: "Director area",
     children: [
       {
         path: "/applications",

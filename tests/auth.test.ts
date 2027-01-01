@@ -2001,7 +2001,7 @@ test("a confirmed email change tells the old address once, without naming the ne
   assert.equal(messages[0].subject, "Your account email was changed");
   assert.match(
     String(messages[0].text),
-    /If you didn't change it, contact an organizer/,
+    /If you didn't change it, contact a director/,
   );
   for (const content of [messages[0].text, messages[0].html])
     assert.doesNotMatch(String(content), /new@example\.org|href=/);

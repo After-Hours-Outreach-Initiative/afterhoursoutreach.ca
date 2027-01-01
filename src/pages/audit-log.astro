@@ -52,7 +52,7 @@ try {
       `/volunteer/sign-in?returnTo=${encodeURIComponent(pageUrl)}`,
     );
   if (actor.role !== "organizer")
-    return new Response("Organizer access is required.", { status: 403 });
+    return new Response("Director access is required.", { status: 403 });
   const viewRedirect = await organizerPageRedirect(env.DB, Astro.request, {
     actor,
   });
@@ -111,6 +111,7 @@ const filterMenus = [
             person: {
               category: user.category,
               medicMark: user.medicMark,
+              teamLead: user.teamLead,
               applicant: !user.approved,
               organizer: user.role === "organizer",
             },
@@ -143,7 +144,7 @@ const filterMenus = [
 <AccountLayout
   {context}
   title="Audit Log"
-  description="Organizer history of volunteer, event, and recurring event changes."
+  description="Director history of volunteer, event, and recurring event changes."
   signedIn
   organizer
   name={accountName}

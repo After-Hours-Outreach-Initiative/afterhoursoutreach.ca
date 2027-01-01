@@ -18,9 +18,9 @@ test("local sample volunteers display all their role badges", async ({
     await page.setViewportSize({ width, height: 812 });
     for (const [key, roles] of [
       ["medic-new-volunteer", ["New", "Medic"]],
-      ["organizer-medic", ["Organizer", "Medic"]],
-      ["organizer-new-medic", ["Organizer", "New", "Medic"]],
-      ["organizer", ["Organizer"]],
+      ["organizer-medic", ["Director", "Medic"]],
+      ["organizer-new-medic", ["Director", "New", "Medic"]],
+      ["organizer", ["Director"]],
       ["medic", ["Medic"]],
       ["accepted", ["New"]],
     ] as const) {

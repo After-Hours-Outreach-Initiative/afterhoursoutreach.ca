@@ -6,6 +6,7 @@ import PlusIcon from "@/components/icons/PlusIcon.astro";
 import SearchIcon from "@/components/icons/SearchIcon.astro";
 import TrashIcon from "@/components/icons/TrashIcon.astro";
 import WarningIcon from "@/components/icons/WarningIcon.astro";
+import AttendeeAvatar from "./AttendeeAvatar.astro";
 import RosterPerson from "./RosterPerson.astro";
 import VolunteerRoleBadge from "./VolunteerRoleBadge.astro";
 
@@ -118,7 +119,10 @@ const roles = [
       <template data-attendee-badges>
         <VolunteerRoleBadge role="organizer" />
         <VolunteerRoleBadge role="developer" />
+        <VolunteerRoleBadge role="team-lead" />
+        <VolunteerRoleBadge role="operations" />
         <VolunteerRoleBadge role="medic" />
+        <AttendeeAvatar category="outreach-volunteer" teamLead decorative />
       </template>
       <template data-attendee-row-template>
         <li class="event-roster-row" data-staged-row>

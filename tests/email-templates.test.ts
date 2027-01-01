@@ -17,7 +17,7 @@ import {
   patrolSeriesStoppedEmail,
   registrationChangedEmail,
   renderEmailText,
-  roleChangedEmail,
+  rolesChangedEmail,
   signInEmailContent,
   volunteerAccessEmail,
   type EmailEvent,
@@ -32,6 +32,12 @@ const event: EmailEvent = {
   meetingPoint: "Sample volunteer's meeting point",
 };
 
+const noRoles = {
+  director: false,
+  developer: false,
+  teamLead: false,
+  operations: false,
+};
 const seriesEvent = { startsAt: event.startsAt };
 
 test("subjects omit the organization name already shown by the sender", () => {
@@ -42,7 +48,7 @@ test("subjects omit the organization name already shown by the sender", () => {
       { active: true, applicationApproved: true, patrolApproved: true },
       ["active"],
     ),
-    roleChangedEmail("organizer"),
+    rolesChangedEmail(noRoles, { ...noRoles, director: true }),
     eventChangedEmail(event),
     eventCancelledEmail(event, ""),
     registrationChangedEmail(event, event, ""),
@@ -57,7 +63,7 @@ test("subjects omit the organization name already shown by the sender", () => {
       "123456 is your email change code",
       "Your registration for Fri, Nov 6 was cancelled",
       "Your volunteer account is active again",
-      "You're now an organizer",
+      "You're now a director",
       "Your event on Fri, Nov 6 changed",
       "Your event on Fri, Nov 6 was cancelled",
       "Your registration moved to Fri, Nov 6",
@@ -98,7 +104,7 @@ test("application approval messages follow account and new volunteer status", ()
         assert.ok(content.html?.includes("<h1"));
         assert.equal(
           content.text.includes(
-            `Contact an organizer at ${contactEmail} to restore access.`,
+            `Contact a director at ${contactEmail} to restore access.`,
           ),
           !active,
         );
@@ -109,7 +115,7 @@ test("application approval messages follow account and new volunteer status", ()
           );
           assert.match(
             content.text,
-            /^An organizer approved your volunteer application\./,
+            /^A director approved your volunteer application\./,
           );
           assert.equal(content.action, active ? undefined : "none");
           if (active)
@@ -170,7 +176,7 @@ test("access messages describe the change that was made", () => {
       { active: true, applicationApproved: false, patrolApproved: false },
       ["active"],
       "Your volunteer account is active again",
-      /^Your application is awaiting organizer approval\.$/,
+      /^Your application is awaiting director approval\.$/,
       { label: "View application", path: "/volunteer" },
     ],
   ] as const;
@@ -196,13 +202,13 @@ test("event messages list the date, optional reasons and delivery footer", () =>
   assert.equal(cancelled.subject, "Your event on Fri, Nov 6 was cancelled");
   assert.equal(
     cancelled.text,
-    `Date: ${first}\nReason: Sample reason\n\nAn organizer cancelled this event.`,
+    `Date: ${first}\nReason: Sample reason\n\nA director cancelled this event.`,
   );
   const removed = registrationChangedEmail(event, null, "");
   assert.equal(removed.subject, "Your registration for Fri, Nov 6 was removed");
   assert.equal(
     removed.text,
-    `Date: ${first}\n\nAn organizer removed your registration.`,
+    `Date: ${first}\n\nA director removed your registration.`,
   );
   const next = {
     ...event,
@@ -225,7 +231,7 @@ test("event messages list the date, optional reasons and delivery footer", () =>
   assert.equal(moved.subject, "Your registration moved to Fri, Nov 13");
   assert.equal(
     moved.text,
-    `New event\nDate: ${second}\nMeeting point: Next meeting point\n\nPrevious event\nDate: ${first}\n\nReason: Sample reason\n\nAn organizer moved your registration.`,
+    `New event\nDate: ${second}\nMeeting point: Next meeting point\n\nPrevious event\nDate: ${first}\n\nReason: Sample reason\n\nA director moved your registration.`,
   );
   for (const reason of ["", "Sample reason"]) {
     for (const content of [
@@ -299,8 +305,8 @@ test("SQL-composed messages match pure formatting, including escaped HTML", () =
 
 test("role, series and medic notifications include HTML and plain text", () => {
   const messages = [
-    roleChangedEmail("organizer"),
-    roleChangedEmail("volunteer"),
+    rolesChangedEmail(noRoles, { ...noRoles, director: true }),
+    rolesChangedEmail({ ...noRoles, director: true }, noRoles),
     patrolSeriesChangedEmail(),
     patrolSeriesShortenedEmail(),
     medicCertificationEmail("warning", "2026-11-15", origin),
@@ -312,7 +318,7 @@ test("role, series and medic notifications include HTML and plain text", () => {
     assert.ok(content.text);
   }
   assert.match(messages[0].text, /review applications.*sign in again/);
-  assert.equal(messages[1].subject, "You're no longer an organizer");
+  assert.equal(messages[1].subject, "You're now a volunteer");
   assert.match(messages[1].text, /now a volunteer account.*sign in again/);
   for (const content of messages.slice(0, 2))
     assert.ok(
@@ -324,6 +330,29 @@ test("role, series and medic notifications include HTML and plain text", () => {
   assert.match(messages[5].text, /expired on 2026-10-20/);
   for (const content of messages.slice(4))
     assert.ok(content.text.endsWith(`${origin}/volunteer/account`));
+});
+
+test("role emails name every role held and only mention signing in again when access changes", () => {
+  const both = rolesChangedEmail(noRoles, {
+    ...noRoles,
+    director: true,
+    developer: true,
+  });
+  assert.equal(both.subject, "You're now a director and a developer");
+  assert.match(both.text, /sign in again/);
+  const lead = rolesChangedEmail(noRoles, {
+    ...noRoles,
+    teamLead: true,
+    operations: true,
+  });
+  assert.equal(lead.subject, "Your roles changed");
+  assert.match(lead.text, /You are now a team lead and part of operations\./);
+  assert.match(lead.text, /patrols you are registered for.*emergency contacts/);
+  assert.doesNotMatch(lead.text, /sign in again/);
+  assert.match(
+    rolesChangedEmail({ ...noRoles, teamLead: true }, noRoles).text,
+    /no longer have a role besides volunteering/,
+  );
 });
 
 test("notification HTML escapes names, locations and organizer-provided reasons", () => {

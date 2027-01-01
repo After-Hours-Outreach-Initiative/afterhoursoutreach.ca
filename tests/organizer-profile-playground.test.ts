@@ -106,7 +106,12 @@ describe("organizer profile playground fixtures", () => {
       ...profileSimulationState(original),
       approved: true,
       patrol: true,
-      role: "organizer" as const,
+      roles: {
+        director: true,
+        developer: true,
+        teamLead: true,
+        operations: false,
+      },
     };
     const parsed = readProfileState(profileStateQuery(options, state));
     expect(parsed).toEqual(state);
@@ -115,6 +120,10 @@ describe("organizer profile playground fixtures", () => {
       applicationApproved: 1,
       patrolApproved: 1,
       role: "organizer",
+      developerLabel: 1,
+      directorLabel: 1,
+      teamLead: 1,
+      operations: 0,
     });
     const newAgain = createProfileFixture(options, { ...state, patrol: false });
     expect(newAgain.person.patrolApproved).toBe(0);

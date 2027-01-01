@@ -1,4 +1,5 @@
 ---
+import { listLeadRosters } from "@/server/db/patrol-leads";
 import { formatEventDate } from "@/data/event-time";
 import { env } from "cloudflare:workers";
 import {
@@ -106,6 +107,11 @@ const publicRoster =
         upcomingRows.map((event) => event.id),
       )
     : undefined;
+// A team lead gets the working roster of patrols they are on. Previews never do.
+const leadRosters =
+  !manage && !viewer && eventAccess
+    ? await listLeadRosters(env.DB, actor, rows)
+    : [];
 const eventVersion = await eventViewVersion(
   rows,
   subject,
@@ -113,6 +119,7 @@ const eventVersion = await eventViewVersion(
   Date.now(),
   series,
   publicRoster,
+  leadRosters,
 );
 // Keep the polling digest and transfer destinations free of organizer notifications.
 // Attach each card's activity once, before grouping or reordering the history.
@@ -195,7 +202,7 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
     */}
     {actor.applicationSubmitted && !actor.active && (
       <p class="volunteer-notice" role="status">
-        Your volunteer account is inactive. Contact an organizer at{" "}
+        Your volunteer account is inactive. Contact a director at{" "}
         <a href={`mailto:${contactEmail}`}>{contactEmail}</a> to restore access.
       </p>
     )}
@@ -300,6 +307,9 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
                   roster={rosters.filter(
                     (person) => person.eventId === event.id,
                   )}
+                  leadRoster={leadRosters.filter(
+                    (person) => person.eventId === event.id,
+                  )}
                   movable={movable}
                   series={series.find((item) => item.id === event.seriesId)}
                 />
@@ -352,6 +362,9 @@ const linkedEvent = Astro.url.searchParams.get("occurrence");
                     organizer={manage}
                     preview={Boolean(viewer)}
                     roster={rosters.filter(
+                      (person) => person.eventId === event.id,
+                    )}
+                    leadRoster={leadRosters.filter(
                       (person) => person.eventId === event.id,
                     )}
                     movable={movable}

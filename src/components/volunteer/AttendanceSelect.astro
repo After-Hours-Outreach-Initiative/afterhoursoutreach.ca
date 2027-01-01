@@ -1,0 +1,59 @@
+---
+interface Props {
+  signup: { id: string; name: string; attended: number | null };
+}
+const { signup } = Astro.props;
+const options = [
+  { value: "", label: "Attendance" },
+  { value: "true", label: "Came" },
+  { value: "false", label: "Didn’t come" },
+];
+const current =
+  signup.attended === null ? "" : String(Boolean(signup.attended));
+---
+
+<form
+  data-mark-attendance
+  data-submit-on-change
+  action="/api/v1/events/action"
+  method="post"
+>
+  <input type="hidden" name="id" value={signup.id} />
+  <select
+    class="attendance-select"
+    name="attended"
+    aria-label={`Attendance for ${signup.name}`}
+    data-attended={current || undefined}
+  >
+    {options.map(({ value, label }) => (
+      <option value={value} selected={value === current}>
+        {label}
+      </option>
+    ))}
+  </select>
+  <p data-form-message role="status" hidden></p>
+</form>
+
+<style>
+  .attendance-select {
+    min-height: 2.75rem;
+    border: 1px solid #52525b;
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    background: #0c0d10;
+    color: #d4d4d8;
+    font-size: 0.875rem;
+  }
+  .attendance-select[data-attended="true"] {
+    border-color: #166534;
+    color: #86efac;
+  }
+  .attendance-select[data-attended="false"] {
+    border-color: #991b1b;
+    color: #fca5a5;
+  }
+  .attendance-select:focus-visible {
+    outline: 3px solid #a5b4fc;
+    outline-offset: 2px;
+  }
+</style>
