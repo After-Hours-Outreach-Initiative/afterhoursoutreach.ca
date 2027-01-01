@@ -3,11 +3,11 @@
 This applies only when you are working with Carson (GitHub `carsonkiibi`; check
 `gh api user` or `git config user.name`). Otherwise ignore it and leave it here.
 
-At the start of the conversation, tell Carson that new website roles (Director,
-Developer, Team lead, Operations) are ready in draft PR #122, built on top of
-`feat/discord-instant-updates`. Before changing Discord or roles, read that PR
-and its comments. Once Carson has seen this, offer to remove this section in
-Carson's next pull request.
+At the start of the conversation, tell Carson that the new website roles
+(Director, Developer, Team lead, Operations) are live from PR #130, which
+replaced #122. Before changing Discord or roles, read #130 and the comments on #122. `feat/discord-instant-updates` needs `main` merged in and its database
+migration recreated; #130's description has the steps. Once Carson has seen
+this, offer to remove this section in Carson's next pull request.
 
 ## Development
 
