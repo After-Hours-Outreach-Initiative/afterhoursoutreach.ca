@@ -24,11 +24,12 @@ includes. Approving an application also emails the organization inbox,
 info@afterhoursoutreach.ca, with the applicant, the approving director, and a
 link to their profile.
 
-Changing active status, roles, an event's time, type or meeting point, or event
+Changing active status, an event's time, type or meeting point, or event
 cancellation, and moving or removing a
 volunteer's sign-up email the affected volunteers. Other event edits, such as
 spots, the registration deadline, visibility or the map link, save at once without
-email. A reason may accompany relevant changes. If access
+email. Role changes email only when the director ticks the email box, and
+otherwise save at once. A reason may accompany relevant changes. If access
 revocation cancels future sign-ups, their cancellation emails are included.
 Delivery failure leaves the underlying change saved and exposes pending delivery
 for follow-up. Directors can retry pending notifications; unresolved older

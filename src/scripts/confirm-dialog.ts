@@ -88,6 +88,21 @@ export const confirmEventUnregistration = (form: HTMLFormElement) =>
     variant: "btn-red",
   });
 
+/** Reactivating someone does not restore the sign-ups this cancels. */
+export const confirmDeactivation = (form: HTMLFormElement) => {
+  const count = Number(form.dataset.upcomingSignups);
+  return confirmAction(form, {
+    title: `Deactivate ${form.dataset.confirmDeactivation}?`,
+    description: `They will lose access and get an email. ${
+      count
+        ? `Their ${count === 1 ? "upcoming sign-up" : `${count} upcoming sign-ups`} will be cancelled, and reactivating them won't bring ${count === 1 ? "it" : "them"} back.`
+        : "They have no upcoming sign-ups."
+    }`,
+    confirmLabel: "Deactivate",
+    variant: "btn-red",
+  });
+};
+
 export const confirmOverLimits = (
   form: HTMLFormElement,
   description: string,

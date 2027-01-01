@@ -15,6 +15,7 @@ import { actionFragment, loadActionPage } from "./action-page";
 import { syncApplicationProgress } from "./application-progress";
 import { focusAfterUpdate } from "./focus";
 import {
+  confirmDeactivation,
   confirmEventUnregistration,
   confirmOverLimits,
 } from "./confirm-dialog";
@@ -550,11 +551,9 @@ onPageLoad((page) => {
             '[data-organizer-rejection], [data-organizer-status][data-access-kind="application"]',
           )
         ? "[data-decision-open]"
-        : element.hasAttribute("data-submit-on-change")
-          ? '[data-organizer-status][data-submit-on-change] input[name="active"]'
-          : element.matches("[data-og-volunteer]")
-            ? '[data-og-volunteer] button[type="submit"]'
-            : `[data-organizer-status][data-access-kind="${element.dataset.accessKind}"] button[type="submit"]`;
+        : element.matches("[data-og-volunteer]")
+          ? '[data-og-volunteer] button[type="submit"]'
+          : `[data-organizer-status][data-access-kind="${element.dataset.accessKind}"] button[type="submit"]`;
     if (profile.isConnected) {
       disposeVolunteerProfileContents(profile);
       profile.replaceWith(replacement);
@@ -844,8 +843,14 @@ onPageLoad((page) => {
           !(await confirmEventUnregistration(element))
         )
           return;
+        if (
+          element.hasAttribute("data-confirm-deactivation") &&
+          !(await confirmDeactivation(element))
+        )
+          return;
         const notify =
           element.matches("[data-organizer-rejection], [data-notify]") ||
+          (element.matches("[data-organizer-role]") && values.has("notify")) ||
           (element.matches("[data-add-attendee]") &&
             Boolean(element.querySelector("[data-email-added]:checked")) &&
             Boolean(
@@ -1345,7 +1350,6 @@ onPageLoad((page) => {
         "data-organizer-status",
         "data-organizer-role",
         "data-organizer-rejection",
-        "data-submit-on-change",
       ]
         .filter((name) => element.hasAttribute(name))
         .map((name) => `[${name}]`),

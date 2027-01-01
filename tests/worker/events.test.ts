@@ -1131,7 +1131,10 @@ describe(
               page.getByRole("checkbox", { name: "Director", exact: true }),
             ).toBeDisabled();
             await expect(
-              page.getByLabel("Active volunteer", { exact: true }),
+              page.getByRole("button", {
+                name: "Reactivate volunteer",
+                exact: true,
+              }),
             ).toBeDisabled();
             await expect(
               page.getByRole("button", {
@@ -1177,15 +1180,12 @@ describe(
             .getByRole("heading", { name: "Sample Volunteer", exact: true })
             .waitFor();
           await expect(
-            profileView.getByLabel("Active volunteer", { exact: true }),
+            profileView.getByRole("button", {
+              name: "Reactivate volunteer",
+              exact: true,
+            }),
           ).toBeEnabled();
-          await profileView
-            .getByLabel("Active volunteer", { exact: true })
-            .focus();
-          await page.keyboard.press("Tab");
-          await expect(
-            profileView.locator("[data-og-volunteer] button"),
-          ).toBeFocused();
+          await profileView.locator("[data-og-volunteer] button").focus();
           await page.keyboard.press("Tab");
           await expect(
             profileView.getByRole("checkbox", {
@@ -1217,7 +1217,10 @@ describe(
             loadingLabel: "Saving…",
             pending: async () => {
               await expect(
-                profileView.getByLabel("Active volunteer", { exact: true }),
+                profileView.getByRole("button", {
+                  name: "Reactivate volunteer",
+                  exact: true,
+                }),
               ).toBeDisabled();
               await expect(
                 profileView.getByRole("checkbox", {
@@ -1257,18 +1260,23 @@ describe(
           await inPlaceAction(page, {
             endpoint: "/api/v1/organizer/action",
             form: page.locator(
-              "[data-organizer-status][data-submit-on-change]",
+              '[data-organizer-status][data-access-kind="active"]',
             ),
             trigger: () =>
-              page.getByLabel("Active volunteer", { exact: true }).check(),
+              page
+                .getByRole("button", {
+                  name: "Reactivate volunteer",
+                  exact: true,
+                })
+                .click(),
             updated: async () => {
               await makeWaitingChangeNow(page, "Reactivate");
               await expect(
-                page.getByLabel("Active volunteer", { exact: true }),
+                page.getByRole("button", {
+                  name: "Deactivate volunteer",
+                  exact: true,
+                }),
               ).toBeEnabled();
-              await expect(
-                page.getByLabel("Active volunteer", { exact: true }),
-              ).toBeChecked();
             },
             loadingLabel: "Sending…",
           });
@@ -1296,6 +1304,9 @@ describe(
                 .check();
               await profileView
                 .getByRole("checkbox", { name: "Team lead", exact: true })
+                .check();
+              await profileView
+                .getByLabel("Email them about this change", { exact: true })
                 .check();
               await profileView
                 .getByRole("button", { name: "Save roles", exact: true })
@@ -1336,6 +1347,9 @@ describe(
                 .getByRole("checkbox", { name: "Director", exact: true })
                 .uncheck();
               await profileView
+                .getByLabel("Email them about this change", { exact: true })
+                .check();
+              await profileView
                 .getByRole("button", { name: "Save roles", exact: true })
                 .click();
             },
@@ -1361,8 +1375,50 @@ describe(
             .getByRole("button", { name: "Close", exact: true })
             .click();
           await expect(profileView).toBeVisible();
+          // Without the email box, roles save at once and nobody is emailed.
+          const roleEmails = () =>
+            DB.prepare(
+              "SELECT count(*) AS count FROM event_notification WHERE user_id=?",
+            )
+              .bind(alice.id)
+              .first<number>("count");
+          const emailsBefore = await roleEmails();
+          await inPlaceAction(page, {
+            endpoint: "/api/v1/organizer/action",
+            form: profileView.locator("[data-organizer-role]"),
+            trigger: async () => {
+              await profileView
+                .getByRole("checkbox", { name: "Operations", exact: true })
+                .check();
+              await profileView
+                .getByRole("button", { name: "Save roles", exact: true })
+                .click();
+            },
+            updated: async () => {
+              await expect(
+                profileView.getByRole("checkbox", {
+                  name: "Operations",
+                  exact: true,
+                }),
+              ).toBeChecked();
+              await expect(
+                profileView.getByRole("button", {
+                  name: "Save roles",
+                  exact: true,
+                }),
+              ).toBeEnabled();
+            },
+            loadingLabel: "Saving…",
+          });
+          assert.equal(
+            await DB.prepare("SELECT operations FROM user WHERE id=?")
+              .bind(alice.id)
+              .first<number>("operations"),
+            1,
+          );
+          assert.equal(await roleEmails(), emailsBefore);
           const activeForm = profileView.locator(
-            "[data-organizer-status][data-submit-on-change]",
+            '[data-organizer-status][data-access-kind="active"]',
           );
           await page.route("**/api/v1/organizer/action", (route) =>
             route.fulfill({
@@ -1373,10 +1429,18 @@ describe(
           await inPlaceAction(page, {
             endpoint: "/api/v1/organizer/action",
             form: activeForm,
-            trigger: () =>
-              profileView
-                .getByLabel("Active volunteer", { exact: true })
-                .uncheck(),
+            trigger: async () => {
+              await profileView
+                .getByRole("button", {
+                  name: "Deactivate volunteer",
+                  exact: true,
+                })
+                .click();
+              await page
+                .getByRole("dialog", { name: "Deactivate Sample Alice V.?" })
+                .getByRole("button", { name: "Deactivate", exact: true })
+                .click();
+            },
             updated: () =>
               expect(activeForm.locator("[data-form-message]")).toHaveText(
                 "This volunteer's status changed.",
@@ -1384,10 +1448,10 @@ describe(
             loadingLabel: "Sending…",
           });
           await expect(
-            profileView.getByLabel("Active volunteer", { exact: true }),
-          ).toBeChecked();
-          await expect(
-            profileView.getByLabel("Active volunteer", { exact: true }),
+            profileView.getByRole("button", {
+              name: "Deactivate volunteer",
+              exact: true,
+            }),
           ).toBeEnabled();
           await page.unroute("**/api/v1/organizer/action");
           alice.cookie = await signIn(alice.email);

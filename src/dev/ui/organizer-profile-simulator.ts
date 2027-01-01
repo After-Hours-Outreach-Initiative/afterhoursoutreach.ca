@@ -1,4 +1,5 @@
 import { accountRoleKeys, type AccountRoles } from "../../data/account-roles";
+import { confirmDeactivation } from "../../scripts/confirm-dialog";
 import { showActionEmailFeedback } from "../../scripts/action-email-feedback";
 import {
   disposeVolunteerProfileContents,
@@ -245,6 +246,13 @@ function initializeProfileSimulator() {
     )
       return;
     const actionGeneration = generation;
+    if (
+      form.hasAttribute("data-confirm-deactivation") &&
+      (!(await confirmDeactivation(form)) ||
+        busy ||
+        actionGeneration !== generation)
+    )
+      return;
     busy = true;
     const values = new FormData(form);
     const profile = form.closest<HTMLElement>("[data-volunteer-profile]")!;
@@ -270,6 +278,7 @@ function initializeProfileSimulator() {
     try {
       const notify =
         form.matches("[data-organizer-rejection], [data-notify]") ||
+        (form.matches("[data-organizer-role]") && values.has("notify")) ||
         Boolean(form.dataset.emailPrompt);
       phase = "saving";
       form.setAttribute("aria-busy", "true");
@@ -320,7 +329,7 @@ function initializeProfileSimulator() {
         if (next.approved) next.rejection = null;
         if (form.dataset.accessKind === "active")
           selector =
-            '[data-organizer-status][data-access-kind="active"] input[name="active"]';
+            '[data-organizer-status][data-access-kind="active"] button[type="submit"]';
       }
       if (
         next.approved &&
@@ -348,7 +357,6 @@ function initializeProfileSimulator() {
     } catch (error) {
       if (actionGeneration !== generation) return;
       phase = "save-error";
-      if (form.hasAttribute("data-submit-on-change")) form.reset();
       if (message) {
         message.textContent =
           error instanceof Error
@@ -378,12 +386,6 @@ function initializeProfileSimulator() {
     event.preventDefault();
     event.stopPropagation();
     if (event.target instanceof HTMLFormElement) void act(event.target);
-  });
-  root.addEventListener("change", (event) => {
-    if (event.target instanceof Element)
-      event.target
-        .closest<HTMLFormElement>("form[data-submit-on-change]")
-        ?.requestSubmit();
   });
   root.addEventListener("click", (event) => {
     if (event.target instanceof HTMLDialogElement) {
