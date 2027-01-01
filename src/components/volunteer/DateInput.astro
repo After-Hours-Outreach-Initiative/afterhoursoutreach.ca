@@ -61,6 +61,9 @@ const describedBy = `error-${errorField}${help ? ` help-${id}` : ""}`;
         </span>
       )
     }
+    {name === "certificationExpiry" && (
+      <span data-optional-expiry hidden> (optional)</span>
+    )}
   </legend>
   {
     help && (

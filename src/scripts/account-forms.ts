@@ -12,7 +12,7 @@ import {
   type ApplicationAnswers,
 } from "../data/application";
 import { mergeAnswers } from "../data/answer-merge";
-import { renderAnswerConflicts } from "./answer-conflicts";
+import { renderAnswerConflict } from "./answer-conflicts";
 import { profileAnswerRows } from "../data/profile-answers";
 import {
   readDateInputs,
@@ -153,7 +153,12 @@ export function initMedicCertifications(
     // Retain checked answers in FormData and drafts without hidden validation.
     for (const field of fields) field.required = medic.checked;
     if (expiry) {
-      setDateInputActive(expiry, medic.checked);
+      const optional = Boolean(other?.checked);
+      setDateInputActive(expiry, medic.checked, !optional);
+      const star = expiry.querySelector<HTMLElement>(".volunteer-required");
+      const note = expiry.querySelector<HTMLElement>("[data-optional-expiry]");
+      if (star) star.hidden = optional;
+      if (note) note.hidden = !optional;
       // The enclosing reveal owns visibility while the date validator still
       // deactivates required/custom validity synchronously on collapse.
       expiry.hidden = false;
@@ -499,7 +504,7 @@ export function initAccountFormChanges(element: HTMLFormElement) {
       if (element.dataset.submitting) return;
       element.reset();
       conflicts = [];
-      conflictPanel.hidden = true;
+      renderConflicts();
       clearFormMessage(element);
       setEditing();
     });
@@ -523,6 +528,8 @@ export function initAccountFormChanges(element: HTMLFormElement) {
   };
   for (const event of ["input", "change"])
     element.addEventListener(event, update);
+  // Keep this page's version in an open choice current while it is edited.
+  element.addEventListener("input", () => renderConflicts());
   element.addEventListener("reset", () => queueMicrotask(update));
   update();
   const asAnswers = (
@@ -569,24 +576,35 @@ export function initAccountFormChanges(element: HTMLFormElement) {
   };
   const renderConflicts = () => {
     conflictPanel.hidden = !conflicts.length;
-    if (!conflicts.length) return;
-    active?.section.appendChild(conflictPanel);
-    renderAnswerConflicts(
-      conflictPanel,
-      conflicts,
-      asAnswers(values(), readDateInputs(element)),
-      baseline,
-      (fields, source) => {
-        if (source === "account") {
-          const current = asAnswers(values(), readDateInputs(element));
-          for (const field of fields)
-            Object.assign(current, { [field]: baseline[field] });
-          restoreAnswers(current);
-        }
-        conflicts = conflicts.filter((group) => group !== fields);
-        renderConflicts();
-        update();
-      },
+    if (conflicts.length) active?.section.appendChild(conflictPanel);
+    conflictPanel.replaceChildren(
+      ...conflicts.map((fields) =>
+        renderAnswerConflict(
+          fields,
+          asAnswers(values(), readDateInputs(element)),
+          baseline,
+          (source) => {
+            if (source === "account") {
+              const current = asAnswers(values(), readDateInputs(element));
+              for (const field of fields)
+                Object.assign(current, { [field]: baseline[field] });
+              restoreAnswers(current);
+            }
+            conflicts = conflicts.filter((group) => group !== fields);
+            renderConflicts();
+            update();
+            if (conflicts.length) {
+              conflictPanel.querySelector("button")?.focus();
+              return;
+            }
+            // Every choice is made: drop the request to choose, then leave only
+            // what still needs saving.
+            clearFormMessage(element);
+            if (changed()) active?.save.focus();
+            else setEditing();
+          },
+        ),
+      ),
     );
   };
   const adopt = (latest: ApplicationAnswers, current: ApplicationAnswers) => {

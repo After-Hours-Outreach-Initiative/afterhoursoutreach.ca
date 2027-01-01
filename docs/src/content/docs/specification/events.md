@@ -125,6 +125,8 @@ new volunteer places only limit volunteers. Adding or moving someone past them o
 an upcoming event asks the organizer to confirm; once an event starts, it doesn't
 ask. Spots can also be set below the number registered: nobody loses their place.
 
+New volunteers have a maximum but no reserved spots.
+
 **Edit volunteer** corrects the name, New volunteer, and Medic badges of someone
 an organizer added by name. People with accounts edit their own details. A move
 can go to any other listed event, upcoming or past.

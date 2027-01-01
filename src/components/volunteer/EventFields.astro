@@ -25,7 +25,11 @@ const { id, event, series, past = false } = Astro.props;
 const settings = event;
 // Repeat settings for an existing date come from its series.
 const recurring = Boolean(event?.seriesId && series);
-const limits = { ...defaultEventLimits, ...settings };
+const limits = {
+  ...defaultEventLimits,
+  ...settings,
+  ...(past ? {} : { minNewVolunteerSpots: 0 }),
+};
 const publicVisibility = settings
   ? Boolean(settings.open && !settings.hidden)
   : true;
@@ -193,15 +197,9 @@ const publicVisibility = settings
           error: "Enter a whole number from 0 to 100.",
         },
         {
-          name: "minNewVolunteerSpots",
-          label: "Minimum new volunteer spots",
-          error: "Enter a whole number from 0 to 100.",
-        },
-        {
           name: "maxNewVolunteers",
           label: "Maximum new volunteers",
-          error:
-            "Enter a whole number from 0 to 100, at least the minimum new volunteer spots.",
+          error: "Enter a whole number from 0 to 100.",
         },
       ].map(({ name, label, error }) => (
         <StepperField

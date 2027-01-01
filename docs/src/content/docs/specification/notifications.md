@@ -11,7 +11,8 @@ in [Email previews](/implementation/emails/).
 ## Account messages
 
 Send verification email for sign-in and to confirm a new account email address
-before the change takes effect. The account and access rules follow the
+before the change takes effect. Once it does, tell the old address. The account
+and access rules follow the
 [Accounts specification](/specification/accounts/). Message formats, verification
 expiry, and retry limits belong in [Account implementation](/implementation/accounts/#authentication).
 
@@ -55,8 +56,8 @@ undo it or make it now, from there. Volunteers see no change while it waits, but
 sign-ups cannot take places that a waiting capacity change would remove. Other
 changes to the same item wait until it is made or undone; an edit refused for
 this shows the waiting change as a toast. Undoing an edit reopens its form as it
-was entered. A change that fails when its timer ends stays in its organizer's
-toasts with the reason.
+was entered, in the browser tab that made it. A change that fails when its timer
+ends stays in its organizer's toasts with the reason.
 
 ## Medic certification reminders
 

@@ -3,6 +3,7 @@ import {
   applicationApprovedNoticeEmail,
   applicationRejectedEmail,
   applicationSubmittedEmail,
+  emailChangedContent,
   emailSenders,
   eventCancelledEmail,
   eventChangedEmail,
@@ -136,6 +137,23 @@ export const emailPreviews: EmailPreview[] = [
         }),
         true,
         "new-address@example.invalid",
+      ),
+    ],
+  },
+  {
+    id: "email-changed",
+    name: "Email changed",
+    group: "Accounts",
+    trigger: "A volunteer confirms a new email address.",
+    delivery:
+      "Sent to the old address. The change is saved even if this email fails.",
+    source: source.auth,
+    examples: [
+      example(
+        "Old address notice",
+        emailChangedContent,
+        true,
+        "old-address@example.invalid",
       ),
     ],
   },

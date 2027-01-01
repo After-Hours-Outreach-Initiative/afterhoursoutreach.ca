@@ -81,7 +81,7 @@ test("meeting and volunteer-limit defaults are submitted without replacing draft
     meetingPoint: "Lord Strathcona Elementary",
     meetingPointUrl: "https://maps.app.goo.gl/4ommJyZFCRJRGf9F9",
     minMedicSpots: 2,
-    minNewVolunteerSpots: 2,
+    minNewVolunteerSpots: 0,
     maxNewVolunteers: 4,
   };
   await expect(meeting).toHaveValue(defaults.meetingPoint);
@@ -118,13 +118,10 @@ test("meeting and volunteer-limit defaults are submitted without replacing draft
   await meeting.fill("Custom meeting point");
   await map.fill("");
   await form.getByLabel("Minimum medic spots", { exact: true }).fill("3");
-  await form
-    .getByLabel("Minimum new volunteer spots", { exact: true })
-    .fill("1");
   await form.getByLabel("Maximum new volunteers", { exact: true }).fill("2");
   await expect(
     form.getByLabel("Volunteer spots", { exact: true }),
-  ).toHaveAttribute("min", "4");
+  ).toHaveAttribute("min", "3");
   await page.keyboard.press("Escape");
   await create.click();
   await expect(meeting).toHaveValue("Custom meeting point");
@@ -135,7 +132,7 @@ test("meeting and volunteer-limit defaults are submitted without replacing draft
       meetingPoint: "Custom meeting point",
       meetingPointUrl: "",
       minMedicSpots: 3,
-      minNewVolunteerSpots: 1,
+      minNewVolunteerSpots: 0,
       maxNewVolunteers: 2,
     },
   });

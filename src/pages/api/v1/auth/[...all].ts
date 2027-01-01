@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { authBindingsForRequest, createAuth } from "@/server/auth";
 import { takeRateLimit } from "@/server/db/rate-limits";
 import {
@@ -83,7 +83,10 @@ export const ALL: APIRoute = async ({ request, clientAddress }) => {
         body: JSON.stringify(body),
       });
     }
-    const response = await auth.handler(input);
+    const handling = auth.handler(input);
+    // Closing the page must not stop the notice to the old address.
+    if (path === "/email-otp/change-email") waitUntil(handling.catch(() => {}));
+    const response = await handling;
     response.headers.set("Cache-Control", "no-store");
     if (response.status === 429) response.headers.set("Retry-After", "60");
     return response;

@@ -58,9 +58,15 @@ test("application-approved volunteers need no patrol approval", () => {
   );
 });
 
+test("new volunteers have no reserved places by default", () => {
+  const patrol = { ...event, newVolunteerConfirmed: 0, medicConfirmed: 2 };
+  assert.equal(availableSignupSpots(patrol, 6, volunteer), 2);
+});
+
 test("availability and block reasons use manual approval, total capacity and category limits", () => {
   const patrol = {
     ...event,
+    minNewVolunteerSpots: 2,
     newVolunteerConfirmed: 0,
     medicConfirmed: 2,
   };
@@ -90,6 +96,7 @@ test("availability and block reasons use manual approval, total capacity and cat
 test("dynamic reservations use approval even for medics with no attendance", () => {
   const base = {
     ...event,
+    minNewVolunteerSpots: 2,
     newVolunteerConfirmed: 0,
     medicConfirmed: 0,
     medicEligible: false,

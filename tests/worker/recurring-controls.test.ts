@@ -114,9 +114,7 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       },
     });
     expect(tooSmall.status).toBe(400);
-    expect(await tooSmall.text()).toContain(
-      "reserved medic and new volunteer places",
-    );
+    expect(await tooSmall.text()).toContain("reserved medic places");
     await ok(
       await action(
         { action: "save-series", series: seriesInput },
@@ -411,16 +409,26 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
       )
         .bind(uiSeries)
         .first("min_new_volunteer_spots"),
-    ).toBe(2);
+    ).toBe(0);
+    // Series made before the minimum was retired still hold places.
+    await DB.batch([
+      DB.prepare(
+        "UPDATE patrol_series SET min_new_volunteer_spots=2 WHERE id=?",
+      ).bind(uiSeries),
+      DB.prepare(
+        "UPDATE event SET min_new_volunteer_spots=2 WHERE series_id=?",
+      ).bind(uiSeries),
+    ]);
     const uiDate = addCalendarDays(firstDate, 42);
     const uiId = `patrol:${uiSeries}:${uiDate}`;
     const uiCard = organizerPage.locator(`[data-live-event="${uiId}"]`);
     await uiCard.getByRole("button", { name: "Edit", exact: true }).click();
     const editor = uiCard.locator("dialog");
     await expect(editor).toBeVisible();
+    await expect(editor.getByLabel(/minimum new volunteer/i)).toHaveCount(0);
     await expect(
-      editor.getByLabel("Minimum new volunteer spots", { exact: true }),
-    ).toHaveValue("2");
+      editor.getByLabel("Maximum new volunteers", { exact: true }),
+    ).toHaveValue("4");
     await expect(editor.getByLabel("Repeat every (weeks)")).toHaveValue("2");
     // Like Google Calendar, Save asks which events to change.
     const prompt = organizerPage.locator("dialog").filter({
@@ -448,8 +456,8 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     await expect(editor).toBeVisible();
     await editor.getByLabel("Repeat every (weeks)").fill("2");
     await editor
-      .getByLabel("Minimum new volunteer spots", { exact: true })
-      .fill("1");
+      .getByLabel("Maximum new volunteers", { exact: true })
+      .fill("3");
     await editor
       .getByLabel("Meeting point", { exact: true })
       .fill("UI future meeting point");
@@ -463,26 +471,29 @@ test("organizer recurrence API and controls preserve exceptions/bookings; an ope
     await prompt.getByRole("button", { name: "Save", exact: true }).click();
     await expect(uiCard.locator("dialog")).not.toBeVisible();
     await expect(uiCard).toContainText("UI future meeting point");
+    // Saving also clears places an older series holds for new volunteers.
     expect(
       await DB.prepare(
-        "SELECT min_new_volunteer_spots FROM patrol_series_template WHERE series_id=?",
+        "SELECT min_new_volunteer_spots AS min, max_new_volunteers AS max FROM patrol_series_template WHERE series_id=?",
       )
         .bind(uiSeries)
-        .first("min_new_volunteer_spots"),
-    ).toBe(1);
+        .first(),
+    ).toEqual({ min: 0, max: 3 });
     // The same setting can then be overridden on just this patrol.
     await uiCard.getByRole("button", { name: "Edit", exact: true }).click();
     await uiCard
       .locator("dialog")
-      .getByLabel("Minimum new volunteer spots", { exact: true })
+      .getByLabel("Maximum new volunteers", { exact: true })
       .fill("2");
     await saveTo(uiCard.locator("dialog"));
     await expect(uiCard.locator("dialog")).not.toBeVisible();
     expect(
-      await DB.prepare("SELECT min_new_volunteer_spots FROM event WHERE id=?")
+      await DB.prepare(
+        "SELECT min_new_volunteer_spots AS min, max_new_volunteers AS max FROM event WHERE id=?",
+      )
         .bind(uiId)
-        .first("min_new_volunteer_spots"),
-    ).toBe(2);
+        .first(),
+    ).toEqual({ min: 0, max: 2 });
 
     // All events: a new time and a weekly cadence from the next upcoming date.
     const uiFirstCard = organizerPage.locator(

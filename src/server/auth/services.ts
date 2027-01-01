@@ -1,5 +1,9 @@
 import { RequestError } from "../http";
-import { emailSenders, signInEmailContent } from "../../data/email-templates";
+import {
+  emailChangedContent,
+  emailSenders,
+  signInEmailContent,
+} from "../../data/email-templates";
 import { sendEmail, type EmailSender } from "../email";
 import { buildMode, developmentBuild } from "../build-env";
 
@@ -42,4 +46,22 @@ export async function sendSignInEmail(
       503,
       "We could not send the email. Try again later.",
     );
+}
+
+/** Tells the old address after the change is saved, so it never throws. */
+export async function sendEmailChangedNotice(
+  sender: EmailSender | undefined,
+  oldEmail: string,
+  environment: string,
+) {
+  if (showsSignInEmail(environment)) return;
+  const outcome = sender
+    ? await sendEmail(sender, {
+        from: emailSenders.accounts,
+        to: [oldEmail],
+        ...emailChangedContent,
+      })
+    : "unavailable";
+  if (outcome !== "sent")
+    console.error(JSON.stringify({ event: "email_change_notice", outcome }));
 }

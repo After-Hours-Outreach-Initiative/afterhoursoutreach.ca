@@ -154,7 +154,7 @@ export function createEventCardFixture(
     meetingPointUrl: null,
     spots: 8,
     minMedicSpots: 2,
-    minNewVolunteerSpots: 2,
+    minNewVolunteerSpots: 0,
     maxNewVolunteers: 4,
     unregisterMinutes: 30,
     open: 1,

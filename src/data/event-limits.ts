@@ -6,7 +6,8 @@ export interface EventLimits {
 
 export const defaultEventLimits: EventLimits = {
   minMedicSpots: 2,
-  minNewVolunteerSpots: 2,
+  // Retired: organizers only set a maximum. Forms save 0 over older values.
+  minNewVolunteerSpots: 0,
   maxNewVolunteers: 4,
 };
 

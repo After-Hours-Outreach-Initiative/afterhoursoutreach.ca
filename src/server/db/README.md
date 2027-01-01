@@ -106,9 +106,11 @@ keeps working during a rollout; a later migration removes them.
 `0051_patrols_without_orientation.sql` replaces the triggers that read them.
 
 Total capacity includes everyone. Organizer event settings control
-`minMedicSpots` (reserved **medic** places, default two),
-`minNewVolunteerSpots` (reserved **new volunteer** places, default
-two), and `maxNewVolunteers` (new volunteer cap, default four).
+`minMedicSpots` (reserved **medic** places, default two) and `maxNewVolunteers`
+(new volunteer cap, default four). `minNewVolunteerSpots` (reserved **new
+volunteer** places) is retired: it has no form control, new events save zero, and
+editing an older event or series clears it. The columns, which still default to
+two, and the triggers that enforce them stay until a later migration.
 These are reservations, not minimum attendance requirements. Limits are whole
 numbers from 0–100; zero removes that reservation or disallows new volunteers.
 The new volunteer maximum cannot be below its reserved places.
@@ -134,7 +136,7 @@ to manual patrol approval and removes attendance-driven Discord sync triggers.
 It preserves all existing profiles, approvals, attendance and signups.
 
 New or edited events, series and templates need positive capacity covering all
-reserved places (four at the defaults).
+reserved places (two at the defaults).
 `0027_event_volunteer_limits.sql` adds defaulted limit columns to events, series
 and templates and replaces the enforcing triggers without rebuilding tables.
 Existing settings and bookings are not rewritten or

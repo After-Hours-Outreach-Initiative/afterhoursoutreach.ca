@@ -2292,7 +2292,7 @@ test("Medic selects one highest certification, expiry and conditional Other deta
   await expect(form.locator('[name="certificationExpiry"]')).toHaveValue(
     "2030-10-14",
   );
-  await expect(expiry).toHaveAttribute("required", "");
+  await expect(expiry).not.toHaveAttribute("required");
   await expect(experience).toHaveValue("Naloxone training");
   await submitLocalApplication(page);
   await expect(page).toHaveURL(/\/volunteer$/);
@@ -2326,6 +2326,15 @@ test("Medic selects one highest certification, expiry and conditional Other deta
   await expect(save).toBeDisabled();
   const submittedRequests = profileRequests.length;
   await expiry.fill("");
+  await expect(expiry).not.toHaveAttribute("required");
+  await expect(form.locator("[data-optional-expiry]")).toBeVisible();
+  await expect(expiry).toBeEditable();
+  expect(
+    await expiry.evaluate((input: HTMLInputElement) => input.checkValidity()),
+  ).toBe(true);
+  await nurse.check();
+  await expect(expiry).toHaveAttribute("required", "");
+  await expect(form.locator("[data-optional-expiry]")).toBeHidden();
   await save.click();
   await expect(expiry).toBeFocused();
   await expect(form.locator("[data-error=certificationExpiry]")).toBeVisible();
@@ -2342,7 +2351,7 @@ test("Medic selects one highest certification, expiry and conditional Other deta
   await expect(form.locator('[name="certificationExpiry"]')).toHaveValue(
     "2030-10-14",
   );
-  await expect(expiry).toHaveAttribute("required", "");
+  await expect(expiry).not.toHaveAttribute("required");
   await expect(save).toBeDisabled();
   await nurse.check();
   await expect(save).toBeEnabled();
@@ -3328,10 +3337,8 @@ test("event editor shows native number and URL errors without submitting invalid
   await form
     .getByLabel("Meeting point", { exact: true })
     .fill("Test meeting point");
-  // Patrols have no new volunteer minimum, so the spot limits start at 2.
-  await form
-    .getByLabel("Minimum new volunteer spots", { exact: true })
-    .fill("0");
+  // New volunteers have a maximum only, so the spot limits start at 2.
+  await expect(form.getByLabel(/minimum new volunteer/i)).toHaveCount(0);
   const spots = form.getByRole("spinbutton", {
     name: "Volunteer spots",
     exact: true,
@@ -3432,11 +3439,10 @@ test("event editor shows native number and URL errors without submitting invalid
     .fill("Test meeting point");
   await spots.fill("8");
   await map.fill("https://example.org/map");
-  // Reserving new volunteer places changes the native minimum, not the organizer's draft.
+  // Reserving more medic places changes the native minimum, not the organizer's draft.
   await spots.fill("1");
-  await form
-    .getByLabel("Minimum new volunteer spots", { exact: true })
-    .fill("2");
+  const medicSpots = form.getByLabel("Minimum medic spots", { exact: true });
+  await medicSpots.fill("4");
   await expect(spots).toHaveAttribute("min", "4");
   await expect(spots).toHaveValue("1");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
@@ -3449,9 +3455,7 @@ test("event editor shows native number and URL errors without submitting invalid
   await expect(spots).toHaveValue("4");
   await decrease.click();
   await expect(spots).toHaveValue("4");
-  await form
-    .getByLabel("Minimum new volunteer spots", { exact: true })
-    .fill("0");
+  await medicSpots.fill("2");
   await expect(spots).toHaveAttribute("min", "2");
   await decrease.click();
   await expect(spots).toHaveValue("3");
@@ -3493,7 +3497,7 @@ test("event editor shows native number and URL errors without submitting invalid
     editForm.locator('input[type="radio"][name="type"]'),
   ).toHaveCount(0);
   await expect(editForm.locator('[name="type"]')).toHaveCount(0);
-  await expect(editSpots).toHaveAttribute("min", "4");
+  await expect(editSpots).toHaveAttribute("min", "2");
   const editDateGroup = editForm.locator('[data-date-input="startsAt"]');
   const editDate = editDateGroup.locator("[data-native-date]");
   const editTime = editForm.getByLabel("Start time");

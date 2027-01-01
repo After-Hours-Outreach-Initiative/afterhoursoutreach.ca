@@ -10,7 +10,6 @@ interface SelectedEvent {
 const numberFields = [
   "spots",
   "minMedicSpots",
-  "minNewVolunteerSpots",
   "maxNewVolunteers",
   "unregisterMinutes",
 ];
@@ -69,6 +68,8 @@ export function bulkEventAction(values: FormData) {
         ? value === "true"
         : value;
   }
+  // Clear new volunteer places still held by older events.
+  if (Object.keys(changes).length) changes.minNewVolunteerSpots = 0;
   return {
     action: "bulk-save",
     selection: JSON.parse(String(values.get("selection"))),

@@ -1898,7 +1898,7 @@ test("reserved new volunteer places persist on series, future templates and indi
     (error: unknown) =>
       error instanceof RequestError &&
       error.status === 400 &&
-      /reserved medic and new volunteer places/.test(error.message),
+      /reserved medic places/.test(error.message),
   );
   await assert.rejects(
     updatePatrolSeriesFrom(
@@ -1912,7 +1912,7 @@ test("reserved new volunteer places persist on series, future templates and indi
     (error: unknown) =>
       error instanceof RequestError &&
       error.status === 400 &&
-      /reserved medic and new volunteer places/.test(error.message),
+      /reserved medic places/.test(error.message),
   );
   assert.ok(events.every((event) => event.minNewVolunteerSpots === 2));
   await db

@@ -148,7 +148,7 @@ test("series edits send only the fields changed since the form loaded", () => {
     Object.keys(
       (recurringSaveAction(data, saved) as { template: object }).template,
     ),
-  ).toEqual(["spots"]);
+  ).toEqual(["spots", "minNewVolunteerSpots"]);
   expect(seriesScheduleChanged(data, saved)).toBe(false);
   data.set("intervalWeeks", "3");
   expect(seriesScheduleChanged(data, saved)).toBe(true);

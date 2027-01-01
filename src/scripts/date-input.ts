@@ -99,12 +99,13 @@ export function saveDateInputDefaults(
 export function setDateInputActive(
   group: HTMLFieldSetElement,
   active: boolean,
+  required = true,
 ) {
   group.hidden = !active;
   for (const input of group.querySelectorAll<HTMLInputElement>(
     "[data-date-part], [data-native-date]",
   )) {
-    input.required = active;
+    input.required = active && required;
     input.readOnly = !active;
   }
   initialized.get(group)?.();

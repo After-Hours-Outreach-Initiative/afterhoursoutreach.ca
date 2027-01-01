@@ -131,6 +131,13 @@ export function signInEmailContent(email: SignInEmailInput): EmailContent {
   };
 }
 
+/** Sent to the old address. It leaves out the new one, and has no sign-in button
+ * because signing in with the old address would start a new account. */
+export const emailChangedContent: EmailContent = emailContent(
+  "Your account email was changed",
+  `Use your new address to sign in from now on.\n\nIf you didn't change it, contact an organizer at ${contactEmail} right away.`,
+);
+
 // These messages are composed inside atomic SQL writes. Sharing their templates
 // keeps previews accurate without moving transactional reads into JS.
 export const applicationSubmittedTemplate = emailContent(

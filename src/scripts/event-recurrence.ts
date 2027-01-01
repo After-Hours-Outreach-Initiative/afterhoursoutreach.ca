@@ -80,7 +80,10 @@ export function recurringSaveAction(values: FormData, saved?: FormData) {
       template: Object.fromEntries(
         Object.entries(template).filter(
           ([key, value]) =>
-            !saved || JSON.stringify(value) !== JSON.stringify(before[key]),
+            !saved ||
+            // Always sent, to clear new volunteer places an older series holds.
+            key === "minNewVolunteerSpots" ||
+            JSON.stringify(value) !== JSON.stringify(before[key]),
         ),
       ),
     };
@@ -166,21 +169,11 @@ export function initRecurrenceControls(root: Document | HTMLElement) {
     const minMedicSpots = form.querySelector<HTMLInputElement>(
       '[name="minMedicSpots"]',
     );
-    const minNewVolunteerSpots = form.querySelector<HTMLInputElement>(
-      '[name="minNewVolunteerSpots"]',
-    );
-    const maxNewVolunteers = form.querySelector<HTMLInputElement>(
-      '[name="maxNewVolunteers"]',
-    );
     if (spots && capacityFeedback) {
       const updateCapacity = () => {
         const minimum = minimumEventSpots({
           minMedicSpots: Number(
             minMedicSpots?.value ?? defaultEventLimits.minMedicSpots,
-          ),
-          minNewVolunteerSpots: Number(
-            minNewVolunteerSpots?.value ??
-              defaultEventLimits.minNewVolunteerSpots,
           ),
         });
         spots.min = String(minimum);
@@ -188,13 +181,10 @@ export function initRecurrenceControls(root: Document | HTMLElement) {
           minimum > 100
             ? "Reduce reserved places to a combined maximum of 100."
             : `Enter a whole number from ${minimum} to 100, covering all reserved places.`;
-        if (maxNewVolunteers && minNewVolunteerSpots)
-          maxNewVolunteers.min = minNewVolunteerSpots.value || "0";
       };
       if (!form.dataset.capacityReady) {
         form.dataset.capacityReady = "true";
-        for (const input of [minMedicSpots, minNewVolunteerSpots])
-          input?.addEventListener("input", updateCapacity);
+        minMedicSpots?.addEventListener("input", updateCapacity);
         form.addEventListener("reset", () => queueMicrotask(updateCapacity));
       }
       updateCapacity();

@@ -18,6 +18,7 @@ import {
   cleanupAuthRecords,
   limitEmailRequests,
   limitEmailVerification,
+  takeEmailBudget,
   takeRateLimit,
 } from "../db/rate-limits";
 import {
@@ -25,6 +26,7 @@ import {
   revokeOtherAccountSessions,
 } from "../db/sessions";
 import {
+  sendEmailChangedNotice,
   sendSignInEmail,
   showsSignInEmail,
   type SignInEmail,
@@ -73,6 +75,7 @@ export function authBindingsForRequest(
 // Dependency injection is for server-side tests, never a request or env bypass.
 interface AuthServices {
   sendEmail: (email: SignInEmail) => Promise<void | SignInEmail>;
+  notifyOldEmail: (email: string) => Promise<void>;
 }
 
 const emailSchema = z
@@ -105,6 +108,7 @@ const disableFactorSchema = z.strictObject({
   code: z.string().regex(/^\d{6}$/),
   confirm: z.literal(true),
 });
+const changedSchema = z.looseObject({ success: z.literal(true) });
 const signInResultSchema = z.looseObject({
   token: z.string(),
   user: z.looseObject({ id: z.string() }),
@@ -123,15 +127,18 @@ function authError(error: unknown): never {
 export function createAuth(
   bindings: AuthBindings,
   ip = "unknown",
-  overrides?: AuthServices,
+  overrides?: Partial<AuthServices>,
 ) {
   if (!bindings.BETTER_AUTH_SECRET || bindings.BETTER_AUTH_SECRET.length < 32)
     throw new RequestError(503, "Sign-in is not configured yet.");
   const origin = new URL(bindings.AUTH_BASE_URL).origin;
   const db = createDatabase(bindings.DB);
-  const services: AuthServices = overrides ?? {
+  const services: AuthServices = {
     sendEmail: (email) =>
       sendSignInEmail(bindings.EMAIL, email, bindings.APP_ENV),
+    notifyOldEmail: (email) =>
+      sendEmailChangedNotice(bindings.EMAIL, email, bindings.APP_ENV),
+    ...overrides,
   };
   // Shown email must not exhaust the shared provider quota locally or in previews.
   // Per-address/IP limits and resend cooldowns still apply there.
@@ -571,6 +578,24 @@ export function createAuth(
               success: true,
               localEmail: delivery.localEmail,
             });
+          return;
+        }
+        if (ctx.path === "/email-otp/change-email") {
+          // The session was read before the change, so it holds the old address.
+          const oldEmail = ctx.context.session?.user.email;
+          if (
+            !oldEmail ||
+            !changedSchema.safeParse(ctx.context.returned).success
+          )
+            return;
+          // Each notice follows a budgeted code, so send it even when the
+          // budget has since run out: this warning matters more than the cap.
+          if (consumeProviderBudget)
+            await takeEmailBudget(
+              bindings.DB,
+              bindings.BETTER_AUTH_SECRET,
+            ).catch(() => {});
+          await services.notifyOldEmail(oldEmail);
           return;
         }
         if (ctx.path !== "/sign-in/email-otp") return;

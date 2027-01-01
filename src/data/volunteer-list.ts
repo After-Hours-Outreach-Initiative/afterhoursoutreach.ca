@@ -48,6 +48,17 @@ export function directoryRole(
         : "volunteer";
 }
 
+/** Medics can also be organizers or new volunteers, so go by the Medic badge. */
+function hasDirectoryRole(
+  person: Parameters<typeof directoryRole>[0],
+  role: DirectoryRole,
+  kind: DirectoryKind,
+) {
+  return role === "medic"
+    ? Boolean(person.medicMark)
+    : directoryRole(person, kind) === role;
+}
+
 /** Match the status column's precedence, including legacy approvals. */
 export function applicationStatus(person: {
   applicationApproved: number | boolean;
@@ -144,7 +155,8 @@ export function directoryView<T extends DirectoryPerson>(
     !state.approval.length ||
     state.approval.includes(person.status);
   const roleMatches = (person: T) =>
-    !state.roles.length || state.roles.includes(roleOf(person));
+    !state.roles.length ||
+    state.roles.some((role) => hasDirectoryRole(person, role, kind));
   // Each filter's counts reflect the search and the other filter.
   const matching = searched.filter(roleMatches);
   const count = (status: ApplicationStatus) =>
@@ -153,7 +165,8 @@ export function directoryView<T extends DirectoryPerson>(
     directoryRoleKeys(kind).map((role) => [
       role,
       searched.filter(
-        (person) => statusMatches(person) && roleOf(person) === role,
+        (person) =>
+          statusMatches(person) && hasDirectoryRole(person, role, kind),
       ).length,
     ]),
   ) as Partial<Record<DirectoryRole, number>>;
