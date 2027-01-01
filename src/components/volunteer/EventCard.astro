@@ -137,19 +137,18 @@ const blocked =
         {ongoing && <span class="patrol-ongoing">Ongoing</span>}
         <h3>{event.title || formatEventDate(event.startsAt)}</h3>
       </div>
-      <p>
-        {event.title && (
+      {event.title && (
+        <p>
           <time datetime={new Date(event.startsAt).toISOString()}>
-            {formatEventDate(event.startsAt)} ·{" "}
+            {formatEventDate(event.startsAt)}
           </time>
-        )}
-        {!future && !ongoing && "Past event · "}Patrol
-      </p>
+        </p>
+      )}
       {organizer && !preview && changes.length > 0 && (
         <PatrolActivity changes={changes} eventId={event.id} />
       )}
       <p>
-        Meeting at{" "}
+        {future || ongoing ? "Meeting at" : "Met at"}{" "}
         {event.meetingPointUrl ? (
           <a href={event.meetingPointUrl} target="_blank" rel="noreferrer">
             {event.meetingPoint}

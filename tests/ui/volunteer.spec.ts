@@ -121,7 +121,7 @@ test("events show all permitted event types and ignore legacy filters while pres
       formatEventDate(event.startsAt),
     );
     await expect(card.locator(".volunteer-event-heading + p")).toHaveText(
-      "Patrol",
+      `Meeting at ${event.meetingPoint}`,
     );
   }
 });
