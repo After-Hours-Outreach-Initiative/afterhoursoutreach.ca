@@ -1,11 +1,6 @@
 ---
 import type { VolunteerRow } from "@/server/db/volunteers";
-import {
-  accountRoleHelp,
-  accountRoleKeys,
-  accountRoles,
-  heldRoles,
-} from "@/data/account-roles";
+import { accountRoleKeys, accountRoles, heldRoles } from "@/data/account-roles";
 interface Props {
   person: VolunteerRow;
 }
@@ -35,22 +30,16 @@ const roles = heldRoles(person);
         <fieldset class="volunteer-roles">
           <legend>Roles</legend>
           {accountRoleKeys.map((key) => (
-            <div>
-              <label class="volunteer-check">
-                <input
-                  type="checkbox"
-                  name={key}
-                  checked={roles[key]}
-                  aria-describedby={`role-help-${key}`}
-                  data-volunteer-control
-                  disabled
-                />
-                {accountRoles[key]}
-              </label>
-              <p class="volunteer-help" id={`role-help-${key}`}>
-                {accountRoleHelp[key]}
-              </p>
-            </div>
+            <label class="volunteer-check">
+              <input
+                type="checkbox"
+                name={key}
+                checked={roles[key]}
+                data-volunteer-control
+                disabled
+              />
+              {accountRoles[key]}
+            </label>
           ))}
         </fieldset>
         <div class="volunteer-roles-save">
@@ -119,7 +108,7 @@ const roles = heldRoles(person);
           <input type="hidden" name="applicationApproved" value="on" />
           {!person.active && <input type="hidden" name="active" value="on" />}
           <button
-            class="btn btn-outline"
+            class:list={["btn", person.active ? "btn-red" : "btn-outline"]}
             type="submit"
             data-volunteer-control
             disabled
@@ -143,9 +132,6 @@ const roles = heldRoles(person);
   }
   .volunteer-roles legend {
     margin-bottom: 0.75rem;
-  }
-  .volunteer-roles .volunteer-help {
-    margin: 0;
   }
   .volunteer-roles-save {
     display: flex;
