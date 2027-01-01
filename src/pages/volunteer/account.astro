@@ -116,11 +116,15 @@ const contents = [
     : []),
   { id: "account-email-heading", heading: "Email address", nested: true },
   // { id: "account-discord-heading", heading: "Discord", nested: true },
-  {
-    id: "account-factor-heading",
-    heading: "Two-factor authentication",
-    nested: true,
-  },
+  ...(twoFactorEnabled
+    ? [
+        {
+          id: "account-factor-heading",
+          heading: "Two-factor authentication",
+          nested: true,
+        },
+      ]
+    : []),
   {
     id: "account-sessions-heading",
     heading: "Sign out",
@@ -252,24 +256,19 @@ const contents = [
           </div>
         </div>
         */}
-        <div
-          class="volunteer-setting account-setting-unavailable"
-          data-factor-settings
-          aria-disabled="true"
-        >
-          <div>
-            <h3 id="account-factor-heading" data-contents-section>
-              Two-factor authentication
-            </h3>
-            <p>Coming soon.</p>
-            {twoFactorEnabled && (
-              <p role="status">
+        {twoFactorEnabled && (
+          <div class="volunteer-setting" data-factor-settings>
+            <div>
+              <h3 id="account-factor-heading" data-contents-section>
+                Two-factor authentication
+              </h3>
+              <p>
                 Your authenticator is enabled. It is required each time you sign
                 in.
               </p>
-            )}
+            </div>
           </div>
-        </div>
+        )}
         <div class="volunteer-setting" data-account-sessions>
           <div class="w-full">
             <h3 id="account-sessions-heading" data-contents-section>

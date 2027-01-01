@@ -98,18 +98,19 @@ describe("launch readiness regressions", { concurrent: false }, () => {
     expect(html).toMatch(/<h1[^>]*>\s*Documents\s*<\/h1>/);
     expect(html).toContain('href="/documents"');
     // Finance links are for organizers.
-    expect(html).not.toContain("Expense form");
+    expect(html).not.toContain("Log an expense");
     expect(html).not.toContain("docs.google.com/forms");
-    expect(html).not.toContain("Expense tracker");
+    expect(html).not.toContain("View all expenses");
     expect(html).not.toContain("docs.google.com/spreadsheets");
     expect(html).not.toContain("drive.google.com");
     await DB.prepare("UPDATE user SET role='organizer' WHERE id=?")
       .bind(reader.id)
       .run();
     const organizer = await (await send("/documents", reader.cookie)).text();
-    expect(organizer).toContain("Expense form");
-    expect(organizer).toContain("Expense tracker");
-    expect(organizer).toContain("drive.google.com");
+    expect(organizer).toContain("Log an expense");
+    expect(organizer).toContain("View all expenses");
+    // Receipts are only for the accounts the folder is shared with.
+    expect(organizer).not.toContain("drive.google.com");
     // Public PDFs share the path without needing an account.
     const pdf = await send(
       "/documents/after-hours-outreach-society-bylaws.pdf",

@@ -735,14 +735,14 @@ test("account contents navigate profile and settings sections on desktop and mob
     if (width < 1024) {
       // Scrolling, not only choosing links, updates the current section.
       await page
-        .locator("#account-factor-heading")
+        .locator("#account-email-heading")
         .evaluate((heading, offset) => {
           scrollTo({
             top: scrollY + heading.getBoundingClientRect().top - offset,
             behavior: "instant",
           });
         }, 94);
-      await expect(current).toHaveText("Two-factor authentication");
+      await expect(current).toHaveText("Email address");
       await expect(current).toHaveCSS("text-overflow", "ellipsis");
       await expect(summary).toHaveCSS("height", "54px");
       expect(
@@ -3700,21 +3700,19 @@ test("authenticator sign-in shows native inline code errors", async ({
     name: /^Preferred first name/,
   });
   await name.fill("Unsaved authenticator draft");
-  await expect(page.locator("[data-factor-settings]")).toContainText(
-    "Coming soon.",
-  );
+  await expect(page.locator("[data-factor-settings]")).toHaveCount(0);
   const contents = page.getByRole("navigation", { name: "Sections" });
   await contents
-    .getByRole("link", { name: "Two-factor authentication", exact: true })
+    .getByRole("link", { name: "Email address", exact: true })
     .click();
-  await expect(page.locator("#account-factor-heading")).not.toBeFocused();
-  await expect(page.locator("#account-factor-heading")).not.toHaveAttribute(
+  await expect(page.locator("#account-email-heading")).not.toBeFocused();
+  await expect(page.locator("#account-email-heading")).not.toHaveAttribute(
     "tabindex",
   );
-  await expect(page.locator("#account-factor-heading")).toBeInViewport();
+  await expect(page.locator("#account-email-heading")).toBeInViewport();
   await expect(
     contents.locator(
-      'a[href="#account-factor-heading"][aria-current="location"]',
+      'a[href="#account-email-heading"][aria-current="location"]',
     ),
   ).toHaveCount(2);
   await page

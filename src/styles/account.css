@@ -99,9 +99,6 @@
   list-style: disc;
   white-space: normal;
 }
-.account-setting-unavailable h3 {
-  color: #a1a1aa;
-}
 .account-session-actions {
   display: flex;
   flex-wrap: wrap;
