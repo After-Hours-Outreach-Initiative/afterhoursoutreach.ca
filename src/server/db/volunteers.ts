@@ -11,6 +11,7 @@ import { contactEmail } from "../../data/site";
 import { emailButtonValue } from "./notifications";
 import {
   requireOrganizer,
+  roleManagerSql,
   writePermission,
   permissionValues,
   type Actor,
@@ -79,6 +80,8 @@ export interface VolunteerRow {
   ogUnmarkable?: number;
   /** Sign-ups deactivating them would cancel. Only loaded for a profile. */
   upcomingSignups?: number;
+  /** The viewer can't change roles. Only loaded for a profile. */
+  rolesLocked?: number;
   updatedAt: number;
   twoFactorEnabled: number;
 }
@@ -206,11 +209,12 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
         (SELECT count(*) FROM signup s JOIN event e ON e.id = s.event_id
           WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at > ${nowMsSql}
         ) AS upcomingSignups,
+        NOT ${roleManagerSql} AS rolesLocked,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
       JOIN volunteer_status v ON v.user_id=u.id WHERE u.id=? AND u.deleted_at IS NULL`,
     )
-    .bind(userId)
+    .bind(actor.id, userId)
     .first<VolunteerRow>();
 }
 
@@ -742,6 +746,13 @@ export async function setRoles(
   previous?: AccountRoles,
 ) {
   requireOrganizer(actor);
+  if (
+    !(await db
+      .prepare(`SELECT 1 WHERE ${roleManagerSql}`)
+      .bind(actor.id)
+      .first())
+  )
+    throw new RequestError(403, "Only directors can change roles.");
   const target = await db
     .prepare(
       `SELECT u.role, u.developer_label AS developerLabel, u.director_label AS directorLabel,
@@ -801,6 +812,7 @@ export async function setRoles(
           WHERE id = ? AND deleted_at IS NULL
             AND role = ? AND developer_label = ? AND director_label = ? AND team_lead = ? AND operations = ?
             AND ${writePermission(true)}
+            AND ${roleManagerSql}
             AND (role = ? OR ? = 'volunteer' OR (email_verified = 1 AND EXISTS(
               SELECT 1 FROM volunteer_status WHERE user_id = ? AND active = 1 AND registration_approved = 1
             )))`,
@@ -819,6 +831,7 @@ export async function setRoles(
           target.teamLead,
           target.operations,
           ...permissionValues(actor),
+          actor.id,
           role,
           role,
           userId,

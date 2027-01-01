@@ -165,6 +165,14 @@ export function writePermission(organizer = false) {
     AND (u.two_factor_enabled=0 OR s.two_factor_verified=1)
     ${organizer ? "AND u.role='organizer' AND v.active=1" : ""})`;
 }
+/** Only directors change roles. Developers can when no active director is left,
+ * so the site never loses its last way to appoint one. Binds the actor's id. */
+export const roleManagerSql = (() => {
+  const director = `SELECT 1 FROM user d JOIN volunteer_status dv ON dv.user_id=d.id
+    WHERE d.role='organizer' AND (d.developer_label=0 OR d.director_label=1)
+    AND dv.active=1 AND d.deleted_at IS NULL`;
+  return `(EXISTS(${director} AND d.id=?) OR NOT EXISTS(${director}))`;
+})();
 export const permissionValues = (actor: Actor) => [
   actor.id,
   actor.sessionId,

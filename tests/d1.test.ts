@@ -61,6 +61,7 @@ import {
 import { RequestError } from "../src/server/http";
 import {
   setRole,
+  findVolunteer,
   setRoles,
   listVolunteers,
   listApplications,
@@ -363,6 +364,55 @@ test("directors set several roles at once; stale pages, volunteers and unapprove
       }),
       statusError(409),
     );
+});
+
+test("only directors change roles, until no active director is left", async () => {
+  const director = await manualRosterActor("manual-organizer", "organizer");
+  const developer = await manualRosterActor("developer", "organizer");
+  await manualRosterActor("person", "volunteer");
+  await setRoles(env.DB, director, "developer", {
+    ...noRoles,
+    developer: true,
+  });
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO session (id,token,user_id,expires_at,created_at,updated_at) VALUES (?,?,?,?,0,0)",
+  )
+    .bind(
+      developer.sessionId,
+      developer.sessionId,
+      developer.id,
+      Date.now() + 3_600_000,
+    )
+    .run();
+  const locked = async (actor: Actor) =>
+    (await findVolunteer(env.DB, actor, "person"))?.rolesLocked;
+  const lead = { ...noRoles, teamLead: true };
+
+  assert.deepEqual([await locked(director), await locked(developer)], [0, 1]);
+  await assert.rejects(
+    setRoles(env.DB, developer, "person", lead),
+    statusError(403),
+  );
+  // Nor can they make themselves a director, or use the older request.
+  await assert.rejects(
+    setRoles(env.DB, developer, "developer", {
+      ...noRoles,
+      director: true,
+      developer: true,
+    }),
+    statusError(403),
+  );
+  await assert.rejects(
+    setRole(env.DB, developer, "person", "organizer"),
+    statusError(403),
+  );
+
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET active=0 WHERE user_id='manual-organizer'",
+  ).run();
+  assert.equal(await locked(developer), 0);
+  await setRoles(env.DB, developer, "person", { ...noRoles, director: true });
+  assert.equal(await locked(developer), 1);
 });
 
 test("team leads take attendance, record kits and see emergency contacts only on patrols they are registered for", async () => {
