@@ -93,71 +93,69 @@ const reviewSections = sections.map((section) => {
 });
 ---
 
-{
-  application ? (
-    <>
-      <div data-application-questions class="volunteer-application-step">
-        <slot />
-      </div>
-      <fieldset
-        data-application-review-step
-        class="volunteer-application-step"
-        hidden
-        disabled
-      >
-        <legend class="sr-only">Review and submit application</legend>
-        <h2 data-application-step-heading>Review your application</h2>
-        <p>
-          Review your answers, edit if needed, then accept the Code of Conduct
-          and submit. After submission, complete Naloxone 101, then wait for
-          organizer review.
-          {/* Discord connection is temporarily disabled: connect Discord with consent to join our server. */}
-        </p>
-        <button type="button" data-application-edit class="btn btn-quiet">
-          Back to answers
-        </button>
-        <div class="volunteer-application-review account-profile-summary">
-          {reviewSections.map((section) => (
-            <section aria-labelledby={`review-${section.key}`}>
-              <div class="volunteer-profile-section-heading">
-                <h3 id={`review-${section.key}`}>{section.heading}</h3>
-                <button
-                  type="button"
-                  class="btn btn-outline"
-                  data-application-edit={`application-${section.key}`}
-                  aria-label={`Edit ${section.heading.toLowerCase()}`}
+{application ? (
+  <>
+    <div data-application-questions class="volunteer-application-step">
+      <slot />
+    </div>
+    <fieldset
+      data-application-review-step
+      class="volunteer-application-step"
+      hidden
+      disabled
+    >
+      <legend class="sr-only">Review and submit application</legend>
+      <h2 data-application-step-heading>Review your application</h2>
+      <p>
+        Review your answers, edit if needed, then accept the Code of Conduct and
+        submit. After submission, complete Naloxone 101, then wait for director
+        review.
+        {/* Discord connection is temporarily disabled: connect Discord with consent to join our server. */}
+      </p>
+      <button type="button" data-application-edit class="btn btn-quiet">
+        Back to answers
+      </button>
+      <div class="volunteer-application-review account-profile-summary">
+        {reviewSections.map((section) => (
+          <section aria-labelledby={`review-${section.key}`}>
+            <div class="volunteer-profile-section-heading">
+              <h3 id={`review-${section.key}`}>{section.heading}</h3>
+              <button
+                type="button"
+                class="btn btn-outline"
+                data-application-edit={`application-${section.key}`}
+                aria-label={`Edit ${section.heading.toLowerCase()}`}
+              >
+                <Pencil size="1em" aria-hidden="true" />
+                Edit
+              </button>
+            </div>
+            <dl>
+              {section.rows.map((row) => (
+                <div
+                  class:list={{ "volunteer-wide": row.wide }}
+                  data-review-condition={row.condition}
+                  hidden={Boolean(row.condition)}
                 >
-                  <Pencil size="1em" aria-hidden="true" />
-                  Edit
-                </button>
-              </div>
-              <dl>
-                {section.rows.map((row) => (
-                  <div
-                    class:list={{ "volunteer-wide": row.wide }}
-                    data-review-condition={row.condition}
-                    hidden={Boolean(row.condition)}
-                  >
-                    <dt>{row.label}</dt>
-                    <dd data-review-answer={row.name}>Not provided</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
-        <CodeOfConduct />
-        <button
-          type="submit"
-          data-application-submit
-          class="btn btn-primary"
-          data-loading-label="Submitting application…"
-        >
-          Submit application
-        </button>
-      </fieldset>
-    </>
-  ) : (
-    <slot />
-  )
-}
+                  <dt>{row.label}</dt>
+                  <dd data-review-answer={row.name}>Not provided</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+      <CodeOfConduct />
+      <button
+        type="submit"
+        data-application-submit
+        class="btn btn-primary"
+        data-loading-label="Submitting application…"
+      >
+        Submit application
+      </button>
+    </fieldset>
+  </>
+) : (
+  <slot />
+)}

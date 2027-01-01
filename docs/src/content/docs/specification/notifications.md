@@ -1,6 +1,6 @@
 ---
 title: Notifications
-description: Account messages, organizer email choices, and medic certification reminders.
+description: Account messages, director email choices, and medic certification reminders.
 ---
 
 This page defines when the application sends email and how notification outcomes
@@ -16,12 +16,12 @@ and access rules follow the
 [Accounts specification](/specification/accounts/). Message formats, verification
 expiry, and retry limits belong in [Account implementation](/implementation/accounts/#authentication).
 
-## Organizer choices
+## Director choices
 
 Approving, rejecting, or revoking an application always emails the volunteer once
-the organizer confirms. Rejection and revocation require a reason, which the email
+the director confirms. Rejection and revocation require a reason, which the email
 includes. Approving an application also emails the organization inbox,
-info@afterhoursoutreach.ca, with the applicant, the approving organizer, and a
+info@afterhoursoutreach.ca, with the applicant, the approving director, and a
 link to their profile.
 
 Changing active status, roles, an event's time, type or meeting point, or event
@@ -31,11 +31,11 @@ spots, the registration deadline, visibility or the map link, save at once witho
 email. A reason may accompany relevant changes. If access
 revocation cancels future sign-ups, their cancellation emails are included.
 Delivery failure leaves the underlying change saved and exposes pending delivery
-for follow-up. Organizers can retry pending notifications; unresolved older
+for follow-up. Directors can retry pending notifications; unresolved older
 deliveries require investigation.
 
 Adding volunteers with accounts to an upcoming event emails them unless the
-organizer clears the option. Names without an account, and additions to past
+director clears the option. Names without an account, and additions to past
 events, send nothing. A waiting addition holds no place and blocks no other
 change to the event, so it can fail if the event fills up first.
 
@@ -43,21 +43,21 @@ Volunteer self-service sign-ups and cancellations, and event creation confirm on
 
 ### Undo timer
 
-An organizer change that would email anyone, and any event cancellation or
+A director change that would email anyone, and any event cancellation or
 deletion, including a recurring event's earlier last date, waits five minutes
 before it is made, or until 15 minutes before the event it changes starts if that
 is sooner. Closer than that, an edit is made at once, while a cancellation or
-deletion still waits one minute. It is made even if its organizer signs out, as
-long as they are still an active organizer. The organizer who made it sees a
+deletion still waits one minute. It is made even if its director signs out, as
+long as they are still an active director. The director who made it sees a
 corner chip with the countdown on every page, which opens to a toast for each
-change. Every organizer sees the countdown on the changed item, with the
-organizer's name when someone else made it; only the organizer who made it can
+change. Every director sees the countdown on the changed item, with the
+director's name when someone else made it; only the director who made it can
 undo it or make it now, from there. Volunteers see no change while it waits, but
 sign-ups cannot take places that a waiting capacity change would remove. Other
 changes to the same item wait until it is made or undone; an edit refused for
 this shows the waiting change as a toast. Undoing an edit reopens its form as it
 was entered, in the browser tab that made it. A change that fails when its timer
-ends stays in its organizer's toasts with the reason.
+ends stays in its director's toasts with the reason.
 
 ## Medic certification reminders
 

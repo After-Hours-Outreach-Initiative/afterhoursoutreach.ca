@@ -102,7 +102,9 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "New volunteer",
     "Outreach Volunteer",
     "Medic",
-    "Organizer",
+    "Operations",
+    "Team lead",
+    "Director",
     "Developer",
   ]);
   const organizer = panel.locator('[data-sort-order-item="organizer"]');
@@ -112,12 +114,14 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
   await expect(items).toHaveText([
     "New volunteer",
     "Outreach Volunteer",
-    "Organizer",
     "Medic",
+    "Operations",
+    "Director",
+    "Team lead",
     "Developer",
   ]);
   await expect(page).toHaveURL(
-    /order=new%2Cvolunteer%2Corganizer%2Cmedic%2Cdeveloper/,
+    /order=new%2Cvolunteer%2Cmedic%2Coperations%2Corganizer%2Cteam-lead%2Cdeveloper/,
   );
 
   const outreach = panel.locator('[data-sort-order-item="volunteer"]');
@@ -130,12 +134,14 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
   await expect(items).toHaveText([
     "Outreach Volunteer",
     "New volunteer",
-    "Organizer",
     "Medic",
+    "Operations",
+    "Director",
+    "Team lead",
     "Developer",
   ]);
   await expect(page).toHaveURL(
-    /order=volunteer%2Cnew%2Corganizer%2Cmedic%2Cdeveloper/,
+    /order=volunteer%2Cnew%2Cmedic%2Coperations%2Corganizer%2Cteam-lead%2Cdeveloper/,
   );
   expect(await firstPerson()).toBe("outreach-volunteer");
 
@@ -154,7 +160,9 @@ test("the role sort order can be rearranged by keyboard and by dragging", async 
     "New volunteer",
     "Outreach Volunteer",
     "Medic",
-    "Organizer",
+    "Operations",
+    "Team lead",
+    "Director",
     "Developer",
   ]);
   await expect(page).not.toHaveURL(/order=/);

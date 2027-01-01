@@ -1,3 +1,4 @@
+import { accountRoleKeys, type AccountRoles } from "../../data/account-roles";
 import { showActionEmailFeedback } from "../../scripts/action-email-feedback";
 import {
   disposeVolunteerProfileContents,
@@ -304,9 +305,10 @@ function initializeProfileSimulator() {
       const next = { ...current };
       let selector = "[data-decision-open]";
       if (form.hasAttribute("data-organizer-role")) {
-        next.role =
-          values.get("role") === "organizer" ? "organizer" : "volunteer";
-        selector = "[data-organizer-role] select";
+        next.roles = Object.fromEntries(
+          accountRoleKeys.map((key) => [key, values.has(key)]),
+        ) as AccountRoles;
+        selector = '[data-organizer-role] button[type="submit"]';
       } else if (form.hasAttribute("data-organizer-rejection")) {
         next.rejection = String(values.get("reason") ?? "").trim();
       } else if (form.hasAttribute("data-og-volunteer")) {
@@ -335,7 +337,7 @@ function initializeProfileSimulator() {
           form.hasAttribute("data-organizer-rejection")
             ? "Application rejected"
             : form.hasAttribute("data-organizer-role")
-              ? "Account role saved"
+              ? "Roles saved"
               : "Volunteer access saved",
           profilePreviewPath,
           {

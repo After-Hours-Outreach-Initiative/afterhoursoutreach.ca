@@ -12,6 +12,7 @@ import {
   listPublicRosters,
   listPatrolSeries,
 } from "@/server/db/events";
+import { listLeadRosters } from "@/server/db/patrol-leads";
 import { eventViewVersion } from "@/server/events/version";
 import { listViewerEvents, resolveEventViewer } from "@/server/events/view-as";
 import { errorResponse } from "@/server/http";
@@ -68,6 +69,9 @@ export const GET: APIRoute = async ({ request }) => {
             events.map((event) => event.id),
           )
         : undefined,
+      !manage && !viewer && canViewEvents(actor) && actor
+        ? await listLeadRosters(env.DB, actor, [...events, ...pastEvents])
+        : [],
     );
     const response = Response.json(
       { version },

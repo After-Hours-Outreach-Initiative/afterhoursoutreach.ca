@@ -628,7 +628,7 @@ test("organizer additions wait for undo and email only newly booked accounts", a
     "SELECT user_id,body FROM event_notification",
   ).first<{ user_id: string; body: string }>();
   assert.equal(notice?.user_id, volunteer.id);
-  assert.match(notice!.body, /An organizer registered you/);
+  assert.match(notice!.body, /A director registered you/);
   assert.match(notice!.body, /Meeting point: Point/);
   await assert.rejects(
     addEventVolunteers(env.DB, actor, "roster", data.volunteers, true),

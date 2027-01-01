@@ -6,7 +6,7 @@ import {
   signInLocalAuthenticatorAccount,
 } from "../helpers/local-account";
 
-test("a new volunteer can register for multiple patrols and be added to another by an organizer", async ({
+test("a new volunteer can register for multiple patrols and be added to another by a director", async ({
   page,
   browser,
   baseURL,

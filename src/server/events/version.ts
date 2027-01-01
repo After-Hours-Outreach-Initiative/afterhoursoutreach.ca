@@ -5,6 +5,8 @@ import type {
   PatrolSeriesRow,
   PublicRoster,
 } from "../db/events";
+import type { LeadRosterRow } from "../db/patrol-leads";
+import { patrolLeadOpen } from "../../data/patrol-lead";
 import { patrolEnd } from "../../data/event-time";
 import { kitCountsOpen } from "../../data/kit-counts";
 import { signupDeadline } from "../../data/event-unregistration";
@@ -18,6 +20,7 @@ export async function eventViewVersion(
   now = Date.now(),
   series: PatrolSeriesRow[] = [],
   publicRoster?: PublicRoster,
+  leadRosters: LeadRosterRow[] = [],
 ) {
   const view = JSON.stringify({
     events,
@@ -31,6 +34,10 @@ export async function eventViewVersion(
     // Privileged data remains organizer-only. The public projection/digest is
     // scoped to the SAME visible event IDs as the normal volunteer page.
     rosters: actor?.role === "organizer" && canViewEvents(actor) ? rosters : [],
+    leadOpen: events.map(
+      (event) => Boolean(event.leading) && patrolLeadOpen(event, now),
+    ),
+    leadRosters: canViewEvents(actor) ? leadRosters : [],
     publicRoster: canViewEvents(actor) ? publicRoster : undefined,
     actor: actor && {
       id: actor.id,

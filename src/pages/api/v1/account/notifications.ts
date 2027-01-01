@@ -35,7 +35,7 @@ export const POST: APIRoute = async ({ request }) => {
       )
       .run();
     if (!result.meta.changes)
-      throw new RequestError(403, "Organizer access is required.");
+      throw new RequestError(403, "Director access is required.");
     const response = Response.json(
       { message: "Email notifications saved." },
       { headers: { "Cache-Control": "no-store" } },

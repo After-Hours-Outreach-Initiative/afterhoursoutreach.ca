@@ -5,6 +5,7 @@ interface Props {
   decorative?: boolean;
   newVolunteerStyle?: "dot" | "outline" | "gradient" | "gradient-horizontal";
   medicMark?: boolean;
+  teamLead?: boolean;
   gradientId?: string;
   /** Unapproved applicants show a dashed outline instead of their category. */
   applicant?: boolean;
@@ -14,13 +15,15 @@ const {
   decorative = false,
   newVolunteerStyle = "gradient-horizontal",
   medicMark = false,
+  teamLead = false,
   gradientId: providedGradientId,
   applicant = false,
 } = Astro.props;
 const hasMedicMark =
   !applicant &&
   (category === "medic" || (category === "new-volunteer" && medicMark));
-const label = `${applicant ? "Applicant" : category === "medic" ? "Approved medic" : category === "new-volunteer" ? (hasMedicMark ? "New medic" : "New volunteer") : "Outreach Volunteer"}: registered`;
+const hasHat = teamLead && !applicant;
+const label = `${hasHat ? "Team lead, " : ""}${applicant ? "Applicant" : category === "medic" ? "Approved medic" : category === "new-volunteer" ? (hasMedicMark ? "New medic" : "New volunteer") : "Outreach Volunteer"}: registered`;
 const gradientId =
   !applicant &&
   category === "new-volunteer" &&
@@ -112,6 +115,18 @@ const horizontalGradient = newVolunteerStyle === "gradient-horizontal";
           <path d="M5.5 21.5V17a6.5 6.5 0 0 1 13 0v4.5Z" />
         </g>
       )}
+    {hasHat && (
+      // Lucide's hard-hat, filled in so it reads at roster size.
+      <g
+        class="team-lead-hat"
+        transform="translate(7.2 -1.2) scale(0.4)"
+        data-avatar-decoration="team-lead-hat"
+      >
+        <path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5" />
+        <path d="M4 15v-3a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v3" />
+        <rect x="2" y="15" width="20" height="4" rx="1" />
+      </g>
+    )}
   </svg>
 </span>
 
@@ -127,5 +142,15 @@ const horizontalGradient = newVolunteerStyle === "gradient-horizontal";
   svg {
     width: 100%;
     height: 100%;
+    /* The hat sits just above the head without resizing the avatar. */
+    overflow: visible;
+  }
+  .team-lead-hat,
+  .team-lead-hat path {
+    fill: #fbbf24;
+    stroke: #fbbf24;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 </style>

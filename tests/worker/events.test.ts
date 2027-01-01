@@ -1067,7 +1067,7 @@ describe(
           .all();
         assert.equal(audit.results.length, 2);
         assert.ok(
-          audit.results.every((row) => row.changed_fields === '["role"]'),
+          audit.results.every((row) => row.changed_fields === '["director"]'),
         );
       });
 
@@ -1127,7 +1127,9 @@ describe(
             await page.goto(`${origin}/volunteers/${alice.id}`, {
               waitUntil: "commit",
             });
-            await expect(page.getByLabel("Account role")).toBeDisabled();
+            await expect(
+              page.getByRole("checkbox", { name: "Director", exact: true }),
+            ).toBeDisabled();
             await expect(
               page.getByLabel("Active volunteer", { exact: true }),
             ).toBeDisabled();
@@ -1141,7 +1143,9 @@ describe(
             releaseScripts();
             await page.unroute("**/_astro/*.js", holdScripts);
           }
-          await expect(page.getByLabel("Account role")).toBeEnabled();
+          await expect(
+            page.getByRole("checkbox", { name: "Director", exact: true }),
+          ).toBeEnabled();
           await page.goto(`${origin}/events`);
           assert.equal(await page.locator("[data-action-notice]").count(), 0);
           const nav = page.locator(".mobile-nav");
@@ -1183,7 +1187,12 @@ describe(
             profileView.locator("[data-og-volunteer] button"),
           ).toBeFocused();
           await page.keyboard.press("Tab");
-          await expect(profileView.getByLabel("Account role")).toBeFocused();
+          await expect(
+            profileView.getByRole("checkbox", {
+              name: "Director",
+              exact: true,
+            }),
+          ).toBeFocused();
           assert.match(await profileView.innerText(), /PRIVATE HEALTH ANSWER/);
           await expect(
             page.getByRole("link", { name: "Back to volunteers" }),
@@ -1211,7 +1220,10 @@ describe(
                 profileView.getByLabel("Active volunteer", { exact: true }),
               ).toBeDisabled();
               await expect(
-                profileView.getByLabel("Account role"),
+                profileView.getByRole("checkbox", {
+                  name: "Director",
+                  exact: true,
+                }),
               ).toBeDisabled();
             },
           });
@@ -1278,16 +1290,28 @@ describe(
           await inPlaceAction(page, {
             endpoint: "/api/v1/organizer/action",
             form: profileView.locator("[data-organizer-role]"),
-            trigger: () =>
-              profileView.getByLabel("Account role").selectOption("organizer"),
+            trigger: async () => {
+              await profileView
+                .getByRole("checkbox", { name: "Director", exact: true })
+                .check();
+              await profileView
+                .getByRole("checkbox", { name: "Team lead", exact: true })
+                .check();
+              await profileView
+                .getByRole("button", { name: "Save roles", exact: true })
+                .click();
+            },
             updated: async () => {
-              await makeWaitingChangeNow(page, "Make");
+              await makeWaitingChangeNow(page, "Update");
+              for (const name of ["Director", "Team lead"])
+                await expect(
+                  profileView.getByRole("checkbox", { name, exact: true }),
+                ).toBeChecked();
               await expect(
-                profileView.getByLabel("Account role"),
-              ).toBeEnabled();
-              await expect(profileView.getByLabel("Account role")).toHaveValue(
-                "organizer",
-              );
+                profileView.locator(
+                  '.person-heading [data-avatar-decoration="team-lead-hat"]',
+                ),
+              ).toBeVisible();
             },
             loadingLabel: "Sending…",
           });
@@ -1307,13 +1331,28 @@ describe(
           await inPlaceAction(page, {
             endpoint: "/api/v1/organizer/action",
             form: profileView.locator("[data-organizer-role]"),
-            trigger: () =>
-              profileView.getByLabel("Account role").selectOption("volunteer"),
+            trigger: async () => {
+              await profileView
+                .getByRole("checkbox", { name: "Director", exact: true })
+                .uncheck();
+              await profileView
+                .getByRole("button", { name: "Save roles", exact: true })
+                .click();
+            },
             updated: async () => {
-              await makeWaitingChangeNow(page, "Make");
+              await makeWaitingChangeNow(page, "Update");
               await expect(
-                profileView.getByLabel("Account role"),
-              ).toBeEnabled();
+                profileView.getByRole("checkbox", {
+                  name: "Director",
+                  exact: true,
+                }),
+              ).not.toBeChecked();
+              await expect(
+                profileView.getByRole("checkbox", {
+                  name: "Team lead",
+                  exact: true,
+                }),
+              ).toBeChecked();
             },
             loadingLabel: "Sending…",
           });

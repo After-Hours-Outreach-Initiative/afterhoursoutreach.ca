@@ -1,3 +1,5 @@
+import { accountRoleKeys } from "../data/account-roles";
+import { openEmergencyContact } from "./emergency-contact";
 import { readPatrolActivity } from "./patrol-activity";
 import { updateLocalUrl } from "./local-history";
 import { vancouverInstant } from "../data/event-time";
@@ -543,7 +545,7 @@ onPageLoad((page) => {
     const active = document.activeElement;
     const restoreFocus = element.contains(active) || active === document.body;
     const selector = element.matches("[data-organizer-role]")
-      ? '[data-organizer-role] select[name="role"]'
+      ? '[data-organizer-role] button[type="submit"]'
       : element.matches(
             '[data-organizer-rejection], [data-organizer-status][data-access-kind="application"]',
           )
@@ -823,10 +825,12 @@ onPageLoad((page) => {
               : element.matches("[data-add-attendee]")
                 ? "Volunteers added"
                 : element.matches("[data-organizer-role]")
-                  ? "Account role saved"
-                  : element.matches("[data-organizer-rejection]")
-                    ? "Application rejected"
-                    : "Volunteer access saved";
+                  ? "Roles saved"
+                  : element.matches("[data-mark-attendance]")
+                    ? "Attendance saved"
+                    : element.matches("[data-organizer-rejection]")
+                      ? "Application rejected"
+                      : "Volunteer access saved";
       const message = element.querySelector<HTMLElement>("[data-form-message]");
       if (message) {
         message.hidden = true;
@@ -1075,6 +1079,20 @@ onPageLoad((page) => {
         : `# of naloxone kits distributed: ${distributed}`;
   });
 
+  form("[data-mark-attendance]", "/api/v1/events/action", (v) => ({
+    action: "mark-attendance",
+    id: str(v, "id"),
+    attended: str(v, "attended") ? str(v, "attended") === "true" : null,
+  }));
+
+  page.onDocument("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLElement>(
+      "[data-emergency-contact]",
+    );
+    if (button) void openEmergencyContact(button);
+  });
+
   form("[data-live-signup]", "/api/v1/events/action", (v) => ({
     action: str(v, "action"),
     id: str(v, "id"),
@@ -1165,9 +1183,12 @@ onPageLoad((page) => {
     "[data-organizer-role]",
     "/api/v1/organizer/action",
     (v) => ({
-      action: "role",
+      action: "roles",
       userId: str(v, "userId"),
-      role: str(v, "role"),
+      roles: Object.fromEntries(
+        accountRoleKeys.map((key) => [key, v.has(key)]),
+      ),
+      previous: JSON.parse(str(v, "previous")),
     }),
     refreshVolunteer,
   );

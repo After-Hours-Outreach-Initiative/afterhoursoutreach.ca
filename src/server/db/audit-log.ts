@@ -20,6 +20,7 @@ export interface AuditUser {
   role: "volunteer" | "organizer";
   category: AttendeeCategory;
   medicMark: boolean;
+  teamLead: boolean;
   approved: boolean;
 }
 
@@ -153,6 +154,7 @@ export async function listAuditUsers(
     SELECT actor.id, ${displayName("actor", "ap")} AS name, actor.role,
       ${attendeeCategorySql("actor.id")} AS category,
       ${medicMarkSql("actor.id")} AS medicMark,
+      actor.team_lead AS teamLead,
       coalesce(av.registration_approved, 0) AS approved
     FROM actors JOIN user actor ON actor.id = actors.id
     LEFT JOIN profile ap ON ap.user_id = actor.id
@@ -163,14 +165,16 @@ export async function listAuditUsers(
     )
     .bind(...permissionValues(actor))
     .all<
-      Omit<AuditUser, "medicMark" | "approved"> & {
+      Omit<AuditUser, "medicMark" | "teamLead" | "approved"> & {
         medicMark: number;
+        teamLead: number;
         approved: number;
       }
     >();
   return results.map((user) => ({
     ...user,
     medicMark: Boolean(user.medicMark),
+    teamLead: Boolean(user.teamLead),
     approved: Boolean(user.approved),
   }));
 }

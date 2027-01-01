@@ -795,7 +795,7 @@ test("events retain recurring dates, polling, actions and past events without fi
     const profile = await (
       await page.request.get(`/volunteers/${volunteer.id}`)
     ).text();
-    expect(profile).toContain("Organizer controls");
+    expect(profile).toContain("Director controls");
     expect(profile).not.toContain("OG volunteer");
   }).toPass({ timeout: 25_000 });
   await expect(

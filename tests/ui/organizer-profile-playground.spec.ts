@@ -382,12 +382,22 @@ test("active status, and account roles can be changed through the real controls"
     preview.getByRole("checkbox", { name: "Active volunteer", exact: true }),
   ).not.toBeChecked();
   await preview
-    .getByRole("combobox", { name: "Account role", exact: true })
-    .selectOption("organizer");
+    .getByRole("checkbox", { name: "Director", exact: true })
+    .check();
+  await preview
+    .getByRole("checkbox", { name: "Developer", exact: true })
+    .check();
+  await preview
+    .getByRole("button", { name: "Save roles", exact: true })
+    .click();
   await save();
   await expect(page.locator("[data-ui-profile-state]")).toContainText(
-    '"role": "organizer"',
+    '"director": true',
   );
+  for (const name of ["Director", "Developer"])
+    await expect(
+      preview.getByRole("checkbox", { name, exact: true }),
+    ).toBeChecked();
   await expect(preview.locator("[data-og-volunteer]")).toHaveCount(0);
 });
 

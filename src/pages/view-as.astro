@@ -22,7 +22,7 @@ try {
   throw error;
 }
 const viewer = await requestViewer(env.DB, Astro.request, actor);
-// Set when an organizer page sent them here because this viewer can't open it.
+// Set when a director page sent them here because this viewer can't open it.
 const blocked = Boolean(viewer) && Astro.url.searchParams.has("from");
 const people = (await listVolunteers(env.DB, actor, "", "name")).allRows
   .filter(
@@ -31,16 +31,30 @@ const people = (await listVolunteers(env.DB, actor, "", "name")).allRows
       person.active &&
       person.applicationApproved,
   )
-  .map(({ id, name, searchName, category, medicMark }) => ({
-    id,
-    name,
-    searchName,
-    category,
-    medicMark: Boolean(medicMark),
-  }));
-// An empty value returns to the organizer's own view.
+  .map(
+    ({
+      id,
+      name,
+      searchName,
+      role,
+      category,
+      medicMark,
+      teamLead,
+      operations,
+    }) => ({
+      id,
+      name,
+      searchName,
+      role,
+      category,
+      medicMark: Boolean(medicMark),
+      teamLead: Boolean(teamLead),
+      operations: Boolean(operations),
+    }),
+  );
+// An empty value returns to the director's own view.
 const views = [
-  { value: "", label: "Organizer (your view)" },
+  { value: "", label: "Director (your view)" },
   ...Object.entries(viewAsTypes).map(([value, { label }]) => ({
     value,
     label,

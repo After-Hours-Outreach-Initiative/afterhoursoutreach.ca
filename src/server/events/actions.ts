@@ -24,6 +24,7 @@ import {
   updatePatrolSeriesFrom,
   stopPatrolSeries,
 } from "@/server/db/events";
+import { markAttendance } from "@/server/db/patrol-leads";
 
 const id = z.string().min(1).max(200);
 const reason = z.string().trim().max(1000).default("");
@@ -47,6 +48,11 @@ function withoutOrientation(input: unknown) {
   );
 }
 const actionSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("mark-attendance"),
+    id,
+    attended: z.boolean().nullable(),
+  }),
   z.strictObject({
     action: z.literal("record-kits"),
     id,
@@ -143,6 +149,9 @@ export async function runEventAction(
 ) {
   let result: { operation?: string; message: string; id?: string };
   switch (input.action) {
+    case "mark-attendance":
+      result = await markAttendance(db, actor, input.id, input.attended);
+      break;
     case "record-kits":
       result = await recordKits(
         db,

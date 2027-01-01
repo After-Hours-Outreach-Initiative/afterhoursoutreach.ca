@@ -3,7 +3,7 @@ import type { EventRow, PublicRosterRow } from "@/server/db/events";
 import AttendeeAvatar from "./AttendeeAvatar.astro";
 interface Props {
   event: EventRow;
-  roster: Pick<PublicRosterRow, "category" | "medicMark">[];
+  roster: Pick<PublicRosterRow, "category" | "medicMark" | "teamLead">[];
 }
 const { event, roster } = Astro.props;
 const medics = event.medicConfirmed;
@@ -15,24 +15,23 @@ const outreachVolunteers = Math.max(
 ---
 
 <span class="event-attendance">
-  {
-    roster.length > 0 && (
-      <span class="event-attendance-row">
-        <span
-          class="event-avatar-row"
-          role="group"
-          aria-label={`${medics} approved medics, ${outreachVolunteers} outreach volunteer${outreachVolunteers === 1 ? "" : "s"} and ${newVolunteers} new volunteer${newVolunteers === 1 ? "" : "s"} registered`}
-        >
-          {roster.map((person) => (
-            <AttendeeAvatar
-              category={person.category}
-              medicMark={Boolean(person.medicMark)}
-            />
-          ))}
-        </span>
+  {roster.length > 0 && (
+    <span class="event-attendance-row">
+      <span
+        class="event-avatar-row"
+        role="group"
+        aria-label={`${medics} approved medics, ${outreachVolunteers} outreach volunteer${outreachVolunteers === 1 ? "" : "s"} and ${newVolunteers} new volunteer${newVolunteers === 1 ? "" : "s"} registered`}
+      >
+        {roster.map((person) => (
+          <AttendeeAvatar
+            category={person.category}
+            medicMark={Boolean(person.medicMark)}
+            teamLead={Boolean(person.teamLead)}
+          />
+        ))}
       </span>
-    )
-  }
+    </span>
+  )}
 </span>
 
 <style>

@@ -1,20 +1,20 @@
 ---
 title: Events
-description: Patrol visibility, sign-ups, and organizer management.
+description: Patrol visibility, sign-ups, and director management.
 ---
 
-Product rules for patrols, sign-ups, and organizer management. See
+Product rules for patrols, sign-ups, and director management. See
 [Event implementation](/implementation/events/) for API and persistence details.
 
 Patrols show up at the bottom of the `/volunteer` page. An
-active account with an organizer-approved application is required to view or
-sign up for patrols. Organizers retain access through their role.
+active account with a director-approved application is required to view or
+sign up for patrols. Directors retain access through their role.
 
 ## New volunteers
 
 New volunteers can sign up for any patrol, subject to its capacity, reserved places,
 new volunteer limit, and recurring signup window. They stay new until their first
-patrol ends. That patrol's roster keeps showing them as new. Organizers can mark
+patrol ends. That patrol's roster keeps showing them as new. Directors can mark
 an existing volunteer as OG, so they never count as new. A roster offers this, and
 undoing it, only on someone's first patrol; undoing never makes someone new again
 after that patrol. Neither sends an email.
@@ -27,16 +27,16 @@ volunteers who are no longer new are red.
 A list of event cards, each consists of the date,
 the start time, the meeting location, and how many spots are left. An event stays
 in the upcoming list, marked **Ongoing**, until its end time (11:30 p.m. by
-default), then moves to past events. Cards don't show the end time; organizers
+default), then moves to past events. Cards don't show the end time; directors
 see it when editing.
 
 Volunteers can register and unregister until each event's registration deadline,
 set in minutes after the start (30 by default), or until the event ends if that
 is sooner. After that, a registered volunteer's **Unregister** button stays greyed
-out until the event ends. Organizers can register and unregister themselves until it ends. Volunteers can
+out until the event ends. Directors can register and unregister themselves until it ends. Volunteers can
 see who else is registered until then too.
 
-From 12 hours before a patrol, organizers can record the naloxone kits before and
+From 12 hours before a patrol, directors can record the naloxone kits before and
 after it in one form on its card, the same at any time. Once both are in, the card
 shows the difference as the kits distributed. Either count can be corrected later.
 Volunteers don't see these counts.
@@ -50,7 +50,7 @@ There are 3 types of users:
 
 1. Visitor: not signed in
 2. Volunteer: signed in with an email
-3. Organizer: signed in with the organizer role
+3. Director: signed in with the director role
 
 ### 1. Visitors
 
@@ -66,7 +66,7 @@ badge and the sign up button turns into a cancel button.
 Volunteers awaiting application approval cannot view events. After application
 approval they can sign up for any patrol with a place for them.
 
-### 3. Organizers
+### 3. Directors
 
 Each event has an extra edit button and a roster details dropdown.
 
@@ -76,7 +76,7 @@ always has a date to edit.
 
 Saving a recurring date asks whether to apply the change to **This event**,
 **This and following events** or **All events**. Cancelling asks the same in
-the cancel form. Only the fields the organizer changed apply to the other
+the cancel form. Only the fields the director changed apply to the other
 dates. All events means every upcoming date, including dates edited on their
 own; this and following events skip those. Past dates never change with them.
 Changing how often the series repeats or its last date applies only to this and
@@ -104,7 +104,7 @@ see them but are disabled.
 
 A popup for editing event details, public visibility, or cancelling the event.
 The single **Public visibility** toggle shows the event to approved volunteers
-and opens registration when on; when off, only organizers and existing
+and opens registration when on; when off, only directors and existing
 registrants can see it, and volunteers can't register. Existing spots are
 not cancelled. New events default to off. “Public” does not grant visitor or
 pending-account access.
@@ -118,23 +118,23 @@ upcoming date applies its places again and emails registered volunteers.
 ### Event volunteers list
 
 The bottom of the event card has a roster details element that shows the list
-of volunteers when expanded. Organizers can add, edit, move, and remove
+of volunteers when expanded. Directors can add, edit, move, and remove
 volunteers at any time: before registration opens, while the event is closed or
 hidden, and after it has passed. Cancelled events can't change. Spots and medic and
 new volunteer places only limit volunteers. Adding or moving someone past them on
-an upcoming event asks the organizer to confirm; once an event starts, it doesn't
+an upcoming event asks the director to confirm; once an event starts, it doesn't
 ask. Spots can also be set below the number registered: nobody loses their place.
 
 New volunteers have a maximum but no reserved spots.
 
 **Edit volunteer** corrects the name, New volunteer, and Medic badges of someone
-an organizer added by name. People with accounts edit their own details. A move
+a director added by name. People with accounts edit their own details. A move
 can go to any other listed event, upcoming or past.
 
-When an account's upcoming registration is moved or removed, the organizer can
+When an account's upcoming registration is moved or removed, the director can
 add a reason message, and an email can optionally be sent to the volunteer
 including the reason message. Moving someone from a past event to an upcoming
 one emails them; other changes to past events don't. The
-organizer is prompted to save with or without email; no email is sent or queued
+director is prompted to save with or without email; no email is sent or queued
 unless they choose to send one. Event edits/cancellations and volunteer
 access/role changes use the same optional email prompt.

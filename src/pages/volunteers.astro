@@ -37,7 +37,7 @@ try {
       `/volunteer/sign-in?returnTo=${encodeURIComponent(listUrl)}`,
     );
   if (actor.role !== "organizer")
-    return new Response("Organizer access is required.", { status: 403 });
+    return new Response("Director access is required.", { status: 403 });
   const viewRedirect = await organizerPageRedirect(env.DB, Astro.request, {
     actor,
   });
@@ -66,7 +66,7 @@ try {
 <AccountLayout
   {context}
   title="Volunteers"
-  description="Organizer volunteer management."
+  description="Director volunteer management."
   signedIn
   organizer
   name={accountName}

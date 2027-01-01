@@ -17,7 +17,7 @@ https://github.com/twbs/icons/tree/v1.13.2/icons
 Their license is in `LICENSE.bootstrap-icons.txt`.
 
 The existing attendee avatars and cloud save-state icons intentionally retain
-their custom SVG artwork.
+their custom SVG artwork. The team lead's hat is Lucide's `hard-hat`, filled in.
 
 `MoonIcon.astro` is the site's brand mark. The application progress ring is a
 measurement graphic; its completion check uses Lucide.

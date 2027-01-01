@@ -18,7 +18,7 @@ The connection rules below describe the intended step when resumed; integration
 code remains present. See the [current implementation review](/implementation/privacy/#email-and-discord-data).
 
 New applicants submit the application form, confirm Naloxone 101 completion,
-connect Discord, then await organizer review.
+connect Discord, then await director review.
 
 1. The applicant consents on the website and in Discord to identity access and
    joining the After Hours Outreach server.
@@ -53,10 +53,10 @@ website account, a link, and verified full Discord membership.
 | Role      | Additional requirement                            |
 | --------- | ------------------------------------------------- |
 | Volunteer | None                                              |
-| Organizer | Website organizer status                          |
+| Director  | Website director status                           |
 | Medic     | Medic team selected and no longer a new volunteer |
 
-There is no Outreach or separate new volunteer role. Organizer status does not
+There is no Outreach or separate new volunteer role. Director status does not
 bypass active-account or application-approval requirements for Discord.
 Certification expiry is not an additional Discord-role eligibility condition.
 Patrol bookings do not change role eligibility; a first patrol ending can.
@@ -71,7 +71,7 @@ The integration never kicks or bans a member.
 
 ## Connection status
 
-The application tracker, account settings, and authorized organizer review show
+The application tracker, account settings, and authorized director review show
 connection and synchronization status. Linked identity, verified membership,
 and synchronized roles are distinct milestones. Pending and failed work remains
-visible so the person or organizer can follow up.
+visible so the person or director can follow up.

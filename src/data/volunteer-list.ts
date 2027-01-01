@@ -1,4 +1,5 @@
 import type { AttendeeCategory } from "./event-roster";
+import { roleBadges } from "./account-roles";
 import { auditCursor, auditFilters, auditLogUrl } from "./audit-log";
 
 // Preserve the existing review-queue URL while sharing the table's exact labels.
@@ -17,7 +18,9 @@ export const directoryRoles = {
   new: "New volunteer",
   volunteer: "Outreach Volunteer",
   medic: "Medic",
-  organizer: "Organizer",
+  operations: "Operations",
+  "team-lead": "Team lead",
+  organizer: "Director",
   developer: "Developer",
 } as const;
 export type DirectoryRole = keyof typeof directoryRoles;
@@ -26,37 +29,46 @@ export type DirectoryRole = keyof typeof directoryRoles;
 export function directoryRoleKeys(kind: DirectoryKind): DirectoryRole[] {
   return kind === "applications"
     ? ["volunteer", "medic"]
-    : ["new", "volunteer", "medic", "organizer", "developer"];
+    : (Object.keys(directoryRoles) as DirectoryRole[]);
 }
 
 export function directoryRole(
   person: Pick<
     DirectoryPerson,
-    "role" | "developerLabel" | "category" | "medicMark"
+    | "role"
+    | "developerLabel"
+    | "directorLabel"
+    | "teamLead"
+    | "operations"
+    | "category"
+    | "medicMark"
   >,
   kind: DirectoryKind,
 ): DirectoryRole {
   if (kind === "applications") return person.medicMark ? "medic" : "volunteer";
-  return person.role === "organizer"
-    ? person.developerLabel
-      ? "developer"
-      : "organizer"
-    : person.category === "new-volunteer"
+  return (
+    roleBadges(person)[0] ??
+    (person.category === "new-volunteer"
       ? "new"
       : person.category === "medic"
         ? "medic"
-        : "volunteer";
+        : "volunteer")
+  );
 }
 
-/** Medics can also be organizers or new volunteers, so go by the Medic badge. */
-function hasDirectoryRole(
+/** Every role a person has, for filters. {@link directoryRole} sorts by one. */
+export function heldDirectoryRoles(
   person: Parameters<typeof directoryRole>[0],
-  role: DirectoryRole,
   kind: DirectoryKind,
-) {
-  return role === "medic"
-    ? Boolean(person.medicMark)
-    : directoryRole(person, kind) === role;
+): DirectoryRole[] {
+  if (kind === "applications") return [directoryRole(person, kind)];
+  const roles: DirectoryRole[] = [
+    ...roleBadges(person),
+    ...(person.category === "new-volunteer" ? (["new"] as const) : []),
+    // Medics can also be directors or new volunteers, so go by the Medic badge.
+    ...(person.medicMark ? (["medic"] as const) : []),
+  ];
+  return roles.length ? roles : ["volunteer"];
 }
 
 /** Match the status column's precedence, including legacy approvals. */
@@ -129,6 +141,9 @@ export interface DirectoryPerson {
   developerLabel?: number;
   category: AttendeeCategory;
   medicMark: number;
+  directorLabel?: number;
+  teamLead?: number;
+  operations?: number;
   status: ApplicationStatus;
   applicationCompletedAt: number | null;
 }
@@ -156,7 +171,7 @@ export function directoryView<T extends DirectoryPerson>(
     state.approval.includes(person.status);
   const roleMatches = (person: T) =>
     !state.roles.length ||
-    state.roles.some((role) => hasDirectoryRole(person, role, kind));
+    heldDirectoryRoles(person, kind).some((role) => state.roles.includes(role));
   // Each filter's counts reflect the search and the other filter.
   const matching = searched.filter(roleMatches);
   const count = (status: ApplicationStatus) =>
@@ -166,7 +181,8 @@ export function directoryView<T extends DirectoryPerson>(
       role,
       searched.filter(
         (person) =>
-          statusMatches(person) && hasDirectoryRole(person, role, kind),
+          statusMatches(person) &&
+          heldDirectoryRoles(person, kind).includes(role),
       ).length,
     ]),
   ) as Partial<Record<DirectoryRole, number>>;

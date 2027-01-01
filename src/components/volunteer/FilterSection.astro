@@ -24,6 +24,7 @@ export interface FilterOption {
   person?: {
     category: AttendeeCategory;
     medicMark: boolean;
+    teamLead: boolean;
     applicant: boolean;
     organizer: boolean;
   };
@@ -88,6 +89,7 @@ const id = `${idPrefix}-${name}`;
                   <AttendeeAvatar
                     category={option.person.category}
                     medicMark={option.person.medicMark}
+                    teamLead={option.person.teamLead}
                     applicant={option.person.applicant}
                     decorative
                   />
