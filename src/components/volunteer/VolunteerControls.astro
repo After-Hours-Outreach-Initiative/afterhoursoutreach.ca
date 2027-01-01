@@ -7,6 +7,7 @@ import {
   heldRoles,
   type AccountRole,
 } from "@/data/account-roles";
+import { formatVestInterest } from "@/data/vests";
 interface Props {
   person: VolunteerRow;
 }
@@ -17,6 +18,14 @@ const locked = Boolean(person.accessLocked) && hasFullAccess(roles);
 const roleLocked = (key: AccountRole) =>
   locked ||
   (Boolean(person.accessLocked) && (key === "director" || key === "developer"));
+const vestChanges = [
+  person.ownVest
+    ? { change: "none", label: "Unmark as having own vest" }
+    : { change: "own", label: "Mark as having own vest" },
+  ...(person.vestInterestAt
+    ? [{ change: "clear-interest", label: "Remove vest interest" }]
+    : []),
+];
 const canMarkOg = !person.patrolApproved || Boolean(person.ogUnmarkable);
 ---
 
@@ -78,6 +87,35 @@ const canMarkOg = !person.patrolApproved || Boolean(person.ogUnmarkable);
         )}
         <p data-form-message role="status" hidden />
       </form>
+      <div class="volunteer-account-actions" data-vest-controls>
+        {person.vestInterestAt && (
+          <p class="volunteer-vest-interest">
+            Interested in a vest since{" "}
+            {formatVestInterest(person.vestInterestAt)}
+          </p>
+        )}
+        {vestChanges.map(({ change, label }) => (
+          <form
+            class="volunteer-form"
+            data-vest
+            action="/api/v1/organizer/action"
+            method="post"
+          >
+            <input type="hidden" name="userId" value={person.id} />
+            <input type="hidden" name="change" value={change} />
+            <button
+              class="btn btn-outline"
+              type="submit"
+              data-loading-label="Saving…"
+              data-volunteer-control
+              disabled
+            >
+              {label}
+            </button>
+            <p data-form-message role="status" hidden />
+          </form>
+        ))}
+      </div>
       {(canMarkOg || !locked) && (
         <div class="volunteer-account-actions">
           {canMarkOg && (
@@ -160,6 +198,16 @@ const canMarkOg = !person.patrolApproved || Boolean(person.ogUnmarkable);
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem 1.25rem;
+  }
+  .volunteer-vest-interest {
+    flex-basis: 100%;
+    color: #a1a1aa;
+  }
+  /* Each form is its own action, not a step after the one before it. */
+  .volunteer-account-actions > .volunteer-form {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: 0;
   }
   .volunteer-account-actions {
     display: flex;

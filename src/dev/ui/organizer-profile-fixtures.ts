@@ -230,6 +230,7 @@ export interface ProfileSimulationState {
   approved: boolean;
   patrol: boolean;
   active: boolean;
+  ownVest: boolean;
   roles: AccountRoles;
   rejection: string | null;
 }
@@ -291,6 +292,7 @@ export function readProfileState(
     approved: params.get("approved") === "1",
     patrol: params.get("patrol") === "1",
     active: params.get("active") === "1",
+    ownVest: params.get("ownVest") === "1",
     roles: Object.fromEntries(
       accountRoleKeys.map((key) => [key, params.getAll("role").includes(key)]),
     ) as AccountRoles,
@@ -304,7 +306,7 @@ export function profileStateQuery(
 ) {
   const query = profileQuery(options);
   query.set("simulated", "1");
-  for (const key of ["approved", "patrol", "active"] as const)
+  for (const key of ["approved", "patrol", "active", "ownVest"] as const)
     query.set(key, state[key] ? "1" : "0");
   for (const key of accountRoleKeys)
     if (state.roles[key]) query.append("role", key);
@@ -319,6 +321,7 @@ export function profileSimulationState(
     approved: Boolean(fixture.person.applicationApproved),
     patrol: Boolean(fixture.person.patrolApproved),
     active: Boolean(fixture.person.active),
+    ownVest: Boolean(fixture.person.ownVest),
     roles: heldRoles(fixture.person),
     rejection: fixture.person.applicationRejectionReason,
   };
@@ -450,6 +453,7 @@ export function createProfileFixture(
       applicationReadyForReview: Number(naloxone !== null),
       applicationRejectionReason: rejection,
       patrolApproved: Number(patrol),
+      ownVest: Number(state?.ownVest ?? false),
       ogUnmarkable: Number(patrol && !scenario.attended),
       upcomingSignups: Number(Boolean(scenario.booked)),
       accessLocked: Number(Boolean(scenario.accessLocked)),

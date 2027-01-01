@@ -326,6 +326,8 @@ const fieldLabels: Record<string, string> = {
   developer: "Developer role",
   teamLead: "Team lead",
   operations: "Operations role",
+  ownVest: "Own vest",
+  vestInterest: "Vest interest",
   attended: "Attendance",
   localTime: "Local start time",
   firstDate: "First patrol date",

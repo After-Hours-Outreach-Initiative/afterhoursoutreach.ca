@@ -293,6 +293,10 @@ export const volunteerStatus = sqliteTable(
     patrol_approved: integer({ mode: "boolean" }).notNull().default(false),
     approved_by: text().references(() => user.id),
     approved_at: timestamp(),
+    // Set by directors. Anyone else counts as needing a spare; see vests.ts.
+    own_vest: integer({ mode: "boolean" }).notNull().default(false),
+    // When they said they'd like to buy a vest. Not an order.
+    vest_interest_at: timestamp(),
     updated_at: timestamp().notNull(),
   },
   (table) => [
@@ -820,6 +824,14 @@ export const applicationSubmissionNotification = sqliteTable(
     ),
   ],
 );
+
+// One row once a director saves the counts; see vests.ts for the defaults.
+export const vestStock = sqliteTable("vest_stock", {
+  id: integer().primaryKey(),
+  spare: integer().notNull(),
+  for_sale: integer().notNull(),
+  updated_at: timestamp().notNull(),
+});
 
 export const patrolActivity = sqliteTable(
   "patrol_activity",

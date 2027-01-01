@@ -34,6 +34,7 @@ import {
   initRelevantTraining,
   showFormMessage as message,
 } from "./account-forms";
+import { formatVestInterest } from "../data/vests";
 import { onPageLoad } from "./page-lifecycle";
 onPageLoad((page) => {
   if (!document.querySelector("[data-account-layout]")) return;
@@ -60,6 +61,7 @@ onPageLoad((page) => {
       latest?: ApplicationAnswers;
       draftChanged?: boolean;
       alreadySubmitted?: boolean;
+      interestedAt?: number | null;
     } = await response.json();
     if (!response.ok)
       throw Object.assign(
@@ -482,6 +484,33 @@ onPageLoad((page) => {
     // Deletion intentionally discards unsynced answers too, unlike signing out.
     clearApplicationDraft(userId);
     location.replace(result.next ?? "/volunteer/sign-in?deleted");
+  });
+
+  form("[data-vest-interest-form]", async (element) => {
+    const { interestedAt } = await post("/api/v1/account/vest", {
+      userId: element.dataset.userId,
+      interested: element.dataset.interested === "true",
+    });
+    const panel = element.closest("[data-vest-interest]")!;
+    panel.querySelector<HTMLElement>("[data-vest-interest-ask]")!.hidden =
+      typeof interestedAt === "number";
+    if (typeof interestedAt === "number")
+      panel.querySelector("[data-vest-interest-date]")!.textContent =
+        formatVestInterest(interestedAt);
+    for (const other of panel.querySelectorAll<HTMLFormElement>(
+      "[data-vest-interest-form]",
+    )) {
+      other.hidden = other === element;
+      if (!other.hidden) other.querySelector("button")!.focus();
+    }
+  });
+
+  form("[data-vest-stock]", async (element, values) => {
+    const result = await post("/api/v1/organizer/vests", {
+      spare: Number(values.get("spare")),
+      forSale: Number(values.get("forSale")),
+    });
+    message(element, result.message!, "success");
   });
 
   form("[data-account-notifications]", async (element, values) => {

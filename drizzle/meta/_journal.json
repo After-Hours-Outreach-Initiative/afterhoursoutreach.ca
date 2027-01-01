@@ -379,6 +379,13 @@
       "when": 1798770032860,
       "tag": "0053_volunteer_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1798784831272,
+      "tag": "0054_volunteer_vests",
+      "breakpoints": true
     }
   ]
 }

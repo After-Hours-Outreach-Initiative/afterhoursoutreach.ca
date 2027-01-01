@@ -489,7 +489,7 @@ BEGIN
   DELETE FROM application_draft WHERE user_id=NEW.id;
   DELETE FROM application_draft_generation WHERE user_id=NEW.id;
   DELETE FROM discord_oauth WHERE user_id=NEW.id;
-  UPDATE volunteer_status SET active=0,updated_at=NEW.deleted_at WHERE user_id=NEW.id;
+  UPDATE volunteer_status SET active=0,own_vest=0,vest_interest_at=NULL,updated_at=NEW.deleted_at WHERE user_id=NEW.id;
   UPDATE signup SET status='cancelled',updated_at=NEW.deleted_at
     WHERE user_id=NEW.id AND status='confirmed'
       AND event_id IN (SELECT id FROM event WHERE starts_at>NEW.deleted_at);

@@ -22,6 +22,8 @@ import { accountContext } from "@/server/db/access";
 import { requestViewer } from "@/server/events/view-as";
 import { loadProfile, loadSubmittedApplication } from "@/server/db/profiles";
 import { createDatabase } from "@/server/db";
+import { loadVestInterest, loadVestStock } from "@/server/db/vests";
+import VestInterest from "@/components/volunteer/VestInterest.astro";
 import { accountDeletionFreshAge } from "@/server/db/account-deletion";
 import { volunteerStatus } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
@@ -39,6 +41,8 @@ const accountDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Vancouver",
   dateStyle: "long",
 });
+let vest: Awaited<ReturnType<typeof loadVestInterest>> = null;
+let vestsForSale = 0;
 let email = "";
 let legacyName = "";
 let userId = "";
@@ -57,11 +61,13 @@ try {
     (current.user.twoFactorEnabled && !current.session.twoFactorVerified)
   )
     return Astro.redirect("/volunteer/sign-in?returnTo=/volunteer/account");
-  [values, submission, applicationProgress] = await Promise.all([
+  [values, submission, applicationProgress, vest] = await Promise.all([
     loadProfile(env.DB, current.user.id),
     loadSubmittedApplication(env.DB, current.user.id),
     loadApplicationProgress(env.DB, current.user.id),
+    loadVestInterest(env.DB, current.user.id),
   ]);
+  if (vest) vestsForSale = (await loadVestStock(env.DB)).forSale;
   accountCreatedAt = current.user.createdAt;
   email = current.user.email;
   legacyName = current.user.name;
@@ -236,6 +242,13 @@ const contents = [
             </Fragment>
           </ApplicationProgressMini>
         </section>
+      )}
+      {vest && (
+        <VestInterest
+          {userId}
+          interestedAt={vest.interestedAt}
+          forSale={vestsForSale}
+        />
       )}
       <section class="volunteer-panel">
         <h2 id="account-settings-heading" data-contents-section>

@@ -10,6 +10,7 @@ import {
   type Actor,
 } from "./access";
 import {
+  ownVestSql,
   personDisplayNameSql,
   signupCategorySql,
   signupMedicMarkSql,
@@ -155,6 +156,7 @@ export interface LeadRosterRow {
   category: AttendeeCategory;
   medicMark: number;
   teamLead: number;
+  ownVest: number;
   attended: number | null;
 }
 
@@ -185,6 +187,7 @@ export async function listLeadRosters(
           })}, ''), 'Outreach Volunteer') END AS name,
         ${signupCategorySql()} AS category, ${signupMedicMarkSql()} AS medicMark,
         coalesce(u.team_lead, 0) AS teamLead,
+        ${ownVestSql("s.user_id")} AS ownVest,
         s.attended
       FROM signup s JOIN event e ON e.id = s.event_id
       LEFT JOIN user u ON u.id = s.user_id LEFT JOIN profile p ON p.user_id = s.user_id

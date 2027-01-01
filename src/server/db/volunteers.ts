@@ -77,6 +77,9 @@ export interface VolunteerRow {
   applicationReadyForReview: number;
   applicationRejectionReason: string | null;
   patrolApproved: number;
+  ownVest?: number;
+  /** When they asked about buying a vest. Only loaded for a profile. */
+  vestInterestAt?: number | null;
   /** Marked as an OG, with no patrol yet. Only loaded for a profile. */
   ogUnmarkable?: number;
   /** Sign-ups deactivating them would cancel. Only loaded for a profile. */
@@ -177,7 +180,7 @@ async function listPeople(
       `SELECT u.id, ${profileDisplayNameSql} AS name,
          ${profileDisplayNameSql} || ' ' || ${profileFullNameSql} AS searchName,
          ${applicationStatusSql} AS status, u.role, u.developer_label AS developerLabel, u.director_label AS directorLabel, u.team_lead AS teamLead, u.operations, u.two_factor_enabled AS twoFactorEnabled,
-        v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
+        v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.own_vest AS ownVest, v.updated_at AS updatedAt,
         ${applicationReadyForReviewSql} AS applicationReadyForReview,
         ${applicationCompletedAtSql} AS applicationCompletedAt,
         ${attendeeCategorySql("u.id")} AS category,
@@ -203,7 +206,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
   return db
     .prepare(
       `SELECT u.id, ${profileDisplayNameSql} AS name, u.role, u.developer_label AS developerLabel, u.director_label AS directorLabel, u.team_lead AS teamLead, u.operations, u.two_factor_enabled AS twoFactorEnabled,
-        v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.updated_at AS updatedAt,
+        v.active, v.registration_approved AS applicationApproved, v.application_rejection_reason AS applicationRejectionReason, v.patrol_approved AS patrolApproved, v.own_vest AS ownVest, v.updated_at AS updatedAt,
         v.patrol_approved = 1 AND v.approved_by IS NOT v.user_id AND NOT EXISTS (
           SELECT 1 FROM signup s JOIN event e ON e.id = s.event_id
           WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at <= ${nowMsSql}
@@ -211,6 +214,7 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
         (SELECT count(*) FROM signup s JOIN event e ON e.id = s.event_id
           WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at > ${nowMsSql}
         ) AS upcomingSignups,
+        v.vest_interest_at AS vestInterestAt,
         NOT ${accessManagerSql} AS accessLocked,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id

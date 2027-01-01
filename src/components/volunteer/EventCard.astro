@@ -17,6 +17,7 @@ import {
   vancouverInput,
 } from "@/data/event-time";
 import { signupDeadline } from "@/data/event-unregistration";
+import { vestsToBring } from "@/data/vests";
 import { kitCountsOpen } from "@/data/kit-counts";
 import PatrolActivity from "../PatrolActivity.astro";
 import KitCount from "./KitCount.astro";
@@ -260,6 +261,20 @@ const blocked =
       )}
     </div>
   </div>
+  {/* Outside the layout above, so the buttons stay put when it appears. */}
+  {typeof event.vestsNeeded === "number" &&
+    !preview &&
+    event.confirmed > 0 &&
+    (future || ongoing) &&
+    !event.cancelledAt && (
+      <p class="volunteer-event-vests" data-vests-needed>
+        {vestsToBring(
+          event.vestsNeeded,
+          event.newVolunteerVestsNeeded ?? 0,
+          event.spareVests ?? 0,
+        )}
+      </p>
+    )}
   {leading && <LeadEventRoster event={event} roster={leadRoster} />}
   {!organizer && !leading && endsAt > now && publicRoster.length > 0 && (
     <PublicEventRoster event={event} roster={publicRoster} />

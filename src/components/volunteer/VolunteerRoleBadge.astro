@@ -1,7 +1,7 @@
 ---
 import type { RoleBadge } from "@/data/account-roles";
 interface Props {
-  role: "new-volunteer" | "medic" | RoleBadge;
+  role: "new-volunteer" | "medic" | "own-vest" | RoleBadge;
 }
 
 const { role } = Astro.props;
@@ -16,7 +16,9 @@ const label =
           ? "Team lead"
           : role === "operations"
             ? "Operations"
-            : "New";
+            : role === "own-vest"
+              ? "Own vest"
+              : "New";
 ---
 
 <span
@@ -62,6 +64,11 @@ const label =
     border-color: #3730a3;
     background: #1e1b4b;
     color: #c7d2fe;
+  }
+  .volunteer-role-badge[data-volunteer-role="own-vest"] {
+    border-color: #52525b;
+    background: #18181b;
+    color: #d4d4d8;
   }
   .volunteer-role-badge[data-volunteer-role="team-lead"] {
     border-color: #92400e;

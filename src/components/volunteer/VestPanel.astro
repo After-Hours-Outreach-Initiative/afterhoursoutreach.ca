@@ -1,0 +1,97 @@
+---
+import { formatVestInterest, maxVests, type VestStock } from "@/data/vests";
+import type { VestInterestRow } from "@/server/db/vests";
+import CompactPersonName from "./CompactPersonName.astro";
+interface Props {
+  stock: VestStock;
+  people: VestInterestRow[];
+  returnTo: string;
+}
+const { stock, people, returnTo } = Astro.props;
+---
+
+<details class="volunteer-panel" data-vest-panel>
+  <summary class="text-xl">
+    Vests{people.length > 0 && ` (${people.length} interested)`}
+  </summary>
+  <form
+    class="volunteer-form mt-4"
+    data-vest-stock
+    action="/api/v1/organizer/vests"
+    method="post"
+  >
+    <div class="vest-stock-fields">
+      <label class="volunteer-field">
+        Spares to lend
+        <input
+          name="spare"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max={maxVests}
+          step="1"
+          value={stock.spare}
+          required
+        />
+      </label>
+      <label class="volunteer-field">
+        On hand to sell
+        <input
+          name="forSale"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max={maxVests}
+          step="1"
+          value={stock.forSale}
+          required
+        />
+      </label>
+    </div>
+    <button class="btn btn-outline" type="submit" data-loading-label="Saving…">
+      Save
+    </button>
+    <p data-form-message role="status" hidden></p>
+  </form>
+  {people.length > 0 && (
+    <>
+      <h3 class="mt-6 text-lg">Interested</h3>
+      <ul class="vest-interest-people" role="list">
+        {people.map((person) => (
+          <li>
+            <CompactPersonName
+              name={person.name}
+              href={`/volunteers/${encodeURIComponent(person.id)}?returnTo=${encodeURIComponent(returnTo)}`}
+              data-volunteer-profile-link
+            />
+            <time datetime={new Date(person.interestedAt).toISOString()}>
+              {formatVestInterest(person.interestedAt)}
+            </time>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+</details>
+
+<style>
+  .vest-stock-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 12rem));
+    gap: 1rem;
+  }
+  .vest-interest-people {
+    margin-top: 0.75rem;
+  }
+  .vest-interest-people li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    border-top: 1px solid #27272a;
+    padding: 0.75rem 0;
+  }
+  .vest-interest-people time {
+    color: #a1a1aa;
+  }
+</style>

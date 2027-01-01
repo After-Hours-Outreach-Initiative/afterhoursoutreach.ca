@@ -323,6 +323,9 @@ function initializeProfileSimulator() {
       } else if (form.hasAttribute("data-og-volunteer")) {
         next.patrol = values.get("og") === "true";
         selector = '[data-og-volunteer] button[type="submit"]';
+      } else if (form.hasAttribute("data-vest")) {
+        next.ownVest = values.get("change") === "own";
+        selector = '[data-vest] button[type="submit"]';
       } else {
         next.approved = values.has("applicationApproved");
         next.active = values.has("active");

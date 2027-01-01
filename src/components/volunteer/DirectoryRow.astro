@@ -37,6 +37,7 @@ const data: DirectoryPerson = {
   developerLabel: person.developerLabel,
   directorLabel: person.directorLabel,
   operations: person.operations,
+  ownVest: person.ownVest,
   category,
   medicMark,
   teamLead,
@@ -68,6 +69,9 @@ const data: DirectoryPerson = {
       {!applications && <RoleBadges {person} />}
       {!applications && category === "new-volunteer" && <NewVolunteerBadge />}
       {Boolean(medicMark) && <VolunteerRoleBadge role="medic" />}
+      {!applications && Boolean(person.ownVest) && (
+        <VolunteerRoleBadge role="own-vest" />
+      )}
     </div>
     {applications && (
       <div class="directory-item-meta">
