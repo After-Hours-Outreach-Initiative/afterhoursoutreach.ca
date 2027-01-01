@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   createLocalAccount,
   signInLocalAuthenticatorAccount,
@@ -15,30 +15,16 @@ test.beforeEach(async ({ page, baseURL }) => {
   });
 });
 
-async function expectComingSoon(page: Page) {
-  const settings = page.locator("[data-factor-settings]");
-  await expect(settings).toHaveAttribute("aria-disabled", "true");
-  await expect(
-    settings.getByRole("heading", { name: "Two-factor authentication" }),
-  ).toHaveCSS("color", "rgb(161, 161, 170)");
-  await expect(
-    settings.getByText("Coming soon.", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    settings.locator("form, button, input, summary, [data-factor-setup]"),
-  ).toHaveCount(0);
-}
-
-test("authenticator settings are greyed out and setup is unavailable", async ({
+test("authenticator settings are hidden and setup is unavailable", async ({
   page,
   baseURL,
 }) => {
   await createLocalAccount(page.request, baseURL!);
   await page.goto("/volunteer/account");
-  for (const width of [1280, 375, 320]) {
-    await page.setViewportSize({ width, height: 812 });
-    await expectComingSoon(page);
-  }
+  await expect(
+    page.getByRole("heading", { name: "Account settings" }),
+  ).toBeVisible();
+  await expect(page.getByText("Two-factor authentication")).toHaveCount(0);
   const enabled = await page.request.post("/api/v1/auth/two-factor/enable", {
     headers: { origin: baseURL! },
     data: { method: "totp" },
@@ -54,16 +40,17 @@ test("authenticator settings are greyed out and setup is unavailable", async ({
   expect(confirmed.status()).toBe(403);
 });
 
-test("existing authenticators stay enabled while settings are coming soon", async ({
+test("existing authenticators stay enabled while setup is unavailable", async ({
   page,
   baseURL,
 }) => {
   const user = await signInLocalAuthenticatorAccount(page.request, baseURL!);
   await page.goto("/volunteer/account");
-  await expectComingSoon(page);
-  await expect(page.locator("[data-factor-settings]")).toContainText(
+  const settings = page.locator("[data-factor-settings]");
+  await expect(settings).toContainText(
     "Your authenticator is enabled. It is required each time you sign in.",
   );
+  await expect(settings.locator("form, button, input, summary")).toHaveCount(0);
   const current = await page.request.get("/api/v1/auth/get-session");
   const session = await current.json();
   expect(session.user.id).toBe(user.id);

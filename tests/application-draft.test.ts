@@ -8,10 +8,10 @@ import {
   sameDraftAnswers,
 } from "../src/data/application-draft";
 import {
-  birthDateDraftValue,
-  birthDateParts,
-  canonicalBirthDate,
-} from "../src/data/application-birth-date";
+  canonicalDate,
+  dateDraftValue,
+  dateParts,
+} from "../src/data/date-input";
 
 test("drafts accept unfinished answers without trimming, date checks, or consent", () => {
   assert.deepEqual(applicationDraftAnswersSchema.parse({}).teams, []);
@@ -45,25 +45,25 @@ test("drafts accept unfinished answers without trimming, date checks, or consent
     '["23","","19"]',
     '["010","4","1990"]',
   ]) {
-    const parts = birthDateParts(value);
+    const parts = dateParts(value);
     const restored = applicationDraftAnswersSchema.parse({
-      birthDate: birthDateDraftValue(parts),
-      certificationExpiry: birthDateDraftValue(parts),
+      birthDate: dateDraftValue(parts),
+      certificationExpiry: dateDraftValue(parts),
     });
-    assert.deepEqual(birthDateParts(restored.birthDate), parts);
-    assert.deepEqual(birthDateParts(restored.certificationExpiry), parts);
+    assert.deepEqual(dateParts(restored.birthDate), parts);
+    assert.deepEqual(dateParts(restored.certificationExpiry), parts);
   }
   assert.equal(
-    canonicalBirthDate({ day: "3", month: "4", year: "1990" }),
+    canonicalDate({ day: "3", month: "4", year: "1990" }),
     "1990-04-03",
   );
   assert.equal(
-    canonicalBirthDate({ day: "29", month: "2", year: "2028" }),
+    canonicalDate({ day: "29", month: "2", year: "2028" }),
     "2028-02-29",
   );
-  assert.equal(canonicalBirthDate({ day: "29", month: "2", year: "2027" }), "");
+  assert.equal(canonicalDate({ day: "29", month: "2", year: "2027" }), "");
   assert.equal(
-    canonicalBirthDate({ day: "14", month: "10", year: "1899" }),
+    canonicalDate({ day: "14", month: "10", year: "1899" }),
     "1899-10-14",
   );
 });

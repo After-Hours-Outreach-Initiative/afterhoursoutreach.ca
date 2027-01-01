@@ -139,7 +139,7 @@ export const auditActions: AuditAction[] = [
   entry(
     "event",
     "series_occurrence_created",
-    "Created recurring event",
+    "Scheduled event from recurring event",
     "create",
     ["scheduled", "from its recurring event"],
   ),

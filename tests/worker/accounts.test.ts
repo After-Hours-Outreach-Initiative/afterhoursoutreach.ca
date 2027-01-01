@@ -1686,8 +1686,7 @@ describe(
         initialCookie,
       );
       const html = await account.text();
-      assert.match(html, /Coming soon\./);
-      assert.match(html, /data-factor-settings[^>]*aria-disabled="true"/);
+      assert.doesNotMatch(html, /data-factor-settings|Two-factor/);
       assert.doesNotMatch(
         html,
         /data-enable-factor|data-confirm-factor|data-disable-factor/,
@@ -1747,7 +1746,6 @@ describe(
       );
       const enrolledHTML = await enrolledPage.text();
       assert.match(enrolledHTML, /Your authenticator is enabled\./);
-      assert.match(enrolledHTML, /Coming soon\./);
       assert.doesNotMatch(
         enrolledHTML,
         /data-enable-factor|data-confirm-factor|data-disable-factor/,

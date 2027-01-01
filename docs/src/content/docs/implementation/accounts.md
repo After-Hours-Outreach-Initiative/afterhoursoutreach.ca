@@ -121,7 +121,8 @@ Organizers manage application approval, active status, new volunteer status, and
 a verified email and approved application. Role changes take effect on the
 target's next request without ending their sessions. The last active organizer cannot be demoted/deactivated.
 Two-factor authentication is optional for organizers and volunteers; accounts
-that enable it must complete it when signing in. Full profile
+that enable it must complete it when signing in. New setup is paused, so the
+account page shows it only to accounts that already use it. Full profile
 views are logged atomically before answers are returned; lists/rosters contain
 names, not sensitive answers.
 
