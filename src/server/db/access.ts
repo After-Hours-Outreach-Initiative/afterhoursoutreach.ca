@@ -165,6 +165,27 @@ export function writePermission(organizer = false) {
     AND (u.two_factor_enabled=0 OR s.two_factor_verified=1)
     ${organizer ? "AND u.role='organizer' AND v.active=1" : ""})`;
 }
+/** Only developers give or remove director and developer access. Directors can
+ * when no active developer is left, so the site never loses its last way to do
+ * so. Binds the actor's id. */
+export const accessManagerSql = (() => {
+  const developer = `SELECT 1 FROM user d JOIN volunteer_status dv ON dv.user_id=d.id
+    WHERE d.role='organizer' AND d.developer_label=1
+    AND dv.active=1 AND d.deleted_at IS NULL`;
+  return `(EXISTS(${developer} AND d.id=?) OR NOT EXISTS(${developer}))`;
+})();
+export const requireAccessManager = async (db: Env["DB"], actor: Actor) => {
+  if (
+    !(await db
+      .prepare(`SELECT 1 WHERE ${accessManagerSql}`)
+      .bind(actor.id)
+      .first())
+  )
+    throw new RequestError(
+      403,
+      "Only developers can change who has director or developer access.",
+    );
+};
 export const permissionValues = (actor: Actor) => [
   actor.id,
   actor.sessionId,

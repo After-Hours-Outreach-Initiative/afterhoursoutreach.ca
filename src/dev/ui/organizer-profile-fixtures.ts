@@ -25,6 +25,7 @@ interface ProfileScenario {
   attended?: boolean;
   inactive?: boolean;
   organizer?: boolean;
+  accessLocked?: boolean;
 }
 
 /** Only states an organizer can actually see: unsubmitted drafts stay private. */
@@ -133,6 +134,29 @@ export const organizerProfileScenarios: ProfileScenario[] = import.meta.env.DEV
         attended: true,
         patrol: true,
         organizer: true,
+      },
+      {
+        id: "volunteer-seen-by-director",
+        group: "Volunteer access",
+        label: "Volunteer, seen by a director",
+        description:
+          "Directors can't give Director or Developer; only developers can.",
+        approved: true,
+        attended: true,
+        patrol: true,
+        accessLocked: true,
+      },
+      {
+        id: "director-seen-by-director",
+        group: "Volunteer access",
+        label: "Director, seen by another director",
+        description:
+          "Only developers can change or deactivate someone with full access.",
+        approved: true,
+        attended: true,
+        patrol: true,
+        organizer: true,
+        accessLocked: true,
       },
       {
         id: "historic-approval",
@@ -428,6 +452,7 @@ export function createProfileFixture(
       patrolApproved: Number(patrol),
       ogUnmarkable: Number(patrol && !scenario.attended),
       upcomingSignups: Number(Boolean(scenario.booked)),
+      accessLocked: Number(Boolean(scenario.accessLocked)),
       updatedAt: timestamp,
       twoFactorEnabled: Number(Boolean(scenario.organizer)),
     },

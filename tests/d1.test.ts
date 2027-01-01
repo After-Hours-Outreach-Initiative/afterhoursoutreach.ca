@@ -61,6 +61,7 @@ import {
 import { RequestError } from "../src/server/http";
 import {
   setRole,
+  findVolunteer,
   setRoles,
   listVolunteers,
   listApplications,
@@ -293,6 +294,9 @@ test("directors set several roles at once; stale pages, volunteers and unapprove
       "SELECT role, developer_label AS developer, director_label AS director, team_lead AS lead, operations FROM user WHERE id='person'",
     ).first();
   const both = { ...noRoles, director: true, developer: true };
+  await env.DB.prepare(
+    "UPDATE user SET developer_label=1, director_label=1 WHERE id='manual-organizer'",
+  ).run();
 
   await assert.rejects(
     setRoles(env.DB, person, "person", both),
@@ -363,6 +367,59 @@ test("directors set several roles at once; stale pages, volunteers and unapprove
       }),
       statusError(409),
     );
+});
+
+test("only developers change directors and developers, until no active developer is left", async () => {
+  const director = await manualRosterActor("manual-organizer", "organizer");
+  const developer = await manualRosterActor("developer", "organizer");
+  await manualRosterActor("other-director", "organizer");
+  await manualRosterActor("person", "volunteer");
+  await env.DB.prepare(
+    "UPDATE user SET developer_label=1 WHERE id='developer'",
+  ).run();
+  const locked = async (actor: Actor) =>
+    (await findVolunteer(env.DB, actor, "person"))?.accessLocked;
+  const deactivate = async (actor: Actor, userId: string) =>
+    setVolunteerStatus(env.DB, actor, {
+      userId,
+      version: (await findVolunteer(env.DB, actor, userId))!.updatedAt,
+      active: false,
+    });
+  const directorRole = { ...noRoles, director: true };
+  const lead = { ...noRoles, teamLead: true };
+
+  assert.deepEqual([await locked(director), await locked(developer)], [1, 0]);
+  // Directors can't give, take or add to full access, including their own.
+  for (const [id, roles] of [
+    ["person", directorRole],
+    ["person", { ...noRoles, developer: true }],
+    ["other-director", noRoles],
+    ["other-director", { ...directorRole, teamLead: true }],
+    ["manual-organizer", { ...directorRole, developer: true }],
+    ["developer", noRoles],
+  ] as const)
+    await assert.rejects(
+      setRoles(env.DB, director, id, roles),
+      statusError(403),
+    );
+  await assert.rejects(
+    setRole(env.DB, director, "person", "organizer"),
+    statusError(403),
+  );
+  for (const id of ["other-director", "developer"])
+    await assert.rejects(deactivate(director, id), statusError(403));
+
+  await setRoles(env.DB, director, "person", lead);
+  await deactivate(developer, "other-director");
+  await setRoles(env.DB, developer, "person", directorRole);
+  await setRoles(env.DB, developer, "person", noRoles);
+  await deactivate(director, "person");
+
+  await env.DB.prepare(
+    "UPDATE volunteer_status SET active=0 WHERE user_id='developer'",
+  ).run();
+  assert.equal(await locked(director), 0);
+  await setRoles(env.DB, director, "other-director", noRoles);
 });
 
 test("team leads take attendance, record kits and see emergency contacts only on patrols they are registered for", async () => {

@@ -57,12 +57,14 @@ test("organizer profile catalogue exposes every real profile state without accou
     medic: "",
     inactive: "",
     organizer: "",
+    "volunteer-seen-by-director": "",
+    "director-seen-by-director": "",
     "historic-approval": "Mark as OG volunteer",
     "legacy-application": "",
     "profile-updated": "",
     "legacy-patrol": "Unmark as OG volunteer",
   };
-  await expect(page.locator("[data-ui-profile-scenario]")).toHaveCount(16);
+  await expect(page.locator("[data-ui-profile-scenario]")).toHaveCount(18);
   for (const [id, step] of Object.entries(states)) {
     await page.locator(`[data-ui-profile-scenario="${id}"]`).click();
     await expect(
@@ -338,6 +340,37 @@ test("real organizer controls simulate success, errors and pending saves", async
     .click();
   await expect(button).toBeEnabled();
   await expect(button).toHaveText("Mark as OG volunteer");
+});
+
+test("directors change volunteers' roles but not who has full access", async ({
+  page,
+}) => {
+  const role = (name: string) =>
+    page.getByRole("checkbox", { name, exact: true });
+  const save = page.getByRole("button", { name: "Save roles", exact: true });
+  const deactivate = page.getByRole("button", {
+    name: "Deactivate account",
+    exact: true,
+  });
+  const open = (scenario: string) =>
+    page.goto(
+      `/dev/ui/organizer-profile/preview?scenario=${scenario}&latency=0`,
+    );
+
+  await open("volunteer-seen-by-director");
+  for (const name of ["Team lead", "Operations"])
+    await expect(role(name)).toBeEnabled();
+  for (const name of ["Director", "Developer"])
+    await expect(role(name)).toBeDisabled();
+  await expect(save).toBeEnabled();
+  await expect(deactivate).toBeEnabled();
+
+  await open("director-seen-by-director");
+  await expect(role("Director")).toBeChecked();
+  for (const name of ["Director", "Developer", "Team lead", "Operations"])
+    await expect(role(name)).toBeDisabled();
+  await expect(save).toHaveCount(0);
+  await expect(deactivate).toHaveCount(0);
 });
 
 test("access email failures update only fictional state", async ({ page }) => {
