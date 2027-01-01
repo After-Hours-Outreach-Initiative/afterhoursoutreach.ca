@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { calendarEventLink } from "../helpers/event-calendar";
 import {
   signInLocalAuthenticatorAccount,
   createLocalAccount,
@@ -119,7 +120,8 @@ test("calendar anchors keep local history when returning from another tab", asyn
   await page.goto("/events");
   const initial = page.url();
   const index = await page.evaluate(() => history.state.index);
-  await page.locator("[data-calendar-event]:visible").first().click();
+  const { link } = await calendarEventLink(page);
+  await link.click();
   await expect.poll(() => new URL(page.url()).hash).not.toBe("");
   const selected = page.url();
   expect(await page.evaluate(() => history.state.index)).toBe(index);

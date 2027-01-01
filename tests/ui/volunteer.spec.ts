@@ -1,6 +1,7 @@
 import { makeWaitingRequest } from "../helpers/pending-action";
 import { calendarMonthStart } from "../../src/data/event-calendar";
 import { expect, test } from "@playwright/test";
+import { calendarEventLink } from "../helpers/event-calendar";
 import {
   addCalendarDays,
   formatEventDate,
@@ -151,10 +152,7 @@ for (const { device, ios } of [
     )
       .locator('[data-switch-user="local-fixture-user-dana"]')
       .click();
-    // Scripts reveal the month buttons, and handle date taps from then on.
-    await expect(page.locator('[data-calendar-step="next"]')).toBeVisible();
-    const link = page.locator("[data-calendar-event]").last();
-    const id = await link.getAttribute("data-calendar-event");
+    const { id, link } = await calendarEventLink(page);
     const card = page.locator(`[data-live-event="${id}"]`);
     await link.click();
     await expect(page).toHaveURL(new RegExp(`#event-${id}$`));
@@ -169,6 +167,8 @@ for (const { device, ios } of [
         .locator(".app-dock")
         .evaluate((dock) => innerHeight - dock.getBoundingClientRect().bottom),
     ).toBeCloseTo(0, 0);
+    // The highlight starts once the page stops scrolling.
+    await expect(card).toHaveAttribute("data-calendar-highlight", "");
     await page.goBack();
     await expect(page).not.toHaveURL(/#event-/);
     await expect(link).toBeInViewport();
