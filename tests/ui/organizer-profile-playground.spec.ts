@@ -348,11 +348,13 @@ test("access email failures update only fictional state", async ({ page }) => {
   const preview = page.frameLocator("[data-ui-profile-frame]");
   await showPreview(page);
   const deactivate = preview.getByRole("button", {
-    name: "Deactivate volunteer",
+    name: "Deactivate account",
     exact: true,
   });
   await deactivate.click();
-  const confirm = preview.getByRole("dialog", { name: /^Deactivate .+\?$/ });
+  const confirm = preview.getByRole("dialog", {
+    name: /^Deactivate .+'s account\?$/,
+  });
   await expect(confirm).toContainText(
     "Their upcoming sign-up will be cancelled, and reactivating them won't bring it back.",
   );
@@ -369,7 +371,7 @@ test("access email failures update only fictional state", async ({ page }) => {
   await expect(saved).toContainText("change is saved");
   await saved.getByRole("button", { name: "Close" }).click();
   await expect(
-    preview.getByRole("button", { name: "Reactivate volunteer", exact: true }),
+    preview.getByRole("button", { name: "Reactivate account", exact: true }),
   ).toBeEnabled();
 });
 
@@ -387,20 +389,22 @@ test("active status, and account roles can be changed through the real controls"
   };
   await showPreview(page);
   await preview
-    .getByRole("button", { name: "Deactivate volunteer", exact: true })
+    .getByRole("button", { name: "Deactivate account", exact: true })
     .click();
-  const confirm = preview.getByRole("dialog", { name: /^Deactivate .+\?$/ });
+  const confirm = preview.getByRole("dialog", {
+    name: /^Deactivate .+'s account\?$/,
+  });
   await expect(confirm).toContainText("They have no upcoming sign-ups.");
   await confirm
     .getByRole("button", { name: "Deactivate", exact: true })
     .click();
   await save();
   await preview
-    .getByRole("button", { name: "Reactivate volunteer", exact: true })
+    .getByRole("button", { name: "Reactivate account", exact: true })
     .click();
   await save();
   await expect(
-    preview.getByRole("button", { name: "Deactivate volunteer", exact: true }),
+    preview.getByRole("button", { name: "Deactivate account", exact: true }),
   ).toBeEnabled();
   await expect(
     preview.getByRole("checkbox", {

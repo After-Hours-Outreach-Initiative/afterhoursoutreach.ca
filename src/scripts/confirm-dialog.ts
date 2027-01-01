@@ -92,7 +92,7 @@ export const confirmEventUnregistration = (form: HTMLFormElement) =>
 export const confirmDeactivation = (form: HTMLFormElement) => {
   const count = Number(form.dataset.upcomingSignups);
   return confirmAction(form, {
-    title: `Deactivate ${form.dataset.confirmDeactivation}?`,
+    title: `Deactivate ${form.dataset.confirmDeactivation}'s account?`,
     description: `They will lose access and get an email. ${
       count
         ? `Their ${count === 1 ? "upcoming sign-up" : `${count} upcoming sign-ups`} will be cancelled, and reactivating them won't bring ${count === 1 ? "it" : "them"} back.`

@@ -1132,7 +1132,7 @@ describe(
             ).toBeDisabled();
             await expect(
               page.getByRole("button", {
-                name: "Reactivate volunteer",
+                name: "Reactivate account",
                 exact: true,
               }),
             ).toBeDisabled();
@@ -1181,18 +1181,26 @@ describe(
             .waitFor();
           await expect(
             profileView.getByRole("button", {
-              name: "Reactivate volunteer",
+              name: "Reactivate account",
               exact: true,
             }),
           ).toBeEnabled();
-          await profileView.locator("[data-og-volunteer] button").focus();
-          await page.keyboard.press("Tab");
-          await expect(
-            profileView.getByRole("checkbox", {
-              name: "Director",
+          await profileView
+            .getByRole("button", { name: "Save roles", exact: true })
+            .focus();
+          for (const next of [
+            profileView.getByLabel("Email them about this change", {
               exact: true,
             }),
-          ).toBeFocused();
+            profileView.locator("[data-og-volunteer] button"),
+            profileView.getByRole("button", {
+              name: "Reactivate account",
+              exact: true,
+            }),
+          ]) {
+            await page.keyboard.press("Tab");
+            await expect(next).toBeFocused();
+          }
           assert.match(await profileView.innerText(), /PRIVATE HEALTH ANSWER/);
           await expect(
             page.getByRole("link", { name: "Back to volunteers" }),
@@ -1218,7 +1226,7 @@ describe(
             pending: async () => {
               await expect(
                 profileView.getByRole("button", {
-                  name: "Reactivate volunteer",
+                  name: "Reactivate account",
                   exact: true,
                 }),
               ).toBeDisabled();
@@ -1265,7 +1273,7 @@ describe(
             trigger: () =>
               page
                 .getByRole("button", {
-                  name: "Reactivate volunteer",
+                  name: "Reactivate account",
                   exact: true,
                 })
                 .click(),
@@ -1273,7 +1281,7 @@ describe(
               await makeWaitingChangeNow(page, "Reactivate");
               await expect(
                 page.getByRole("button", {
-                  name: "Deactivate volunteer",
+                  name: "Deactivate account",
                   exact: true,
                 }),
               ).toBeEnabled();
@@ -1432,12 +1440,14 @@ describe(
             trigger: async () => {
               await profileView
                 .getByRole("button", {
-                  name: "Deactivate volunteer",
+                  name: "Deactivate account",
                   exact: true,
                 })
                 .click();
               await page
-                .getByRole("dialog", { name: "Deactivate Sample Alice V.?" })
+                .getByRole("dialog", {
+                  name: "Deactivate Sample Alice V.'s account?",
+                })
                 .getByRole("button", { name: "Deactivate", exact: true })
                 .click();
             },
@@ -1449,7 +1459,7 @@ describe(
           });
           await expect(
             profileView.getByRole("button", {
-              name: "Deactivate volunteer",
+              name: "Deactivate account",
               exact: true,
             }),
           ).toBeEnabled();
