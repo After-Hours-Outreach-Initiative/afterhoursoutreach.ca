@@ -329,6 +329,13 @@ export const emailPreviews: EmailPreview[] = [
         rolesChangedEmail(noRoles, { ...noRoles, teamLead: true }),
       ),
       notification(
+        "Director to operations",
+        rolesChangedEmail(
+          { ...noRoles, director: true },
+          { ...noRoles, operations: true },
+        ),
+      ),
+      notification(
         "Back to volunteer",
         rolesChangedEmail({ ...noRoles, director: true }, noRoles),
       ),

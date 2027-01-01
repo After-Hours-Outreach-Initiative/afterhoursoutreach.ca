@@ -136,5 +136,5 @@ add a reason message, and an email can optionally be sent to the volunteer
 including the reason message. Moving someone from a past event to an upcoming
 one emails them; other changes to past events don't. The
 director is prompted to save with or without email; no email is sent or queued
-unless they choose to send one. Event edits/cancellations and volunteer
-access/role changes use the same optional email prompt.
+unless they choose to send one. Event edits/cancellations use the same optional
+email prompt.

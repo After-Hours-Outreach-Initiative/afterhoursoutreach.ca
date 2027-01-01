@@ -10,16 +10,6 @@ export type AccountRole = keyof typeof accountRoles;
 export type AccountRoles = Record<AccountRole, boolean>;
 export const accountRoleKeys = Object.keys(accountRoles) as AccountRole[];
 
-/** What each role means, shown beside its checkbox. */
-export const accountRoleHelp: Record<AccountRole, string> = {
-  director: "Reviews applications and manages volunteers and events.",
-  developer: "Builds the website. Same access as a director.",
-  teamLead:
-    "Takes attendance, records kits, and sees emergency contacts on their patrols.",
-  operations:
-    "Helps run AHOI behind the scenes: partnerships, training, policies, and supplies.",
-};
-
 /** Stored flags. `role` alone decides access; `developerLabel` hides Director
  * unless `directorLabel` says the person is both. */
 export interface StoredRoles {

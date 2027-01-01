@@ -340,6 +340,15 @@ test("role emails name every role held and only mention signing in again when ac
   });
   assert.equal(both.subject, "You're now a director and a developer");
   assert.match(both.text, /sign in again/);
+  const demoted = rolesChangedEmail(
+    { ...noRoles, director: true },
+    { ...noRoles, operations: true },
+  );
+  assert.equal(demoted.subject, "Your roles changed");
+  assert.match(
+    demoted.text,
+    /now part of operations, and no longer have director access\..*sign in again/,
+  );
   const lead = rolesChangedEmail(noRoles, {
     ...noRoles,
     teamLead: true,

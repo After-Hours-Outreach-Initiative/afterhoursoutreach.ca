@@ -46,9 +46,6 @@ test("a team lead takes attendance and opens an emergency contact", async ({
       exact: true,
     });
     await expect(teamLead).toBeEnabled();
-    await expect(teamLead).toHaveAccessibleDescription(
-      "Takes attendance, records kits, and sees emergency contacts on their patrols.",
-    );
     for (const width of [1280, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await roles.scrollIntoViewIfNeeded();

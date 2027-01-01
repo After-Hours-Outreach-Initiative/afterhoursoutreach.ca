@@ -427,6 +427,7 @@ export function createProfileFixture(
       applicationRejectionReason: rejection,
       patrolApproved: Number(patrol),
       ogUnmarkable: Number(patrol && !scenario.attended),
+      upcomingSignups: Number(Boolean(scenario.booked)),
       updatedAt: timestamp,
       twoFactorEnabled: Number(Boolean(scenario.organizer)),
     },

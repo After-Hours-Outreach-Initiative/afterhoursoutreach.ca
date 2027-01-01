@@ -314,6 +314,12 @@ export function rolesChangedEmail(
 ): EmailContent {
   const names = roleNames(after);
   const access = hasFullAccess(after);
+  const leadHelp =
+    after.teamLead && !before.teamLead
+      ? [
+          "On patrols you are registered for, you can take attendance, record naloxone kits and see emergency contacts.",
+        ]
+      : [];
   if (access === hasFullAccess(before))
     return emailContent(
       "Your roles changed",
@@ -321,23 +327,29 @@ export function rolesChangedEmail(
         names
           ? `You are now ${names}.`
           : "You no longer have a role besides volunteering.",
-        ...(after.teamLead && !before.teamLead
-          ? [
-              "On patrols you are registered for, you can take attendance, record naloxone kits and see emergency contacts.",
-            ]
-          : []),
+        ...leadHelp,
       ].join(" "),
     );
-  return {
-    ...(access
+  const content = access
+    ? emailContent(
+        `You're now ${names}`,
+        "You can now review applications, manage volunteers and run events. You were signed out, so sign in again to use your new access.",
+      )
+    : names
       ? emailContent(
-          `You're now ${roleNames({ ...after, teamLead: false, operations: false })}`,
-          "You can now review applications, manage volunteers and run events. You were signed out, so sign in again to use your new access.",
+          "Your roles changed",
+          [
+            `You are now ${names}, and no longer have director access.`,
+            ...leadHelp,
+            "You were signed out, so sign in again to continue.",
+          ].join(" "),
         )
       : emailContent(
           "You're now a volunteer",
           "Your account is now a volunteer account. You were signed out, so sign in again to continue.",
-        )),
+        );
+  return {
+    ...content,
     action: { label: "Sign in", path: "/volunteer/sign-in" },
   };
 }

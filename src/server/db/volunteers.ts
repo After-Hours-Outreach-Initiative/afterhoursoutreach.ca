@@ -77,6 +77,8 @@ export interface VolunteerRow {
   patrolApproved: number;
   /** Marked as an OG, with no patrol yet. Only loaded for a profile. */
   ogUnmarkable?: number;
+  /** Sign-ups deactivating them would cancel. Only loaded for a profile. */
+  upcomingSignups?: number;
   updatedAt: number;
   twoFactorEnabled: number;
 }
@@ -201,6 +203,9 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
           SELECT 1 FROM signup s JOIN event e ON e.id = s.event_id
           WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at <= ${nowMsSql}
         ) AS ogUnmarkable,
+        (SELECT count(*) FROM signup s JOIN event e ON e.id = s.event_id
+          WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at > ${nowMsSql}
+        ) AS upcomingSignups,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
       JOIN volunteer_status v ON v.user_id=u.id WHERE u.id=? AND u.deleted_at IS NULL`,
