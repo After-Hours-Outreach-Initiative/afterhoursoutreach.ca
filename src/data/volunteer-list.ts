@@ -144,6 +144,7 @@ export interface DirectoryPerson {
   directorLabel?: number;
   teamLead?: number;
   operations?: number;
+  ownVest?: number;
   status: ApplicationStatus;
   applicationCompletedAt: number | null;
 }

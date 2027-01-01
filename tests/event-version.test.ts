@@ -166,6 +166,7 @@ test("view versions detect capacity, signups, visibility and access changes with
       category: "new-volunteer" as const,
       medicMark: 0,
       teamLead: 0,
+      ownVest: 0,
       attended: null,
     },
   ];
@@ -184,6 +185,7 @@ test("view versions detect capacity, signups, visibility and access changes with
     { category: "medic" as const },
     { medicMark: 1 },
     { teamLead: 1 },
+    { ownVest: 1 },
     { attended: 0 },
   ]) {
     const updated = [{ ...roster[0], ...change }];

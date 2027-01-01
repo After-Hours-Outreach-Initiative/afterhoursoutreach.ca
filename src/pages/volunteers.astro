@@ -3,6 +3,9 @@ import AccountLayout from "@/components/volunteer/AccountLayout.astro";
 import VolunteerDirectory from "@/components/volunteer/VolunteerDirectory.astro";
 import { env } from "cloudflare:workers";
 import { accountContext, requireOrganizer } from "@/server/db/access";
+import { defaultVestStock } from "@/data/vests";
+import { listVestInterest, loadVestStock } from "@/server/db/vests";
+import VestPanel from "@/components/volunteer/VestPanel.astro";
 import { listVolunteers } from "@/server/db/volunteers";
 import { organizerPageRedirect } from "@/server/events/view-as";
 import { forwardCookies } from "@/server/auth";
@@ -21,6 +24,8 @@ let team: Awaited<ReturnType<typeof listVolunteers>> = {
   roleCounts: {},
 };
 let context: Awaited<ReturnType<typeof accountContext>> | undefined;
+let vestStock = defaultVestStock;
+let vestInterest: Awaited<ReturnType<typeof listVestInterest>> = [];
 let lock = "";
 let accountName = "";
 let accountGreeting = "";
@@ -52,10 +57,14 @@ try {
     else throw error;
   }
   if (!lock)
-    team = await listVolunteers(env.DB, actor, search, sort, direction, {
-      roles,
-      roleOrder,
-    });
+    [team, vestInterest, vestStock] = await Promise.all([
+      listVolunteers(env.DB, actor, search, sort, direction, {
+        roles,
+        roleOrder,
+      }),
+      listVestInterest(env.DB, actor),
+      loadVestStock(env.DB),
+    ]);
 } catch {
   return new Response("Volunteer management is temporarily unavailable.", {
     status: 503,
@@ -78,7 +87,11 @@ try {
       {lock} <a href="/volunteer/account">Your account</a>
     </p>
   ) : (
-    <VolunteerDirectory kind="volunteers" people={team} state={state} />
+    <>
+      <VolunteerDirectory kind="volunteers" people={team} state={state}>
+        <VestPanel stock={vestStock} people={vestInterest} returnTo={listUrl} />
+      </VolunteerDirectory>
+    </>
   )}
 </AccountLayout>
 <script>

@@ -75,6 +75,14 @@ import {
   setOgVolunteer,
 } from "../src/server/db/new-volunteers";
 import {
+  listVestInterest,
+  loadVestInterest,
+  setVest,
+  setVestInterest,
+  loadVestStock,
+  setVestStock,
+} from "../src/server/db/vests";
+import {
   medicNotificationDates,
   pendingMedicNotifications,
   queueMedicCertificationNotifications,
@@ -572,6 +580,112 @@ test("team leads take attendance, record kits and see emergency contacts only on
       ({ id }) => id === "led-member",
     )!.attended,
     null,
+  );
+});
+
+test("only directors and a patrol's team leads see vests, and owning one ends interest", async () => {
+  const director = await manualRosterActor("manual-organizer", "organizer");
+  const lead = await manualRosterActor("lead", "volunteer");
+  const member = await manualRosterActor("member", "volunteer");
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO event (id,type,starts_at,meeting_point,spots,min_medic_spots,min_new_volunteer_spots,open,created_by,created_at,updated_at)
+      VALUES ('vests','patrol',?,'Point',6,0,0,1,?,0,0)`,
+    ).bind(Date.now() + 48 * 3_600_000, director.id),
+    ...[lead, member].map(({ id }) =>
+      env.DB.prepare(
+        "INSERT INTO signup (id,event_id,user_id,created_at,updated_at) VALUES (?,'vests',?,0,0)",
+      ).bind(`vests-${id}`, id),
+    ),
+    env.DB.prepare(
+      "INSERT INTO signup (id,event_id,manual_name,manual_new,added_by,created_at,updated_at) VALUES ('vests-guest','vests','Guest',1,?,1,1)",
+    ).bind(director.id),
+  ]);
+  await setRoles(env.DB, director, lead.id, { ...noRoles, teamLead: true });
+  const without = async (actor: Actor, view?: "manage") =>
+    (await listEvents(env.DB, actor, view)).find(({ id }) => id === "vests")!
+      .withoutVest;
+  assert.equal(await without(director, "manage"), 3);
+  assert.equal(await without(lead), 3);
+  assert.equal(await without(member), null);
+
+  // Asking twice keeps the first date; only for your own account.
+  const interest = (interested: boolean, actor = member) =>
+    setVestInterest(env.DB, actor, { userId: member.id, interested });
+  const first = await interest(true);
+  assert.equal(typeof first.interestedAt, "number");
+  assert.deepEqual(await interest(true), first);
+  await assert.rejects(interest(true, lead), statusError(403));
+  assert.deepEqual(
+    (await listVestInterest(env.DB, director)).map(({ id }) => id),
+    [member.id],
+  );
+  await assert.rejects(listVestInterest(env.DB, lead), statusError(403));
+  assert.deepEqual(await interest(false), { interestedAt: null });
+  await interest(true);
+
+  const set = (change: string, actor = director) =>
+    setVest(env.DB, actor, { userId: member.id, change });
+  await assert.rejects(set("own", lead), statusError(403));
+  const before = await findVolunteer(env.DB, director, member.id);
+  await set("own");
+  await set("own");
+  const owner = (await findVolunteer(env.DB, director, member.id))!;
+  assert.deepEqual([owner.ownVest, owner.vestInterestAt], [1, null]);
+  // Access decisions already open on a page stay valid.
+  assert.equal(owner.updatedAt, before!.updatedAt);
+  assert.deepEqual(await listVestInterest(env.DB, director), []);
+  assert.equal(await loadVestInterest(env.DB, member.id), null);
+  await assert.rejects(interest(true), statusError(409));
+  assert.equal(await without(director, "manage"), 2);
+  assert.deepEqual(
+    (await listRosters(env.DB, director, ["vests"])).map(
+      ({ ownVest }) => ownVest,
+    ),
+    [0, 1, 0],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(await listPublicRosters(env.DB, member, ["vests"])),
+    /vest"|ownVest/,
+  );
+
+  // Directors keep the counts; team leads see how many spares there are.
+  assert.deepEqual(await loadVestStock(env.DB), { spare: 4, forSale: 3 });
+  await assert.rejects(
+    setVestStock(env.DB, lead, { spare: 1, forSale: 0 }),
+    statusError(403),
+  );
+  await assert.rejects(
+    setVestStock(env.DB, director, { spare: -1, forSale: 0 }),
+    statusError(400),
+  );
+  await setVestStock(env.DB, director, { spare: 4, forSale: 1 });
+  await setVestStock(env.DB, director, { spare: 1, forSale: 0 });
+  assert.deepEqual(await loadVestStock(env.DB), { spare: 1, forSale: 0 });
+  for (const [actor, spare] of [
+    [lead, 1],
+    [member, null],
+  ] as const)
+    assert.equal(
+      (await listEvents(env.DB, actor)).find(({ id }) => id === "vests")!
+        .spareVests,
+      spare,
+    );
+
+  await set("none");
+  await interest(true);
+  await set("clear-interest");
+  assert.deepEqual(await loadVestInterest(env.DB, member.id), {
+    interestedAt: null,
+  });
+  const audits = await env.DB.prepare(
+    "SELECT changed_fields AS fields FROM audit_log WHERE actor_id=? AND action='profile_updated' ORDER BY rowid",
+  )
+    .bind(director.id)
+    .all<{ fields: string }>();
+  assert.deepEqual(
+    audits.results.map(({ fields }) => fields),
+    ['["ownVest"]', '["ownVest"]', '["vestInterest"]'],
   );
 });
 

@@ -10,6 +10,7 @@ import {
   rejectApplication,
 } from "./db/volunteers";
 import { ogVolunteerSchema, setOgVolunteer } from "./db/new-volunteers";
+import { setVest, vestSchema } from "./db/vests";
 import { submissionNotificationMode } from "./db/submission-notifications";
 import { RequestError } from "./http";
 
@@ -24,6 +25,7 @@ export const organizerActionSchema = z.discriminatedUnion("action", [
   statusSchema.extend({ action: z.literal("status") }),
   rejectionSchema.extend({ action: z.literal("reject-application") }),
   ogVolunteerSchema.extend({ action: z.literal("og-volunteer") }),
+  vestSchema.extend({ action: z.literal("vest") }),
   z.strictObject({
     action: z.literal("role"),
     userId: id,
@@ -88,6 +90,11 @@ export async function runOrganizerAction(
       userId: input.userId,
       version: input.version,
       og: input.og,
+    });
+  if (input.action === "vest")
+    return setVest(db, actor, {
+      userId: input.userId,
+      change: input.change,
     });
   if (input.action === "reject-application")
     return rejectApplication(db, actor, {

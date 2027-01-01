@@ -52,6 +52,11 @@ export const signupCategorySql = (alias = "s") =>
   `CASE WHEN ${signupNewVolunteerSql(alias)} THEN 'new-volunteer'
     WHEN ${signupMedicSql(alias)} THEN 'medic' ELSE 'outreach-volunteer' END`;
 
+// Anyone without a recorded vest needs a spare, including manual attendees.
+export const ownVestSql = (userId: string) => `EXISTS (
+  SELECT 1 FROM volunteer_status ov WHERE ov.user_id = ${userId} AND ov.own_vest = 1
+)`;
+
 // Keep full names available for directory searches, not standard display.
 export const profileFullNameSql = `trim(coalesce(p.first_name, '') || ' ' ||
   CASE WHEN coalesce(p.middle_names, '') <> '' THEN p.middle_names || ' ' ELSE '' END ||

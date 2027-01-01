@@ -35,6 +35,7 @@ const category = !person.patrolApproved
 const medicMark = applications ? medicTeam : approved && medicTeam;
 const hasRole = !applications && roleBadges(person).length > 0;
 const teamLead = !applications && Boolean(person.teamLead);
+const ownVest = !applications && Boolean(person.ownVest);
 const newVolunteer = !applications && category === "new-volunteer";
 ---
 
@@ -49,11 +50,12 @@ const newVolunteer = !applications && category === "new-volunteer";
     />
     <span>{name}</span>
   </Heading>
-  {(hasRole || newVolunteer || medicMark) && (
+  {(hasRole || newVolunteer || medicMark || ownVest) && (
     <div class="person-heading-badges">
       {!applications && <RoleBadges {person} />}
       {newVolunteer && <NewVolunteerBadge />}
       {medicMark && <VolunteerRoleBadge role="medic" />}
+      {ownVest && <VolunteerRoleBadge role="own-vest" />}
     </div>
   )}
 </div>

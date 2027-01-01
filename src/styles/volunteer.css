@@ -2607,6 +2607,13 @@ body:has(
   margin: 0.25rem 0 0;
   line-height: 1.5;
 }
+.volunteer-event-card > .volunteer-event-vests {
+  margin: var(--event-card-gap) 0 0;
+  line-height: 1.5;
+}
+.volunteer-event-vests + details {
+  margin-top: 0.5rem;
+}
 .volunteer-event-info > .volunteer-hidden {
   margin: 0 0 0.5rem;
 }

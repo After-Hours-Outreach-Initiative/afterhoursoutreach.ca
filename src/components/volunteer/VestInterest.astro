@@ -1,0 +1,82 @@
+---
+import { formatVestInterest, vestPrice } from "@/data/vests";
+import { social } from "@/data/site";
+interface Props {
+  forSale: number;
+  userId: string;
+  interestedAt: number | null;
+}
+const { forSale, userId, interestedAt } = Astro.props;
+---
+
+<section class="volunteer-panel" data-vest-interest>
+  <details>
+    <summary class="text-xl">Want your own vest?</summary>
+    <div class="mt-4 space-y-4">
+      <p>
+        About ${vestPrice}, one size fits all. Spares to borrow are limited and
+        go to new volunteers first.
+      </p>
+      {forSale > 0 ? (
+        <p>
+          <strong class="text-green-400">{forSale} available now.</strong>{" "}
+          Message a director on{" "}
+          <a href={social.discord} target="_blank" rel="noreferrer">
+            Discord
+          </a>{" "}
+          to buy one.
+        </p>
+      ) : (
+        <>
+          <p>
+            <span data-vest-interest-ask hidden={interestedAt !== null}>
+              Click below to indicate your interest.
+            </span>{" "}
+            Once enough people are interested, a director will reach out to
+            confirm before placing a bulk order.
+          </p>
+          <form
+            data-vest-interest-form
+            data-user-id={userId}
+            data-interested="true"
+            action="/api/v1/account/vest"
+            method="post"
+            hidden={interestedAt !== null}
+          >
+            <button
+              class="btn btn-outline"
+              type="submit"
+              data-loading-label="Saving…"
+            >
+              I'm interested
+            </button>
+            <p data-form-message role="status" hidden></p>
+          </form>
+          <form
+            data-vest-interest-form
+            data-user-id={userId}
+            data-interested="false"
+            action="/api/v1/account/vest"
+            method="post"
+            hidden={interestedAt === null}
+          >
+            <p class="mb-3">
+              Interested since{" "}
+              <span data-vest-interest-date>
+                {interestedAt !== null && formatVestInterest(interestedAt)}
+              </span>
+            </p>
+            <button
+              class="btn btn-quiet"
+              type="submit"
+              data-loading-label="Saving…"
+            >
+              Remove
+            </button>
+            <p data-form-message role="status" hidden></p>
+          </form>
+        </>
+      )}
+    </div>
+  </details>
+</section>
