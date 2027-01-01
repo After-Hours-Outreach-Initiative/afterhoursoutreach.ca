@@ -158,10 +158,9 @@ export interface EventRow extends EventLimits {
   /** Organizer views, and team leads on the patrol. */
   kitsStart?: number | null;
   kitsLeft?: number | null;
-  /** Spare vests to bring, and how many of those are for new volunteers. Null
-   * for everyone but directors and the patrol's team leads. */
-  vestsNeeded?: number | null;
-  newVolunteerVestsNeeded?: number | null;
+  /** People registered without their own vest, and spares to lend. Null for
+   * everyone but directors and the patrol's team leads. */
+  withoutVest?: number | null;
   spareVests?: number | null;
   endTime?: string;
   title?: string;
@@ -567,10 +566,8 @@ export async function listEvents(
   const current =
     "(e.starts_at > (SELECT instant FROM clock) OR e.id IN (SELECT value FROM running))";
   const phase = past ? `NOT ${current}` : current;
-  const vestsNeededSql = (
-    onlyNew = false,
-  ) => `(SELECT count(*) FROM signup s WHERE s.event_id = e.id AND s.status = 'confirmed'
-      AND NOT ${ownVestSql("s.user_id")}${onlyNew ? ` AND ${signupNewVolunteerSql()}` : ""})`;
+  const withoutVestSql = `(SELECT count(*) FROM signup s WHERE s.event_id = e.id AND s.status = 'confirmed'
+      AND NOT ${ownVestSql("s.user_id")})`;
   const leadingSql = activeLeadSql("e", "(SELECT id FROM viewer)");
   const select = `WITH clock AS (SELECT ? AS instant), viewer AS (SELECT ? AS id), running AS (SELECT value FROM json_each(?)) SELECT ${eventColumns},
     ${confirmedSignupsSql} AS confirmed,
@@ -582,13 +579,12 @@ export async function listEvents(
     ${organizer ? `(${futureSignups(true)})` : "0"} AS futureConfirmed,
     ${
       organizer
-        ? `e.kits_start AS kitsStart, e.kits_left AS kitsLeft, ${vestsNeededSql()} AS vestsNeeded, ${vestsNeededSql(true)} AS newVolunteerVestsNeeded, ${spareVestsSql} AS spareVests, 0 AS leading, (SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
+        ? `e.kits_start AS kitsStart, e.kits_left AS kitsLeft, ${withoutVestSql} AS withoutVest, ${spareVestsSql} AS spareVests, 0 AS leading, (SELECT count(*) FROM event_audit a JOIN patrol_activity inbox ON inbox.audit_id=a.id
           WHERE a.event_id=e.id AND inbox.organizer_id=?) AS unreadChanges,`
         : `${leadingSql} AS leading,
           CASE WHEN ${leadingSql} THEN e.kits_start END AS kitsStart,
           CASE WHEN ${leadingSql} THEN e.kits_left END AS kitsLeft,
-          CASE WHEN ${leadingSql} THEN ${vestsNeededSql()} END AS vestsNeeded,
-          CASE WHEN ${leadingSql} THEN ${vestsNeededSql(true)} END AS newVolunteerVestsNeeded,
+          CASE WHEN ${leadingSql} THEN ${withoutVestSql} END AS withoutVest,
           CASE WHEN ${leadingSql} THEN ${spareVestsSql} END AS spareVests,`
     }
     ${organizer ? editableSignups : "0"} AS futureEditableConfirmed,

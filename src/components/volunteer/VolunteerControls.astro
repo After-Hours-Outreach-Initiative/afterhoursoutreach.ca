@@ -21,9 +21,14 @@ const roleLocked = (key: AccountRole) =>
 const vestChanges = [
   person.ownVest
     ? { change: "none", label: "Unmark as having own vest" }
-    : { change: "own", label: "Mark as having own vest" },
+    : {
+        change: "own",
+        label: person.vestInterestAt
+          ? "They have one now"
+          : "Mark as having own vest",
+      },
   ...(person.vestInterestAt
-    ? [{ change: "clear-interest", label: "Remove vest interest" }]
+    ? [{ change: "clear-interest", label: "They no longer want one" }]
     : []),
 ];
 const canMarkOg = !person.patrolApproved || Boolean(person.ogUnmarkable);
@@ -90,8 +95,8 @@ const canMarkOg = !person.patrolApproved || Boolean(person.ogUnmarkable);
       <div class="volunteer-account-actions" data-vest-controls>
         {person.vestInterestAt && (
           <p class="volunteer-vest-interest">
-            Interested in a vest since{" "}
-            {formatVestInterest(person.vestInterestAt)}
+            Wants to buy a vest. Asked{" "}
+            {formatVestInterest(person.vestInterestAt)}.
           </p>
         )}
         {vestChanges.map(({ change, label }) => (

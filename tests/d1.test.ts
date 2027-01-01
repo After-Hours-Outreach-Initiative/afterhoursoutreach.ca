@@ -602,16 +602,12 @@ test("only directors and a patrol's team leads see vests, and owning one ends in
     ).bind(director.id),
   ]);
   await setRoles(env.DB, director, lead.id, { ...noRoles, teamLead: true });
-  const needed = async (actor: Actor, view?: "manage") => {
-    const row = (await listEvents(env.DB, actor, view)).find(
-      ({ id }) => id === "vests",
-    )!;
-    return [row.vestsNeeded, row.newVolunteerVestsNeeded];
-  };
-  const isNew = Number(!member.patrolApproved) + Number(!lead.patrolApproved);
-  assert.deepEqual(await needed(director, "manage"), [3, 1 + isNew]);
-  assert.deepEqual(await needed(lead), [3, 1 + isNew]);
-  assert.deepEqual(await needed(member), [null, null]);
+  const without = async (actor: Actor, view?: "manage") =>
+    (await listEvents(env.DB, actor, view)).find(({ id }) => id === "vests")!
+      .withoutVest;
+  assert.equal(await without(director, "manage"), 3);
+  assert.equal(await without(lead), 3);
+  assert.equal(await without(member), null);
 
   // Asking twice keeps the first date; only for your own account.
   const interest = (interested: boolean, actor = member) =>
@@ -641,7 +637,7 @@ test("only directors and a patrol's team leads see vests, and owning one ends in
   assert.deepEqual(await listVestInterest(env.DB, director), []);
   assert.equal(await loadVestInterest(env.DB, member.id), null);
   await assert.rejects(interest(true), statusError(409));
-  assert.equal((await needed(director, "manage"))[0], 2);
+  assert.equal(await without(director, "manage"), 2);
   assert.deepEqual(
     (await listRosters(env.DB, director, ["vests"])).map(
       ({ ownVest }) => ownVest,
@@ -654,7 +650,7 @@ test("only directors and a patrol's team leads see vests, and owning one ends in
   );
 
   // Directors keep the counts; team leads see how many spares there are.
-  assert.deepEqual(await loadVestStock(env.DB), { spare: 5, forSale: 3 });
+  assert.deepEqual(await loadVestStock(env.DB), { spare: 4, forSale: 3 });
   await assert.rejects(
     setVestStock(env.DB, lead, { spare: 1, forSale: 0 }),
     statusError(403),

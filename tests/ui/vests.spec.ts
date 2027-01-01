@@ -59,14 +59,12 @@ test("a volunteer asks about a vest and a director records that they have one", 
     await vests.locator("summary").click();
     await vests.locator(`a[href^="/volunteers/${person.id}"]`).click();
     const controls = page.locator("[data-vest-controls]");
-    await expect(controls).toContainText("Interested in a vest since");
-    await controls
-      .getByRole("button", { name: "Mark as having own vest" })
-      .click();
+    await expect(controls).toContainText("Wants to buy a vest. Asked");
+    await controls.getByRole("button", { name: "They have one now" }).click();
     await expect(
       controls.getByRole("button", { name: "Unmark as having own vest" }),
     ).toBeFocused();
-    await expect(controls).not.toContainText("Interested in a vest since");
+    await expect(controls).not.toContainText("Wants to buy a vest");
     await expect(
       page.locator('.person-heading [data-volunteer-role="own-vest"]'),
     ).toBeVisible();

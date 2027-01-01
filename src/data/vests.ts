@@ -5,25 +5,18 @@ export interface VestStock {
   forSale: number;
 }
 /** Used until a director saves the counts. */
-export const defaultVestStock: VestStock = { spare: 5, forSale: 3 };
+export const defaultVestStock: VestStock = { spare: 4, forSale: 3 };
 export const maxVests = 99;
 export const vestPrice = 130;
 
-const count = (total: number, one: string) =>
-  `${total} ${total === 1 ? one : `${one}s`}`;
-
-/** What a director or team lead should bring. Anyone not marked as having their
- * own vest counts as needing one. */
-export function vestsToBring(
-  needed: number,
-  newVolunteers: number,
-  spare: number,
-) {
-  if (!needed) return "No spare vests needed";
+/** How a patrol's vests add up. Anyone not marked as having their own counts
+ * as being without one. */
+export function vestSummary(without: number, spare: number) {
+  if (!without) return "Everyone has a vest";
   return [
-    `Bring ${count(needed, "vest")}`,
-    ...(newVolunteers ? [count(newVolunteers, "new volunteer")] : []),
-    ...(needed > spare ? [`Only ${spare} available`] : []),
+    `${without} without a vest`,
+    `${spare} spare`,
+    ...(without > spare ? [`${without - spare} short`] : []),
   ].join(" · ");
 }
 
