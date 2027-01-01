@@ -13,7 +13,9 @@ import RoleTransition from "../../../../components/RoleTransition.astro";
 | Volunteer | <RoleAppearance />                        | Manages their own profile and books eligible events.    |
 | Director  | <RoleAppearance badges={["organizer"]} /> | Reviews applications and manages volunteers and events. |
 
-Developers have the same access as directors, with their own badge.
+Developers have the same access as directors, with their own badge. Only
+developers can add or remove a director or developer, change their other roles,
+or deactivate them. If no active developer is left, directors can.
 
 Event access also depends on account status and approvals. Directors keep the
 avatar for their volunteer category.
@@ -41,7 +43,7 @@ change roles, or create or delete patrols.
 ## Combining roles
 
 Someone can hold several of Director, Developer, Team lead, and Operations.
-Director and Developer give the same access. Operations grants none.
+Operations grants no access.
 
 ## Role changes
 
@@ -96,8 +98,8 @@ New accounts start as applicants with <RoleAppearance applicant />.
 <RoleTransition
   from={{ label: "Volunteer" }}
   to={{ label: "Director", badges: ["organizer"] }}
-  action="Make director"
+  action="Developer makes director"
   reverseAction="Make volunteer"
   reversible
-  note="Directors promote active volunteers with a verified email and approved application. At least one active director or developer must remain."
+  note="Developers promote active volunteers with a verified email and approved application. At least one active director or developer must remain."
 />

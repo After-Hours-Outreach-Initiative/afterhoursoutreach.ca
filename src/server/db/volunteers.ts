@@ -10,6 +10,8 @@ import {
 import { contactEmail } from "../../data/site";
 import { emailButtonValue } from "./notifications";
 import {
+  accessManagerSql,
+  requireAccessManager,
   requireOrganizer,
   writePermission,
   permissionValues,
@@ -79,6 +81,9 @@ export interface VolunteerRow {
   ogUnmarkable?: number;
   /** Sign-ups deactivating them would cancel. Only loaded for a profile. */
   upcomingSignups?: number;
+  /** The viewer can't change director or developer access. Only loaded for a
+   * profile. */
+  accessLocked?: number;
   updatedAt: number;
   twoFactorEnabled: number;
 }
@@ -206,11 +211,12 @@ export function findVolunteer(db: Env["DB"], actor: Actor, userId: string) {
         (SELECT count(*) FROM signup s JOIN event e ON e.id = s.event_id
           WHERE s.user_id = u.id AND s.status = 'confirmed' AND e.cancelled_at IS NULL AND e.starts_at > ${nowMsSql}
         ) AS upcomingSignups,
+        NOT ${accessManagerSql} AS accessLocked,
         ${applicationReadyForReviewSql} AS applicationReadyForReview
       FROM user u JOIN profile p ON p.user_id=u.id
       JOIN volunteer_status v ON v.user_id=u.id WHERE u.id=? AND u.deleted_at IS NULL`,
     )
-    .bind(userId)
+    .bind(actor.id, userId)
     .first<VolunteerRow>();
 }
 
@@ -399,7 +405,7 @@ export async function setVolunteerStatus(
   const { userId, version, active, notify, reason } = parsed.data;
   const old = await db
     .prepare(
-      `SELECT v.active, v.registration_approved AS applicationApproved, v.patrol_approved AS patrolApproved,
+      `SELECT u.role, v.active, v.registration_approved AS applicationApproved, v.patrol_approved AS patrolApproved,
         ${profileDisplayNameSql} AS name
       FROM volunteer_status v
       JOIN user u ON u.id = v.user_id
@@ -408,12 +414,14 @@ export async function setVolunteerStatus(
     )
     .bind(userId)
     .first<{
+      role: "volunteer" | "organizer";
       active: number;
       applicationApproved: number;
       patrolApproved: number;
       name: string;
     }>();
   if (!old) throw new RequestError(404, "Volunteer not found.");
+  if (old.role === "organizer") await requireAccessManager(db, actor);
   if (
     parsed.data.applicationApproved !== undefined &&
     parsed.data.registrationApproved !== undefined &&
@@ -527,7 +535,9 @@ export async function setVolunteerStatus(
               OR EXISTS(SELECT 1 FROM profile p /* JOIN discord_link d ON d.user_id=p.user_id */
                 WHERE p.user_id=volunteer_status.user_id AND p.naloxone_completed_at IS NOT NULL
                   /* AND d.completed_at IS NOT NULL AND d.member_verified_at IS NOT NULL */))
-            AND ${writePermission(true)}`,
+            AND ${writePermission(true)}
+            AND (NOT EXISTS(SELECT 1 FROM user WHERE id=volunteer_status.user_id AND role='organizer')
+              OR ${accessManagerSql})`,
         )
         .bind(
           Number(active),
@@ -538,6 +548,7 @@ export async function setVolunteerStatus(
           version,
           Number(applicationApproved),
           ...permissionValues(actor),
+          actor.id,
         ),
       db
         .prepare(
@@ -772,6 +783,8 @@ export async function setRoles(
     );
   if (!changed.length)
     return { operation: crypto.randomUUID(), message: "Role is unchanged." };
+  const changesAccess = hasFullAccess(held) || hasFullAccess(roles);
+  if (changesAccess) await requireAccessManager(db, actor);
   const role = hasFullAccess(roles) ? "organizer" : "volunteer";
   if (
     role === "organizer" &&
@@ -801,6 +814,7 @@ export async function setRoles(
           WHERE id = ? AND deleted_at IS NULL
             AND role = ? AND developer_label = ? AND director_label = ? AND team_lead = ? AND operations = ?
             AND ${writePermission(true)}
+            AND (? = 0 OR ${accessManagerSql})
             AND (role = ? OR ? = 'volunteer' OR (email_verified = 1 AND EXISTS(
               SELECT 1 FROM volunteer_status WHERE user_id = ? AND active = 1 AND registration_approved = 1
             )))`,
@@ -819,6 +833,8 @@ export async function setRoles(
           target.teamLead,
           target.operations,
           ...permissionValues(actor),
+          Number(changesAccess),
+          actor.id,
           role,
           role,
           userId,

@@ -1,11 +1,23 @@
 ---
 import type { VolunteerRow } from "@/server/db/volunteers";
-import { accountRoleKeys, accountRoles, heldRoles } from "@/data/account-roles";
+import {
+  accountRoleKeys,
+  accountRoles,
+  hasFullAccess,
+  heldRoles,
+  type AccountRole,
+} from "@/data/account-roles";
 interface Props {
   person: VolunteerRow;
 }
 const { person } = Astro.props;
 const roles = heldRoles(person);
+// Only developers change who has full access, or anyone who has it.
+const locked = Boolean(person.accessLocked) && hasFullAccess(roles);
+const roleLocked = (key: AccountRole) =>
+  locked ||
+  (Boolean(person.accessLocked) && (key === "director" || key === "developer"));
+const canMarkOg = !person.patrolApproved || Boolean(person.ogUnmarkable);
 ---
 
 <section
@@ -35,50 +47,15 @@ const roles = heldRoles(person);
                 type="checkbox"
                 name={key}
                 checked={roles[key]}
-                data-volunteer-control
+                data-volunteer-control={roleLocked(key) ? undefined : ""}
                 disabled
               />
               {accountRoles[key]}
             </label>
           ))}
         </fieldset>
-        <div class="volunteer-roles-save">
-          <button
-            class="btn btn-outline"
-            type="submit"
-            data-loading-label="Saving…"
-            data-volunteer-control
-            disabled
-          >
-            Save roles
-          </button>
-          <label class="volunteer-check">
-            <input
-              type="checkbox"
-              name="notify"
-              data-volunteer-control
-              disabled
-            />
-            Email them about this change
-          </label>
-        </div>
-        <p data-form-message role="status" hidden />
-      </form>
-      <div class="volunteer-account-actions">
-        {(!person.patrolApproved || Boolean(person.ogUnmarkable)) && (
-          <form
-            class="volunteer-form"
-            data-og-volunteer
-            action="/api/v1/organizer/action"
-            method="post"
-          >
-            <input type="hidden" name="userId" value={person.id} />
-            <input type="hidden" name="version" value={person.updatedAt} />
-            <input
-              type="hidden"
-              name="og"
-              value={String(!person.patrolApproved)}
-            />
+        {!locked && (
+          <div class="volunteer-roles-save">
             <button
               class="btn btn-outline"
               type="submit"
@@ -86,38 +63,83 @@ const roles = heldRoles(person);
               data-volunteer-control
               disabled
             >
-              {person.patrolApproved
-                ? "Unmark as OG volunteer"
-                : "Mark as OG volunteer"}
+              Save roles
             </button>
-            <p data-form-message role="status" hidden />
-          </form>
+            <label class="volunteer-check">
+              <input
+                type="checkbox"
+                name="notify"
+                data-volunteer-control
+                disabled
+              />
+              Email them about this change
+            </label>
+          </div>
         )}
-        <form
-          class="volunteer-form"
-          data-organizer-status
-          data-access-kind="active"
-          data-email-prompt="access"
-          data-confirm-deactivation={person.active ? person.name : undefined}
-          data-upcoming-signups={person.upcomingSignups ?? 0}
-          action="/api/v1/organizer/action"
-          method="post"
-        >
-          <input type="hidden" name="userId" value={person.id} />
-          <input type="hidden" name="version" value={person.updatedAt} />
-          <input type="hidden" name="applicationApproved" value="on" />
-          {!person.active && <input type="hidden" name="active" value="on" />}
-          <button
-            class:list={["btn", person.active ? "btn-red" : "btn-outline"]}
-            type="submit"
-            data-volunteer-control
-            disabled
-          >
-            {person.active ? "Deactivate account" : "Reactivate account"}
-          </button>
-          <p data-form-message role="status" hidden />
-        </form>
-      </div>
+        <p data-form-message role="status" hidden />
+      </form>
+      {(canMarkOg || !locked) && (
+        <div class="volunteer-account-actions">
+          {canMarkOg && (
+            <form
+              class="volunteer-form"
+              data-og-volunteer
+              action="/api/v1/organizer/action"
+              method="post"
+            >
+              <input type="hidden" name="userId" value={person.id} />
+              <input type="hidden" name="version" value={person.updatedAt} />
+              <input
+                type="hidden"
+                name="og"
+                value={String(!person.patrolApproved)}
+              />
+              <button
+                class="btn btn-outline"
+                type="submit"
+                data-loading-label="Saving…"
+                data-volunteer-control
+                disabled
+              >
+                {person.patrolApproved
+                  ? "Unmark as OG volunteer"
+                  : "Mark as OG volunteer"}
+              </button>
+              <p data-form-message role="status" hidden />
+            </form>
+          )}
+          {!locked && (
+            <form
+              class="volunteer-form"
+              data-organizer-status
+              data-access-kind="active"
+              data-email-prompt="access"
+              data-confirm-deactivation={
+                person.active ? person.name : undefined
+              }
+              data-upcoming-signups={person.upcomingSignups ?? 0}
+              action="/api/v1/organizer/action"
+              method="post"
+            >
+              <input type="hidden" name="userId" value={person.id} />
+              <input type="hidden" name="version" value={person.updatedAt} />
+              <input type="hidden" name="applicationApproved" value="on" />
+              {!person.active && (
+                <input type="hidden" name="active" value="on" />
+              )}
+              <button
+                class:list={["btn", person.active ? "btn-red" : "btn-outline"]}
+                type="submit"
+                data-volunteer-control
+                disabled
+              >
+                {person.active ? "Deactivate account" : "Reactivate account"}
+              </button>
+              <p data-form-message role="status" hidden />
+            </form>
+          )}
+        </div>
+      )}
     </>
   )}
 </section>

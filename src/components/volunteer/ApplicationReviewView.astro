@@ -22,6 +22,8 @@ interface Props {
 }
 const { profile, person, progress } = Astro.props;
 const ready = isApplicationReadyForReview(progress);
+// Only developers change the access of a director or developer.
+const canRevoke = !(person.accessLocked && person.role === "organizer");
 const contents = [
   { id: "application-review-overview", heading: "Overview" },
   { id: "application-review-form-heading", heading: "Application form" },
@@ -69,9 +71,11 @@ const contents = [
           data-volunteer-controls
         >
           <div data-pending-slot />
-          <div class="organizer-application-review-actions">
-            <AccessDecision {person} decision="revoke" />
-          </div>
+          {canRevoke && (
+            <div class="organizer-application-review-actions">
+              <AccessDecision {person} decision="revoke" />
+            </div>
+          )}
         </div>
       )}
     </OrganizerApplicationSteps>
@@ -89,9 +93,7 @@ const contents = [
         Reason: {person.applicationRejectionReason}
       </p>
     )}
-    {!person.applicationApproved && (
-      <div data-pending-slot />
-    )}
+    {!person.applicationApproved && <div data-pending-slot />}
     {!person.applicationApproved && (
       <div
         class="review-actions application-decision-actions mt-6"
